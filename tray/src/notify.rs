@@ -1,0 +1,184 @@
+//! The desktop notifications (org.freedesktop.Notifications), sent on one connection to the
+//! session bus that is also listened on: a click on a notification, or on its button, opens the
+//! window.
+
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Mutex, OnceLock};
+use std::thread;
+
+use zbus::blocking::{Connection, Proxy};
+use zbus::zvariant::Value;
+
+use crate::config::APP_ID;
+use crate::i18n::t;
+use crate::tray;
+
+/// The notification service: its name on the bus, its object and its interface.
+const SERVICE: (&str, &str, &str) = (
+    "org.freedesktop.Notifications",
+    "/org/freedesktop/Notifications",
+    "org.freedesktop.Notifications",
+);
+
+/// The click on the notification itself, as the service names it.
+const DEFAULT_ACTION: &str = "default";
+
+/// The button of the notification.
+const OPEN_ACTION: &str = "open";
+
+/// How many notifications of ours are remembered, to tell their clicks from those of the others.
+const REMEMBERED: usize = 32;
+
+// ---------------------------
+//   Center
+// ---------------------------
+/// What is kept from one notification to the next.
+struct Center {
+    /// The session bus; None until the first notification, and after a failure.
+    conn: Option<Connection>,
+    /// The numbers the service gave to the last notifications sent.
+    ours: VecDeque<u32>,
+    /// The number of the lasting notification on screen, which the next one about the power
+    /// takes the place of; 0 for none.
+    lasting: u32,
+}
+
+/// The one centre of the process.
+fn center() -> &'static Mutex<Center> {
+    static CENTER: OnceLock<Mutex<Center>> = OnceLock::new();
+    CENTER.get_or_init(|| {
+        Mutex::new(Center {
+            conn: None,
+            ours: VecDeque::new(),
+            lasting: 0,
+        })
+    })
+}
+
+// ---------------------------
+//   Note
+// ---------------------------
+/// A notification to send.
+struct Note<'a> {
+    /// What it says.
+    text: &'a str,
+    /// Whether it cannot wait.
+    critical: bool,
+    /// Whether it stays on screen until another takes its place.
+    lasting: bool,
+    /// Whether it is about the power: it then takes the place of the lasting one, and opens the window.
+    power: bool,
+}
+
+// ---------------------------
+//   alert, message
+// ---------------------------
+/// Notifies what the UPS did. A lasting notification stays on screen until the next one about
+/// the power takes its place: the end of a blackout replaces its beginning.
+pub fn alert(text: &str, critical: bool, lasting: bool) {
+    send(&Note {
+        text,
+        critical,
+        lasting,
+        power: true,
+    });
+}
+
+/// Notifies a message of the program itself.
+pub fn message(text: &str) {
+    send(&Note {
+        text,
+        critical: false,
+        lasting: false,
+        power: false,
+    });
+}
+
+// ---------------------------
+//   send
+// ---------------------------
+/// Sends a notification; a failure is only logged, and the next one connects again.
+fn send(note: &Note) {
+    let Ok(mut center) = center().lock() else { return };
+    let conn = match &center.conn {
+        Some(conn) => conn.clone(),
+        None => match connect() {
+            Ok(conn) => {
+                center.conn = Some(conn.clone());
+                conn
+            }
+            Err(e) => {
+                eprintln!("ups-gui: notification not sent: {e}");
+                return;
+            }
+        },
+    };
+    let replaces = if note.power { center.lasting } else { 0 };
+    match notify(&conn, note, replaces) {
+        Ok(id) => {
+            if center.ours.len() == REMEMBERED {
+                center.ours.pop_front();
+            }
+            center.ours.push_back(id);
+            if note.power {
+                center.lasting = if note.lasting { id } else { 0 };
+            }
+        }
+        Err(e) => {
+            eprintln!("ups-gui: notification not sent: {e}");
+            center.conn = None;
+        }
+    }
+}
+
+/// Connects to the session bus and starts listening for the clicks on the notifications. Most
+/// services tell a click only to the connection that sent the notification: this one.
+fn connect() -> zbus::Result<Connection> {
+    let conn = Connection::session()?;
+    let clicks = Proxy::new(&conn, SERVICE.0, SERVICE.1, SERVICE.2)?.receive_signal("ActionInvoked")?;
+    thread::spawn(move || {
+        for message in clicks {
+            let body = message.body();
+            let Ok((id, action)) = body.deserialize::<(u32, String)>() else {
+                continue;
+            };
+            // The lock is let go before the window is opened: opening may notify in turn.
+            let ours = center().lock().is_ok_and(|center| center.ours.contains(&id));
+            if ours && [DEFAULT_ACTION, OPEN_ACTION].contains(&action.as_str()) {
+                tray::open_window("");
+            }
+        }
+    });
+    Ok(conn)
+}
+
+/// Asks the service to show a notification, in the place of another when `replaces` is not 0;
+/// the answer is the number the service gave it.
+fn notify(conn: &Connection, note: &Note, replaces: u32) -> zbus::Result<u32> {
+    let name = t("app.name");
+    let body = tray::plain(note.text);
+    let open = t("notify.open");
+    let actions: Vec<&str> = if note.power {
+        vec![DEFAULT_ACTION, open, OPEN_ACTION, open]
+    } else {
+        Vec::new()
+    };
+    let mut hints: HashMap<&str, Value> = HashMap::new();
+    hints.insert("urgency", Value::U8(if note.critical { 2 } else { 1 }));
+    // The desktop entry: the desktop files the notification under the application.
+    hints.insert("desktop-entry", Value::from(APP_ID));
+    if note.lasting {
+        // A click on its button does not close it: the blackout is not over.
+        hints.insert("resident", Value::Bool(true));
+    }
+    // Never to expire, or for as long as the desktop shows a notification.
+    let timeout: i32 = if note.lasting { 0 } else { -1 };
+    let reply = conn.call_method(
+        Some(SERVICE.0),
+        SERVICE.1,
+        Some(SERVICE.2),
+        "Notify",
+        &(name, replaces, APP_ID, name, body.as_str(), actions, hints, timeout),
+    )?;
+    reply.body().deserialize()
+}

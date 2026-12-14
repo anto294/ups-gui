@@ -19,6 +19,9 @@ pub const APP_ID: &str = "io.github.anto294.ups-gui";
 /// The port upsd listens on unless told otherwise.
 pub const DEFAULT_PORT: u16 = 3493;
 
+/// The longest runtime a warning can be asked for, in minutes.
+pub const MAX_WARN_RUNTIME: u32 = 120;
+
 // ---------------------------
 //   Config
 // ---------------------------
@@ -36,6 +39,8 @@ pub struct Config {
     pub interval: u64,
     /// Whether power changes are notified.
     pub notify: bool,
+    /// On battery, the minutes of runtime left under which a warning is notified; 0 for never.
+    pub warn_runtime: u32,
     /// The look of the tray icon.
     pub icon: IconStyle,
     /// The model of the UPS, by its name in the models table; empty to let the table tell it.
@@ -97,6 +102,7 @@ impl Default for Config {
             ups: String::new(),
             interval: 5,
             notify: true,
+            warn_runtime: 5,
             icon: IconStyle::Auto,
             model: String::new(),
             advanced: false,
@@ -151,7 +157,8 @@ impl Config {
     }
 
     /// These settings as a form gave them, made valid: no server is this computer, no port is
-    /// the port of upsd, and the interval stays between a second and five minutes.
+    /// the port of upsd, the interval stays between a second and five minutes, and the warning
+    /// on the runtime within its range.
     #[must_use]
     pub fn checked(mut self) -> Self {
         self.host = self.host.trim().to_string();
@@ -162,6 +169,7 @@ impl Config {
             self.port = DEFAULT_PORT;
         }
         self.interval = self.interval.clamp(1, 300);
+        self.warn_runtime = self.warn_runtime.min(MAX_WARN_RUNTIME);
         self
     }
 
@@ -315,10 +323,12 @@ mod tests {
             host: " nas.lan ".into(),
             port: 3500,
             interval: 4000,
+            warn_runtime: 100_000,
             ..Config::default()
         }
         .checked();
         assert_eq!((cfg.host.as_str(), cfg.port, cfg.interval), ("nas.lan", 3500, 300));
+        assert_eq!(cfg.warn_runtime, MAX_WARN_RUNTIME);
     }
 
     #[test]

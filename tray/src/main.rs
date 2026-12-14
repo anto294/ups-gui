@@ -5,6 +5,7 @@
 //! the icon starts on request: none of the toolkits of a window is loaded here.
 
 mod icon;
+mod notify;
 mod theme;
 mod tray;
 

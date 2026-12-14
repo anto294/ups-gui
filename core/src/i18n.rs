@@ -132,6 +132,7 @@ mod tests {
         include_str!("nut.rs"),
         include_str!("view.rs"),
         include_str!("../../tray/src/main.rs"),
+        include_str!("../../tray/src/notify.rs"),
         include_str!("../../tray/src/tray.rs"),
         include_str!("../../kde/src/window.rs"),
         include_str!("../../kde/qml/Main.qml"),

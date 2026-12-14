@@ -11,8 +11,8 @@ publish.workspace = true
 [dependencies]
 ups-gui-core.workspace = true
 ksni = { version = "0.3", features = ["blocking"] }
-notify-rust = "4"
-# Already in the tree (ksni uses it): here to ask the desktop whether its theme is light or dark.
+# Already in the tree (ksni uses it): here to send the notifications, and to ask the desktop
+# whether its theme is light or dark.
 zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
 
 [lints]

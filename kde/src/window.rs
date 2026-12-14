@@ -91,7 +91,8 @@ pub mod qobject {
         #[qinvokable]
         fn t(self: &Monitor, key: &QString) -> QString;
 
-        /// A saved setting as text: host, port, ups, interval, notify, icon, model, advanced, autostart, local.
+        /// A saved setting as text: host, port, ups, interval, notify, warn_runtime, icon, model,
+        /// advanced, autostart, local.
         #[qinvokable]
         fn setting(self: &Monitor, name: &QString) -> QString;
 
@@ -112,6 +113,7 @@ pub mod qobject {
             ups: &QString,
             interval: i32,
             notify: bool,
+            warn_runtime: i32,
             autostart: bool,
             icon: &QString,
             model: &QString,
@@ -295,6 +297,8 @@ impl qobject::Monitor {
             "ups" => saved.ups.clone(),
             "interval" => saved.interval.clamp(1, 300).to_string(),
             "notify" => saved.notify.to_string(),
+            "warn_runtime" => saved.warn_runtime.min(config::MAX_WARN_RUNTIME).to_string(),
+            "max_warn_runtime" => config::MAX_WARN_RUNTIME.to_string(),
             "icon" => saved.icon.name().to_string(),
             "model" => saved.model.clone(),
             "autostart" => config::autostart_enabled().to_string(),
@@ -333,6 +337,7 @@ impl qobject::Monitor {
         ups: &QString,
         interval: i32,
         notify: bool,
+        warn_runtime: i32,
         autostart: bool,
         icon: &QString,
         model: &QString,
@@ -344,6 +349,7 @@ impl qobject::Monitor {
             ups: ups.to_string(),
             interval: u64::try_from(interval).unwrap_or(0),
             notify,
+            warn_runtime: u32::try_from(warn_runtime).unwrap_or(0),
             icon: IconStyle::from_name(&icon.to_string()),
             model: model.to_string(),
             advanced,

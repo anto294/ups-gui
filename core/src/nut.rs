@@ -179,14 +179,16 @@ impl UpsData {
         }
     }
 
+    /// The runtime left, in seconds; None when there is none to give.
+    pub fn runtime_secs(&self) -> Option<u64> {
+        let secs = self.number("battery.runtime")?;
+        (secs >= 0.0).then(|| secs.round() as u64)
+    }
+
     /// The runtime left, "12 min"; None when there is none to give. One the UPS did not report,
     /// estimated from its model, is marked: "≈ 12 min".
     pub fn runtime_text(&self) -> Option<String> {
-        let secs = self.number("battery.runtime")?;
-        if secs < 0.0 {
-            return None;
-        }
-        let text = duration_text(secs.round() as u64);
+        let text = duration_text(self.runtime_secs()?);
         Some(if self.is_estimated("battery.runtime") {
             format!("≈ {text}")
         } else {

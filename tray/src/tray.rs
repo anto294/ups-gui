@@ -6,15 +6,15 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
-use notify_rust::{Hint, Notification, Urgency};
 
 use crate::alerts::Alerts;
-use crate::config::{Config, APP_ID};
+use crate::config::Config;
 use crate::db;
 use crate::history::Recorder;
 use crate::i18n::{t, tf};
 use crate::icon;
 use crate::launch;
+use crate::notify;
 use crate::nut::{self, UpsData};
 use crate::theme::Scheme;
 
@@ -152,7 +152,7 @@ impl ksni::Tray for UpsTray {
 // ---------------------------
 /// A text for a notification's body or a tooltip, which desktops read as markup. What upsd
 /// sends (a state, a name, an error) must stay text: a link or a picture in it is not shown as one.
-fn plain(text: &str) -> String {
+pub fn plain(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
@@ -170,7 +170,7 @@ fn menu_label(text: &str) -> String {
 pub fn open_window(page: &str) {
     let Some(mut command) = launch::window_command(page) else {
         eprintln!("ups-gui: {}", t("tray.no_window"));
-        notify(t("tray.no_window"), Urgency::Normal);
+        notify::message(t("tray.no_window"));
         return;
     };
     match command.spawn() {
@@ -180,25 +180,6 @@ pub fn open_window(page: &str) {
             });
         }
         Err(e) => eprintln!("ups-gui: {}", tf("tray.window_failed", &[&e])),
-    }
-}
-
-// ---------------------------
-//   notify
-// ---------------------------
-/// Sends a desktop notification; a failure is only logged.
-fn notify(text: &str, urgency: Urgency) {
-    let shown = Notification::new()
-        .appname(t("app.name"))
-        .summary(t("app.name"))
-        .body(&plain(text))
-        .icon(APP_ID)
-        // The desktop entry: the desktop files the notification under the application.
-        .hint(Hint::DesktopEntry(APP_ID.into()))
-        .urgency(urgency)
-        .show();
-    if let Err(e) = shown {
-        eprintln!("ups-gui: notification not sent: {e}");
     }
 }
 
@@ -241,10 +222,9 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
         blackouts.observe(&result, now);
-        if let Some(alert) = alerts.observe(&result) {
+        if let Some(alert) = alerts.observe(&result, cfg.warn_runtime) {
             if cfg.notify {
-                let urgency = if alert.critical { Urgency::Critical } else { Urgency::Normal };
-                notify(&alert.text, urgency);
+                notify::alert(&alert.text, alert.critical, alert.lasting);
             }
         }
         // The desktop reads the icon, the tooltip and the menu again at each update: only a

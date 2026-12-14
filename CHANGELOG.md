@@ -9,6 +9,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A system tray icon (StatusNotifierItem) for a UPS managed by NUT: a battery whose fill is the charge and whose colour is the state, in a light, a dark and a contrast style chosen by the desktop theme or in the settings.
 - A click on the icon opens a panel the desktop draws: model, state, charge, estimated runtime, time to a full charge, load and voltages.
 - Notifications when mains power is lost or restored, when the battery is almost empty, when the UPS goes in bypass or off and protects nothing, and when communication with the UPS is lost or restored.
+- A notification when, on battery, the runtime left falls under a number of minutes chosen in the settings (5 unless changed, 0 for never).
+- The notification of a blackout stays on screen until the power is back, when the one of its end takes its place. A click on a notification, or on its "Open" button, opens the window.
 - A Kirigami window, in the style of the desktop on KDE Plasma, with an overview, every NUT variable with a search, the settings, and a page about the application. It is a program of its own, `ups-gui-kde`, that the tray icon starts: the icon carries no toolkit.
 - A libadwaita window, `ups-gui-gnome`, with the same pages in the style of GNOME, for GNOME and the other GTK desktops. The icon starts the window of the desktop in use.
 - An easy interface, the default, with the essentials in plain words, and an advanced one with every value and every setting.

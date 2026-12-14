@@ -12,7 +12,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 
 - **Tray icon.** A battery whose fill is the charge and whose colour is the state: green on line, orange on battery, red when the battery is almost empty, an exclamation mark when the UPS is in bypass or off and protects nothing, barred when the UPS cannot be reached. It comes in a light, a dark and a contrast style, chosen by the desktop theme or in the settings.
 - **Panel.** A click on the icon opens a menu the desktop draws in its own theme: model, state, charge, estimated runtime, time to a full charge, load, voltages.
-- **Notifications.** Mains power lost, battery almost empty, mains power restored, the UPS in bypass or off, communication with the UPS lost and restored.
+- **Notifications.** Mains power lost, little runtime left, battery almost empty, mains power restored, the UPS in bypass or off, communication with the UPS lost and restored. The notification of a blackout stays on screen until the power is back, and a click on a notification opens the window.
 - **Window.** An overview, the list of every NUT variable with a search, the history of the blackouts, the settings, and a page about the application. It is a program of its own, one per family of desktops, so that each has the look of its desktop and none carries the toolkit of another. `ups-gui-kde` is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop. `ups-gui-gnome` is a libadwaita window, for GNOME and the other GTK desktops; its preferences take effect as they are changed, as GNOME's do.
 - **History.** The blackouts seen while the tray icon runs: when the power went, for how long, and how far down the battery came. A blackout the computer did not see the end of, because it went off first, is told as such.
 - **A check on the shutdown.** ups-gui never shuts the computer down: NUT's `upsmon` does. The window says whether `upsmon` runs on this computer, and warns when it does not.
@@ -64,6 +64,7 @@ The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 | `ups` | empty | The UPS to show; empty for the first one `upsd` lists. |
 | `interval` | `5` | Seconds between two readings, 1 to 300. |
 | `notify` | `true` | Whether power changes are notified. |
+| `warn_runtime` | `5` | On battery, the minutes of runtime left under which a warning is notified, up to 120; `0` for never. |
 | `icon` | `auto` | The tray icon: `auto`, `light`, `dark` or `contrast`. |
 | `model` | empty | The model, by its name in the models table; empty to let the table tell it. |
 | `advanced` | `false` | The advanced interface; `false` for the easy one. |

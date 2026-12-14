@@ -530,7 +530,7 @@ Kirigami.ApplicationWindow {
             }
 
             function save() {
-                failure = monitor.save(remote ? host.text : "localhost", port.value, chosenUps, interval.value, notify.checked, autostart.checked, iconStyles[iconStyle.currentIndex], chosenModel, advanced);
+                failure = monitor.save(remote ? host.text : "localhost", port.value, chosenUps, interval.value, notify.checked, warnRuntime.value, autostart.checked, iconStyles[iconStyle.currentIndex], chosenModel, advanced);
                 if (failure === "") {
                     root.pageStack.layers.pop();
                 }
@@ -737,6 +737,20 @@ Kirigami.ApplicationWindow {
 
                         text: monitor.t("settings.notify")
                         checked: monitor.setting("notify") === "true"
+                    }
+
+                    QQC2.SpinBox {
+                        id: warnRuntime
+
+                        Kirigami.FormData.label: monitor.t("settings.warn_runtime") + ":"
+                        visible: settings.advanced
+                        enabled: notify.checked
+                        from: 0
+                        to: parseInt(monitor.setting("max_warn_runtime"))
+                        editable: true
+                        value: parseInt(monitor.setting("warn_runtime"))
+                        textFromValue: value => value === 0 ? monitor.t("settings.warn_never") : value + " min"
+                        valueFromText: text => parseInt(text) || 0
                     }
 
                     QQC2.CheckBox {
