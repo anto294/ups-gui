@@ -46,6 +46,9 @@ const ICON_STYLES: [(IconStyle, &str); 4] = [
 /// The variable that names a file for the window to save a picture of itself to.
 const SCREENSHOT: &str = "UPS_GUI_SCREENSHOT";
 
+/// The variable that gives the height of the window in that picture, in pixels, to show a long page whole.
+const SCREENSHOT_HEIGHT: &str = "UPS_GUI_SCREENSHOT_HEIGHT";
+
 /// How long the window waits, in seconds, before it saves that picture: the first reading is shown by then.
 const SCREENSHOT_DELAY: u32 = 3;
 
@@ -944,6 +947,12 @@ fn activate(app: &adw::Application, page: &str, requests: Option<Requests>) {
 
     if let Some(file) = std::env::var(SCREENSHOT).ok().filter(|file| !file.is_empty()) {
         let window = ui.window.clone();
+        let height = std::env::var(SCREENSHOT_HEIGHT)
+            .ok()
+            .and_then(|height| height.parse::<i32>().ok());
+        if let Some(height) = height.filter(|height| *height > 0) {
+            window.set_default_size(window.default_width(), height);
+        }
         let tries = Cell::new(0);
         glib::timeout_add_seconds_local(1, move || {
             tries.set(tries.get() + 1);

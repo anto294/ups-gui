@@ -37,9 +37,13 @@ int runWindow(const QString &appId, const QString &displayName, const QString &v
 
     // For the screenshots of the documentation, and to check a change with no one at the
     // screen: with UPS_GUI_SCREENSHOT set to a file, the window saves a picture of itself there
-    // once the first reading is shown, and closes.
+    // once the first reading is shown, and closes. UPS_GUI_SCREENSHOT_HEIGHT makes the window
+    // that many pixels tall, to show a long page whole.
     const QString picture = qEnvironmentVariable("UPS_GUI_SCREENSHOT");
     if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()); window && !picture.isEmpty()) {
+        if (const int height = qEnvironmentVariableIntValue("UPS_GUI_SCREENSHOT_HEIGHT"); height > 0) {
+            window->setHeight(height);
+        }
         QTimer::singleShot(3000, window, [window, picture]() {
             window->grabWindow().save(picture);
             QCoreApplication::quit();
