@@ -7,6 +7,8 @@
 pub mod alerts;
 pub mod config;
 pub mod db;
+#[cfg(test)]
+mod fake;
 pub mod guide;
 pub mod history;
 pub mod i18n;

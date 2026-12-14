@@ -108,6 +108,14 @@ cargo test
 
 The texts are in `i18n/en.toml`, the reference, and `i18n/it.toml`; a test fails when a text the code asks for is missing or a translation has other keys.
 
+The tests need no UPS: `core/src/fake.rs` is a fake `upsd` they start on a port of the computer, and a blackout, a battery that runs out, a driver that goes silent and a server that is gone are tried through the real client. To see the same in the windows and in the notifications, `scripts/fake-upsd.py` is a fake `upsd` to run by hand:
+
+```sh
+scripts/fake-upsd.py --port 3500    # then, in the settings of ups-gui: standalone, port 3500
+```
+
+It takes commands as it runs: `ob` for a blackout, `lb` for a battery almost empty, `ol` for the power back, `stale` for a driver that lost its UPS, `none` for a server with no UPS, `play` for a whole blackout by itself. The top of the file has them all.
+
 `scripts/update-db.py` writes the models table, `data/models.tsv`, again from NUT's two lists.
 
 ## License
