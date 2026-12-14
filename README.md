@@ -13,7 +13,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 - **Tray icon.** A battery whose fill is the charge and whose colour is the state: green on line, orange on battery, red when the battery is almost empty, grey and barred when the UPS cannot be reached. It comes in a light, a dark and a contrast style, chosen by the desktop theme or in the settings.
 - **Panel.** A click on the icon opens a menu the desktop draws in its own theme: model, state, charge, estimated runtime, time to a full charge, load, voltages.
 - **Notifications.** Mains power lost, battery almost empty, mains power restored, communication with the UPS lost and restored.
-- **Window.** An overview, the list of every NUT variable with a search, the settings, and a page about the application. It is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop.
+- **Window.** An overview, the list of every NUT variable with a search, the settings, and a page about the application. It is a program of its own, one per family of desktops, so that each has the look of its desktop and none carries the toolkit of another. `ups-gui-kde` is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop.
 - **Easy and advanced.** The easy interface, the default, shows the essentials in plain words: whether the power is there, the battery, and how long it lasts. The advanced one has every value and every setting.
 - **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
 - **Models table.** 1818 UPS models from NUT's hardware compatibility list and devices dumps library are built in. A UPS that does not report its own name is told by what it does report (USB ids, driver, firmware family, nominal current and battery voltage). The table also gives the nominal power, so the load is shown in W or VA, and an estimate of the runtime for a UPS that reports none. Every value the UPS did not report itself is marked with ≈.
@@ -22,8 +22,9 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 ## Requirements
 
 - A running `upsd` with the UPS configured, on this computer or on another. ups-gui does not set NUT up.
-- To build: Rust 1.81 or later, a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers. On Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`.
-- To run: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`. The tray icon and the notifications need D-Bus only.
+- To build: Rust 1.81 or later. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers. On Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`.
+- To run `ups-gui`, the tray icon and the notifications: D-Bus only.
+- To run `ups-gui-kde`: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`.
 
 ## Build
 
@@ -31,10 +32,10 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 cargo build --release
 ```
 
-The binary is `target/release/ups-gui`. There is no package and no install step yet; by hand:
+The programs are `target/release/ups-gui`, the tray icon, and `target/release/ups-gui-kde`, the window; `cargo build --release -p ups-gui` builds the first alone. The icon looks for the window beside itself, then along `PATH`. There is no package and no install step yet; by hand:
 
 ```sh
-install -Dm755 target/release/ups-gui ~/.local/bin/ups-gui
+install -Dm755 target/release/ups-gui target/release/ups-gui-kde -t ~/.local/bin
 install -Dm644 packaging/linux/io.github.anto294.ups-gui.desktop -t ~/.local/share/applications
 install -Dm644 packaging/linux/io.github.anto294.ups-gui.svg -t ~/.local/share/icons/hicolor/scalable/apps
 install -Dm644 packaging/linux/io.github.anto294.ups-gui.metainfo.xml -t ~/.local/share/metainfo
@@ -49,7 +50,7 @@ ups-gui --window   the window only
 ups-gui --page=settings   the window on a page: overview, details, settings or about
 ```
 
-One tray icon runs per session; starting ups-gui again opens the window.
+One tray icon runs per session; starting ups-gui again opens the window. The window is the one of the desktop in use, when more than one is installed; `ups-gui-kde` starts that of KDE whatever the desktop.
 
 The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 
@@ -80,7 +81,13 @@ With `chargetime` set, ups-gui also shows the time left to a full charge.
 
 ## Development
 
-The core is Rust; the window is QML (`qml/Main.qml`) over a QObject written in Rust (`src/window.rs`) through [cxx-qt](https://github.com/KDAB/cxx-qt), with a few lines of C++ that start the Qt application (`cpp/`).
+A Cargo workspace of three crates:
+
+- `core/`: what every part shares, with no toolkit in it: the client of `upsd`, the models table, the settings, the texts, when to notify, what a window shows.
+- `tray/`: `ups-gui`, the tray icon and the notifications.
+- `kde/`: `ups-gui-kde`, the window of KDE: QML (`kde/qml/Main.qml`) over a QObject written in Rust (`kde/src/window.rs`) through [cxx-qt](https://github.com/KDAB/cxx-qt), with a few lines of C++ that start the Qt application (`kde/cpp/`).
+
+A window only draws: what it shows is made in `core/src/view.rs`, the same for every toolkit.
 
 `scripts/vm-build.sh` copies the sources to a development VM over SSH, runs the tests and builds there. A change must pass:
 

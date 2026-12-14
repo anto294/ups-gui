@@ -1,41 +1,31 @@
-[package]
-name = "ups-gui"
+# ups-gui: one core with no toolkit in it, the tray icon, and one window per family of desktops.
+[workspace]
+resolver = "2"
+members = ["core", "tray", "kde"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.81"
-description = "Monitor a UPS managed by NUT, with a window and a system tray icon"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/anto294/ups-gui"
 publish = false
-build = "build.rs"
 
-[dependencies]
-# The window: Qt 6 and Kirigami, through cxx-qt.
-cxx = "1"
-cxx-qt = "0.10"
-cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml"] }
-ksni = { version = "0.3", features = ["blocking"] }
-notify-rust = "4"
-serde = { version = "1", features = ["derive"] }
-toml = "0.8"
-libc = "0.2"
-# Already in the tree (ksni uses it): here to ask the desktop whether its theme is light or dark.
-zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
-
-[build-dependencies]
-cxx-qt-build = "0.10"
+[workspace.dependencies]
+ups-gui-core = { path = "core" }
 
 [profile.release]
 lto = true
 codegen-units = 1
 strip = true
 
-[lints.rust]
-# One audited exception: flock on the lock file of the single instance (config::lock).
+[workspace.lints.rust]
+# Two audited exceptions: flock on the lock file of the single instance (config::lock), and the
+# code cxx-qt generates for the window of KDE.
 unsafe_code = "deny"
 missing_docs = "warn"
 
-[lints.clippy]
+[workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 module_name_repetitions = "allow"
 too_many_lines = "allow"

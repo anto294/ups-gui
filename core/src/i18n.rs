@@ -8,10 +8,10 @@ use std::fmt::Display;
 use std::sync::LazyLock;
 
 /// The English texts: the reference.
-const ENGLISH: &str = include_str!("../i18n/en.toml");
+const ENGLISH: &str = include_str!("../../i18n/en.toml");
 
 /// The translations there are: the language code a locale starts with, and the embedded file.
-const TRANSLATIONS: &[(&str, &str)] = &[("it", include_str!("../i18n/it.toml"))];
+const TRANSLATIONS: &[(&str, &str)] = &[("it", include_str!("../../i18n/it.toml"))];
 
 /// Every text by its key, in the language of the session.
 static TEXTS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
@@ -125,12 +125,15 @@ mod tests {
 
     /// The sources that ask for texts.
     const SOURCES: &[&str] = &[
-        include_str!("main.rs"),
+        include_str!("alerts.rs"),
         include_str!("config.rs"),
+        include_str!("launch.rs"),
         include_str!("nut.rs"),
-        include_str!("tray.rs"),
-        include_str!("window.rs"),
-        include_str!("../qml/Main.qml"),
+        include_str!("view.rs"),
+        include_str!("../../tray/src/main.rs"),
+        include_str!("../../tray/src/tray.rs"),
+        include_str!("../../kde/src/window.rs"),
+        include_str!("../../kde/qml/Main.qml"),
     ];
 
     /// The keys a source asks for: the first argument of each t("…") and tf("…").

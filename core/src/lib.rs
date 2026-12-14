@@ -1,0 +1,27 @@
+//! What every part of ups-gui shares, with no toolkit in it: the client of upsd, the table of UPS
+//! models, the settings, the texts, when to notify, what a window shows and how one is started.
+//!
+//! The tray icon (tray/) and the windows (kde/, gnome/) are programs of their own over this.
+
+pub mod alerts;
+pub mod config;
+pub mod db;
+pub mod i18n;
+pub mod launch;
+pub mod nut;
+pub mod view;
+
+/// The version of ups-gui.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Where ups-gui lives; its issues are where bugs are reported.
+pub const HOMEPAGE: &str = env!("CARGO_PKG_REPOSITORY");
+
+/// Who wrote ups-gui, and holds its copyright.
+pub const AUTHOR: &str = "anto294";
+
+/// The copyright line of the page about the application.
+pub const COPYRIGHT: &str = "© 2026 anto294";
+
+/// The license of ups-gui, shown from the page about the application.
+pub const LICENSE: &str = include_str!("../../LICENSE");

@@ -1,7 +1,6 @@
 //! The system tray icon (StatusNotifierItem: KDE, and the other desktops that support it) and
 //! the notifications on power changes. It runs as the resident process; the window is another one.
 
-use std::process::Command;
 use std::thread;
 use std::time::Duration;
 
@@ -9,15 +8,14 @@ use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
 use notify_rust::{Hint, Notification, Urgency};
 
+use crate::alerts::Alerts;
 use crate::config::{Config, APP_ID};
 use crate::db;
 use crate::i18n::{t, tf};
 use crate::icon;
+use crate::launch;
 use crate::nut::{self, Level, UpsData};
 use crate::theme::Scheme;
-
-/// Failed readings in a row before the loss of communication is notified.
-const FAILURES_BEFORE_ALERT: u32 = 3;
 
 /// The sizes the icon is drawn at; the desktop picks the one that fits its panel.
 const ICON_SIZES: [i32; 4] = [22, 32, 48, 64];
@@ -159,84 +157,21 @@ fn menu_label(text: &str) -> String {
 // ---------------------------
 //   open_window
 // ---------------------------
-/// Opens the window as a separate process, on a page when one is named; when a window is open
-/// already the new process ends by itself.
+/// Opens the window of this desktop as a separate process, on a page when one is named; when a
+/// window is open already the new process ends by itself. With no window installed, says so.
 pub fn open_window(page: &str) {
-    let Ok(exe) = std::env::current_exe() else { return };
-    let mut command = Command::new(exe);
-    command.arg("--window");
-    if !page.is_empty() {
-        command.arg(format!("--page={page}"));
-    }
+    let Some(mut command) = launch::window_command(page) else {
+        eprintln!("ups-gui: {}", t("tray.no_window"));
+        notify(t("tray.no_window"), Urgency::Normal);
+        return;
+    };
     match command.spawn() {
         Ok(mut child) => {
             thread::spawn(move || {
                 let _ = child.wait();
             });
         }
-        Err(e) => eprintln!("ups-gui: cannot open the window: {e}"),
-    }
-}
-
-// ---------------------------
-//   Notifier
-// ---------------------------
-/// Decides when to notify, from one reading to the next.
-struct Notifier {
-    /// The level of the last good reading.
-    last_level: Level,
-    /// Failed readings in a row.
-    failures: u32,
-    /// Whether the loss of communication was notified, so that its end is too.
-    lost_notified: bool,
-}
-
-// ---------------------------
-//   Notifier impl
-// ---------------------------
-impl Notifier {
-    /// A notifier that has seen nothing yet.
-    fn new() -> Self {
-        Self {
-            last_level: Level::Unknown,
-            failures: 0,
-            lost_notified: false,
-        }
-    }
-
-    /// Takes a reading and gives the notification it calls for, if any.
-    fn observe(&mut self, result: &Result<UpsData, String>) -> Option<(String, Urgency)> {
-        match result {
-            Ok(d) => {
-                let level = d.level();
-                let was_on_battery = matches!(self.last_level, Level::OnBattery | Level::LowBattery);
-                let back = || (t("notify.back").to_string(), Urgency::Normal);
-                let out = if level == self.last_level {
-                    self.lost_notified.then(back)
-                } else if level == Level::LowBattery {
-                    Some((tf("notify.low", &[&d.summary()]), Urgency::Critical))
-                } else if level == Level::OnBattery && self.last_level != Level::LowBattery {
-                    Some((tf("notify.on_battery", &[&d.summary()]), Urgency::Critical))
-                } else if level == Level::Online && was_on_battery {
-                    Some((t("notify.restored").to_string(), Urgency::Normal))
-                } else {
-                    self.lost_notified.then(back)
-                };
-                self.last_level = level;
-                self.failures = 0;
-                self.lost_notified = false;
-                out
-            }
-            Err(e) => {
-                self.failures += 1;
-                if self.failures == FAILURES_BEFORE_ALERT && !self.lost_notified {
-                    self.lost_notified = true;
-                    Some((tf("notify.lost", &[e]), Urgency::Normal))
-                } else {
-                    None
-                }
-            }
-        }
+        Err(e) => eprintln!("ups-gui: {}", tf("tray.window_failed", &[&e])),
     }
 }
 
@@ -280,7 +215,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         open_window(page);
     }
 
-    let mut notifier = Notifier::new();
+    let mut alerts = Alerts::new();
     let scheme = Scheme::new();
     let mut shown: Option<(Result<UpsData, String>, icon::Style, bool)> = None;
     loop {
@@ -292,9 +227,10 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             db::complete(&mut data, &cfg.model);
             data
         });
-        if let Some((text, urgency)) = notifier.observe(&result) {
+        if let Some(alert) = alerts.observe(&result) {
             if cfg.notify {
-                notify(&text, urgency);
+                let urgency = if alert.critical { Urgency::Critical } else { Urgency::Normal };
+                notify(&alert.text, urgency);
             }
         }
         // The desktop reads the icon, the tooltip and the menu again at each update: only a
@@ -320,15 +256,6 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// A good reading with that ups.status.
-    // A Result, as the notifier takes a reading.
-    #[allow(clippy::unnecessary_wraps)]
-    fn data(status: &str) -> Result<UpsData, String> {
-        let mut d = UpsData::default();
-        d.vars.insert("ups.status".into(), status.into());
-        Ok(d)
-    }
-
     #[test]
     fn texts_from_the_server_stay_text() {
         assert_eq!(
@@ -336,28 +263,5 @@ mod tests {
             "&lt;a href=\"x\"&gt;OL&lt;/a&gt; &amp; more"
         );
         assert_eq!(menu_label("my_ups"), "my__ups");
-    }
-
-    #[test]
-    fn notifies_on_transitions_only() {
-        let mut n = Notifier::new();
-        assert!(n.observe(&data("OL")).is_none());
-        assert!(n.observe(&data("OL CHRG")).is_none());
-        assert!(n.observe(&data("OB DISCHRG")).unwrap().0.contains("Mains power lost"));
-        assert!(n.observe(&data("OB DISCHRG")).is_none());
-        assert!(n.observe(&data("OB LB")).unwrap().0.contains("almost empty"));
-        assert!(n.observe(&data("OL")).unwrap().0.contains("Mains power restored"));
-
-        let err = Err("x".to_string());
-        assert!(n.observe(&err).is_none());
-        assert!(n.observe(&err).is_none());
-        assert!(n.observe(&err).unwrap().0.contains("lost: x"));
-        assert!(n.observe(&err).is_none());
-        assert!(n
-            .observe(&data("OL"))
-            .unwrap()
-            .0
-            .contains("Communication with the UPS restored"));
-        assert!(n.observe(&data("OL")).is_none());
     }
 }

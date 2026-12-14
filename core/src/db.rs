@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use crate::nut::UpsData;
 
 /// The embedded table.
-const TABLE: &str = include_str!("../data/models.tsv");
+const TABLE: &str = include_str!("../../data/models.tsv");
 
 /// The columns of a row.
 const COLUMNS: usize = 14;

@@ -1,0 +1,83 @@
+//! ups-gui: a monitor for a UPS managed by NUT. This is its resident program: the system tray
+//! icon, the periodic readings and the notifications.
+//!
+//! The window is another program, one per family of desktops (ups-gui-kde, ups-gui-gnome), that
+//! the icon starts on request: none of the toolkits of a window is loaded here.
+
+mod icon;
+mod theme;
+mod tray;
+
+use std::process::ExitCode;
+
+use ups_gui_core::i18n::{t, tf};
+use ups_gui_core::{alerts, config, db, i18n, launch, nut};
+
+/// The options of the command line.
+const OPTIONS: [&str; 6] = ["--hidden", "--window", "-h", "--help", "-V", "--version"];
+
+/// The lock of the resident process: one per session.
+const TRAY_LOCK: &str = "ups-gui-tray.lock";
+
+// ---------------------------
+//   main
+// ---------------------------
+/// Reads the command line and takes the role it asks for.
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let has = |flag: &str| args.iter().any(|a| a == flag);
+
+    let page = args.iter().find_map(|a| launch::page_of(a)).unwrap_or_default();
+    let known = |a: &String| OPTIONS.contains(&a.as_str()) || launch::page_of(a).is_some();
+    if let Some(unknown) = args.iter().find(|a| !known(a)) {
+        eprintln!("ups-gui: {}\n\n{}", tf("app.unknown_option", &[unknown]), t("app.help"));
+        return ExitCode::from(2);
+    }
+
+    if has("-h") || has("--help") {
+        println!("{}", t("app.help"));
+        return ExitCode::SUCCESS;
+    }
+    if has("-V") || has("--version") {
+        println!("ups-gui {}", ups_gui_core::VERSION);
+        return ExitCode::SUCCESS;
+    }
+    let hidden = has("--hidden");
+
+    if has("--window") {
+        return run_window(page);
+    }
+
+    // One resident process per session. When there is one already, this start only opens the window.
+    match config::lock(TRAY_LOCK) {
+        Some(_lock) => {
+            if let Err(e) = tray::run((!hidden).then_some(page)) {
+                eprintln!("ups-gui: {e}");
+                // Without a system tray it is still of use as a plain window.
+                return run_window(page);
+            }
+            ExitCode::SUCCESS
+        }
+        None if hidden => ExitCode::SUCCESS,
+        None => run_window(page),
+    }
+}
+
+// ---------------------------
+//   run_window
+// ---------------------------
+/// Runs the window of this desktop, on the page asked for, until it is closed.
+fn run_window(page: &str) -> ExitCode {
+    let Some(mut command) = launch::window_command(page) else {
+        eprintln!("ups-gui: {}", t("tray.no_window"));
+        return ExitCode::FAILURE;
+    };
+    match command.status() {
+        Ok(status) if status.success() => ExitCode::SUCCESS,
+        Ok(_) => ExitCode::FAILURE,
+        Err(e) => {
+            eprintln!("ups-gui: {}", tf("tray.window_failed", &[&e]));
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -13,26 +13,16 @@
 #![allow(clippy::float_cmp, clippy::too_many_arguments, clippy::unused_self)]
 
 use std::pin::Pin;
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Sender};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QString, QStringList};
-
-use crate::config::{self, Config, IconStyle};
-use crate::db;
-use crate::i18n::{self, t};
-use crate::nut::{self, Level, Reading, UpsData};
-
-/// How many models a search of the models table offers.
-const SEARCH_RESULTS: usize = 40;
-
-/// Where ups-gui lives; its issues are where bugs are reported.
-const HOMEPAGE: &str = env!("CARGO_PKG_REPOSITORY");
-
-/// The license of ups-gui, shown from the page about the application.
-const LICENSE: &str = include_str!("../LICENSE");
+use ups_gui_core::config::{self, Config, IconStyle};
+use ups_gui_core::i18n::{self, t};
+use ups_gui_core::nut::Level;
+use ups_gui_core::view::{self, View};
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -99,7 +89,7 @@ pub mod qobject {
         #[qinvokable]
         fn search(self: &Monitor, words: &QString) -> QStringList;
 
-        /// A fact for the page about the application: id, homepage, bugs or license.
+        /// A fact for the page about the application: id, homepage, bugs, license, author or copyright.
         #[qinvokable]
         fn about(self: &Monitor, what: &QString) -> QString;
 
@@ -157,129 +147,26 @@ pub struct MonitorRust {
 }
 
 // ---------------------------
-//   View
-// ---------------------------
-/// What one reading gives the interface, in plain Rust types: built on the reading thread, it
-/// crosses to the thread of the interface, where the Qt types are made.
-#[derive(Default)]
-struct View {
-    error: Option<String>,
-    status: String,
-    level: &'static str,
-    charging: bool,
-    note: String,
-    advanced: bool,
-    charge: i32,
-    load: i32,
-    load_power: String,
-    rows: Vec<(String, String)>,
-    vars: Vec<(String, String)>,
-    database: String,
-    estimated: bool,
-    source: String,
-    available: Option<Vec<String>>,
-    candidates: Vec<String>,
-    auto_model: String,
-}
-
-// ---------------------------
-//   View impl
-// ---------------------------
-impl View {
-    /// The view of a reading, or of its failure.
-    fn new(result: Result<Reading, String>, cfg: &Config) -> Self {
-        let reading = match result {
-            Ok(reading) => reading,
-            Err(error) => {
-                return Self {
-                    advanced: cfg.advanced,
-                    error: Some(error),
-                    level: "unknown",
-                    charge: -1,
-                    load: -1,
-                    ..Self::default()
-                }
-            }
-        };
-        let data = &reading.data;
-        let percent = |key: &str| data.number(key).map_or(-1, |v| v.round().clamp(0.0, 100.0) as i32);
-        Self {
-            error: None,
-            status: if cfg.advanced {
-                data.status_text()
-            } else {
-                data.plain_state().0
-            },
-            level: match data.level() {
-                Level::Online => "online",
-                Level::OnBattery => "battery",
-                Level::LowBattery => "low",
-                Level::Unknown => "unknown",
-            },
-            charging: data.has_flag("CHRG"),
-            note: if cfg.advanced { data.model() } else { data.plain_state().1 },
-            advanced: cfg.advanced,
-            charge: percent("battery.charge"),
-            // The easy interface has the charge and the time on battery, and no more.
-            load: if cfg.advanced { percent("ups.load") } else { -1 },
-            load_power: data.load_power_text().unwrap_or_default(),
-            rows: rows(data, cfg.advanced),
-            vars: data
-                .vars
-                .iter()
-                .map(|(key, value)| {
-                    let value = if data.is_estimated(key) {
-                        format!("≈ {value}")
-                    } else {
-                        value.clone()
-                    };
-                    (key.clone(), value)
-                })
-                .collect(),
-            database: data.database.clone().unwrap_or_default(),
-            estimated: !data.estimated.is_empty(),
-            source: format!("{}@{}", data.name, cfg.host),
-            auto_model: db::resolve(data, "").map(db::Model::name).unwrap_or_default(),
-            candidates: db::candidates(data).into_iter().map(db::Model::name).collect(),
-            available: Some(reading.available),
-        }
-    }
-}
-
-// ---------------------------
-//   rows
-// ---------------------------
-/// The values of the overview below the bars: the name of each and its text, for those the UPS
-/// gives. The easy interface has one, the time on battery.
-fn rows(data: &UpsData, advanced: bool) -> Vec<(String, String)> {
-    if !advanced {
-        return data
-            .runtime_text()
-            .map(|text| (t("easy.runtime").to_string(), text))
-            .into_iter()
-            .collect();
-    }
-    let number = |keys: &[&str], unit: &str| keys.iter().find_map(|key| data.number(key)).map(|v| format!("{v:.1} {unit}"));
-    [
-        ("value.runtime", data.runtime_text()),
-        ("value.recharge", data.charge_time_text()),
-        ("value.input", number(&["input.voltage"], "V")),
-        ("value.output", number(&["output.voltage"], "V")),
-        ("value.battery", number(&["battery.voltage"], "V")),
-        ("value.frequency", number(&["input.frequency", "output.frequency"], "Hz")),
-        ("value.temperature", number(&["ups.temperature", "battery.temperature"], "°C")),
-    ]
-    .into_iter()
-    .filter_map(|(label, text)| Some((t(label).to_string(), text?)))
-    .collect()
-}
-
-// ---------------------------
 //   Qt types
 // ---------------------------
 /// A list of Qt strings from Rust ones.
 fn list<'a>(texts: impl IntoIterator<Item = &'a String>) -> QStringList {
     texts.into_iter().map(QString::from).collect()
+}
+
+/// A percentage for the interface, where -1 stands for one the UPS does not give.
+fn percent(value: Option<u8>) -> i32 {
+    value.map_or(-1, i32::from)
+}
+
+/// The name the interface knows a level by.
+fn level_name(level: Level) -> &'static str {
+    match level {
+        Level::Online => "online",
+        Level::OnBattery => "battery",
+        Level::LowBattery => "low",
+        Level::Unknown => "unknown",
+    }
 }
 
 /// Milliseconds since 1970, as JavaScript counts time.
@@ -308,23 +195,11 @@ impl cxx_qt::Initialize for qobject::Monitor {
         }
 
         let qt_thread = self.qt_thread();
-        let mut cfg = saved;
-        thread::spawn(move || loop {
-            let mut result = nut::fetch(&cfg.host, cfg.port, &cfg.ups);
-            if let Ok(reading) = &mut result {
-                db::complete(&mut reading.data, &cfg.model);
-            }
-            // The models table is searched here, once per reading, and never while drawing.
-            let view = View::new(result, &cfg);
+        thread::spawn(move || {
             // The window is gone when its thread no longer takes the reading.
-            if qt_thread.queue(move |monitor| monitor.show(view)).is_err() {
-                break;
-            }
-            match changes.recv_timeout(Duration::from_secs(cfg.interval.clamp(1, 300))) {
-                Ok(new_cfg) => cfg = new_cfg,
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => break,
-            }
+            view::watch(saved, &changes, |view| {
+                qt_thread.queue(move |monitor| monitor.show(view)).is_ok()
+            });
         });
     }
 }
@@ -343,11 +218,11 @@ impl qobject::Monitor {
             return;
         }
         self.as_mut().set_status(QString::from(&view.status));
-        self.as_mut().set_level(QString::from(view.level));
+        self.as_mut().set_level(QString::from(level_name(view.level)));
         self.as_mut().set_charging(view.charging);
         self.as_mut().set_note(QString::from(&view.note));
-        self.as_mut().set_charge(view.charge);
-        self.as_mut().set_load(view.load);
+        self.as_mut().set_charge(percent(view.charge));
+        self.as_mut().set_load(percent(view.load));
         self.as_mut().set_load_power(QString::from(&view.load_power));
         self.as_mut().set_labels(list(view.rows.iter().map(|(label, _)| label)));
         self.as_mut().set_values(list(view.rows.iter().map(|(_, text)| text)));
@@ -392,20 +267,18 @@ impl qobject::Monitor {
 
     /// The models of the table whose name has every word given.
     fn search(&self, words: &QString) -> QStringList {
-        let found: Vec<String> = db::search(&words.to_string(), SEARCH_RESULTS)
-            .into_iter()
-            .map(db::Model::name)
-            .collect();
-        list(&found)
+        list(&view::search(&words.to_string()))
     }
 
     /// A fact for the page about the application; empty for one there is not.
     fn about(&self, what: &QString) -> QString {
         let text = match what.to_string().as_str() {
             "id" => config::APP_ID.to_string(),
-            "homepage" => HOMEPAGE.to_string(),
-            "bugs" => format!("{HOMEPAGE}/issues"),
-            "license" => LICENSE.to_string(),
+            "homepage" => ups_gui_core::HOMEPAGE.to_string(),
+            "bugs" => format!("{}/issues", ups_gui_core::HOMEPAGE),
+            "license" => ups_gui_core::LICENSE.to_string(),
+            "author" => ups_gui_core::AUTHOR.to_string(),
+            "copyright" => ups_gui_core::COPYRIGHT.to_string(),
             _ => String::new(),
         };
         QString::from(&text)
@@ -425,23 +298,19 @@ impl qobject::Monitor {
         model: &QString,
         advanced: bool,
     ) -> QString {
-        let host = host.to_string().trim().to_string();
         let cfg = Config {
-            host: if host.is_empty() {
-                config::LOCAL_HOST.to_string()
-            } else {
-                host
-            },
-            port: u16::try_from(port).ok().filter(|p| *p > 0).unwrap_or(config::DEFAULT_PORT),
+            host: host.to_string(),
+            port: u16::try_from(port).unwrap_or(0),
             ups: ups.to_string(),
-            interval: u64::try_from(interval.clamp(1, 300)).unwrap_or(5),
+            interval: u64::try_from(interval).unwrap_or(0),
             notify,
             icon: IconStyle::from_name(&icon.to_string()),
             model: model.to_string(),
             advanced,
-        };
-        if let Err(e) = cfg.save().and_then(|()| config::set_autostart(autostart)) {
-            return QString::from(&i18n::tf("settings.save_failed", &[&e]));
+        }
+        .checked();
+        if let Err(e) = config::store(&cfg, autostart) {
+            return QString::from(&e);
         }
         let mut rust = self.as_mut().rust_mut();
         if let Some(apply) = &rust.apply {
@@ -460,80 +329,12 @@ pub fn run(page: &str) -> Result<(), String> {
     let code = qobject::run_window(
         &QString::from(config::APP_ID),
         &QString::from(t("app.name")),
-        &QString::from(env!("CARGO_PKG_VERSION")),
+        &QString::from(ups_gui_core::VERSION),
         &QString::from(page),
     );
     if code == 0 {
         Ok(())
     } else {
         Err("the window did not open: it needs Qt 6 with Qt Quick Controls and KDE's Kirigami".into())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_view_has_what_the_ups_gives_and_no_more() {
-        let mut data = UpsData {
-            name: "u".into(),
-            ..UpsData::default()
-        };
-        for (key, value) in [
-            ("ups.status", "OL CHRG"),
-            ("battery.charge", "87.4"),
-            ("input.voltage", "229.44"),
-        ] {
-            data.vars.insert(key.into(), value.into());
-        }
-        data.add("battery.runtime", "600".into());
-        let view = View::new(
-            Ok(Reading {
-                data,
-                available: vec!["u".into()],
-            }),
-            &Config {
-                host: "nas".into(),
-                advanced: true,
-                ..Config::default()
-            },
-        );
-        assert_eq!((view.level, view.charging, view.charge, view.load), ("online", true, 87, -1));
-        assert_eq!(view.source, "u@nas");
-        assert_eq!(
-            view.rows,
-            [
-                ("Estimated runtime".to_string(), "≈ 10 min".to_string()),
-                ("Input voltage".to_string(), "229.4 V".to_string())
-            ]
-        );
-        assert!(view.estimated);
-        assert!(view.vars.contains(&("battery.runtime".to_string(), "≈ 600".to_string())));
-        assert_eq!((view.status.as_str(), view.note.as_str()), ("On line, charging", "u"));
-
-        // The easy interface: the state in plain words, the charge and the time on battery.
-        let mut data = UpsData::default();
-        for (key, value) in [
-            ("ups.status", "OB"),
-            ("battery.charge", "60"),
-            ("ups.load", "20"),
-            ("battery.runtime", "900"),
-        ] {
-            data.vars.insert(key.into(), value.into());
-        }
-        let easy = View::new(
-            Ok(Reading {
-                data,
-                available: Vec::new(),
-            }),
-            &Config::default(),
-        );
-        assert_eq!(easy.status, "The power is out");
-        assert_eq!((easy.charge, easy.load), (60, -1));
-        assert_eq!(easy.rows, [("Time on battery".to_string(), "15 min".to_string())]);
-
-        let failed = View::new(Err("no answer".into()), &Config::default());
-        assert_eq!(failed.error.as_deref(), Some("no answer"));
     }
 }

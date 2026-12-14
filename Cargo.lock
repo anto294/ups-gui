@@ -1372,16 +1372,30 @@ checksum = "7dd6e30e90baa6f72411720665d41d89b9a3d039dc45b8faea1ddd07f617f6af"
 name = "ups-gui"
 version = "0.1.0"
 dependencies = [
+ "ksni",
+ "notify-rust",
+ "ups-gui-core",
+ "zbus",
+]
+
+[[package]]
+name = "ups-gui-core"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "ups-gui-kde"
+version = "0.1.0"
+dependencies = [
  "cxx",
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
- "ksni",
- "libc",
- "notify-rust",
- "serde",
- "toml",
- "zbus",
+ "ups-gui-core",
 ]
 
 [[package]]

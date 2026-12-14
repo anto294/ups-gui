@@ -58,7 +58,7 @@ upsc dummy@localhost'
 build | run)
     rsync -a --delete -e "${SSH[*]}" --exclude target --exclude .git "$HERE/" "$VM:$REMOTE_DIR/"
     "${SSH[@]}" "$VM" "$CARGO_ENV cd $REMOTE_DIR && cargo test && cargo build --release"
-    echo "Binary in the VM: ~/$REMOTE_DIR/target/release/ups-gui"
+    echo "Programs in the VM: ~/$REMOTE_DIR/target/release/ups-gui and its windows, ups-gui-kde and ups-gui-gnome"
     if [ "${1:-build}" = run ]; then
         # Uses the graphical session already open in the VM.
         "${SSH[@]}" "$VM" "export XDG_RUNTIME_DIR=/run/user/\$(id -u); export WAYLAND_DISPLAY=\${WAYLAND_DISPLAY:-wayland-0}; export DISPLAY=\${DISPLAY:-:0}; \

@@ -2,6 +2,15 @@
 
 [app]
 name = "UPS Monitor"
+window_open = "la finestra è già aperta"
+window_help = """
+{0} - la finestra di ups-gui
+
+Uso: {0} [OPZIONI]
+
+  --page=PAGE  apre su una pagina: overview, details, settings o about
+  -h, --help   mostra questo aiuto
+  -V, --version"""
 unknown_option = "opzione sconosciuta {0}"
 help = """
 ups-gui - controlla un UPS gestito da NUT dall'area di notifica
@@ -66,6 +75,8 @@ upsd = "Errore di upsd: {0}"
 connecting = "Connessione in corso…"
 unreachable = "UPS non raggiungibile"
 open = "Apri UPS Monitor"
+no_window = "La finestra non è installata: installa ups-gui-kde o ups-gui-gnome."
+window_failed = "La finestra non si è avviata: {0}"
 quit = "Esci"
 
 [notify]

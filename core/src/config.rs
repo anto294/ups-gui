@@ -7,6 +7,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::tf;
+use crate::launch;
+
 /// The server of the standalone mode: upsd on this computer.
 pub const LOCAL_HOST: &str = "localhost";
 
@@ -137,6 +140,21 @@ impl Config {
         matches!(self.host.trim(), "" | "localhost" | "127.0.0.1" | "::1")
     }
 
+    /// These settings as a form gave them, made valid: no server is this computer, no port is
+    /// the port of upsd, and the interval stays between a second and five minutes.
+    #[must_use]
+    pub fn checked(mut self) -> Self {
+        self.host = self.host.trim().to_string();
+        if self.host.is_empty() {
+            self.host = LOCAL_HOST.to_string();
+        }
+        if self.port == 0 {
+            self.port = DEFAULT_PORT;
+        }
+        self.interval = self.interval.clamp(1, 300);
+        self
+    }
+
     /// The settings on disk; the defaults when the file is missing or does not parse.
     pub fn load() -> Self {
         fs::read_to_string(config_path())
@@ -161,6 +179,17 @@ impl Config {
 }
 
 // ---------------------------
+//   store
+// ---------------------------
+/// Saves the settings of a window, and the start at login with them. The error is a text for
+/// the user, in the language of the session.
+pub fn store(cfg: &Config, autostart: bool) -> Result<(), String> {
+    cfg.save()
+        .and_then(|()| set_autostart(autostart))
+        .map_err(|e| tf("settings.save_failed", &[&e]))
+}
+
+// ---------------------------
 //   Start at login
 // ---------------------------
 /// Whether the icon starts at login.
@@ -168,7 +197,7 @@ pub fn autostart_enabled() -> bool {
     autostart_path().exists()
 }
 
-/// Turns the start at login on, with a desktop entry that runs this binary hidden, or off.
+/// Turns the start at login on, with a desktop entry that runs the tray icon hidden, or off.
 pub fn set_autostart(enabled: bool) -> io::Result<()> {
     let path = autostart_path();
     if !enabled {
@@ -180,9 +209,13 @@ pub fn set_autostart(enabled: bool) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    let exe = std::env::current_exe()?;
-    let exec = exec_quoted(&exe.to_string_lossy())
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the path of the program has a control character"))?;
+    // The program of the icon, not this one: a window saves the settings. By its path when it
+    // is found, so that the entry works with a program that is not on PATH at login.
+    let exec = match launch::tray_program() {
+        Some(program) => exec_quoted(&program.to_string_lossy())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the path of the program has a control character"))?,
+        None => launch::TRAY_PROGRAM.to_string(),
+    };
     fs::write(
         path,
         format!(
@@ -252,6 +285,26 @@ mod tests {
         // An icon style of a later version does not cost the file its other settings.
         let cfg: Config = toml::from_str("host = \"nas.lan\"\nicon = \"neon\"").unwrap();
         assert_eq!((cfg.host.as_str(), cfg.icon), ("nas.lan", IconStyle::Auto));
+    }
+
+    #[test]
+    fn settings_from_a_form_are_made_valid() {
+        let cfg = Config {
+            host: "  ".into(),
+            port: 0,
+            interval: 0,
+            ..Config::default()
+        }
+        .checked();
+        assert_eq!((cfg.host.as_str(), cfg.port, cfg.interval), (LOCAL_HOST, DEFAULT_PORT, 1));
+        let cfg = Config {
+            host: " nas.lan ".into(),
+            port: 3500,
+            interval: 4000,
+            ..Config::default()
+        }
+        .checked();
+        assert_eq!((cfg.host.as_str(), cfg.port, cfg.interval), ("nas.lan", 3500, 300));
     }
 
     #[test]

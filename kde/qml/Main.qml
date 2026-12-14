@@ -1,6 +1,7 @@
 // The window of ups-gui: an overview of the UPS, every NUT variable, and the settings.
 // Kirigami and Qt Quick Controls draw it in the style, colours, fonts and icons of the desktop.
-// What it shows comes from Monitor, the QObject of src/window.rs; its texts are those of i18n/.
+// What it shows comes from Monitor, the QObject of src/window.rs, which draws what the core of
+// ups-gui gives; its texts are those of i18n/.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -362,10 +363,10 @@ Kirigami.ApplicationWindow {
                     "bugAddress": monitor.about("bugs"),
                     "version": Qt.application.version,
                     "otherText": "",
-                    "copyrightStatement": "© 2026 anto294",
+                    "copyrightStatement": monitor.about("copyright"),
                     "authors": [
                         {
-                            "name": "anto294",
+                            "name": monitor.about("author"),
                             "task": monitor.t("about.author")
                         }
                     ],

@@ -1,0 +1,17 @@
+[package]
+name = "ups-gui-core"
+description = "What every part of ups-gui shares: the NUT client, the models table, the settings, the texts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+libc = "0.2"
+
+[lints]
+workspace = true

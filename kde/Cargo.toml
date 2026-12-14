@@ -1,0 +1,23 @@
+[package]
+name = "ups-gui-kde"
+description = "The window of ups-gui for KDE Plasma and the other Qt desktops: Kirigami"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+ups-gui-core.workspace = true
+# Qt 6 and Kirigami, through cxx-qt.
+cxx = "1"
+cxx-qt = "0.10"
+cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml"] }
+
+[build-dependencies]
+cxx-qt-build = "0.10"
+
+[lints]
+workspace = true
