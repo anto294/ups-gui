@@ -15,6 +15,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A libadwaita window, `ups-gui-gnome`, with the same pages in the style of GNOME, for GNOME and the other GTK desktops. The icon starts the window of the desktop in use.
 - An easy interface, the default, with the essentials in plain words, and an advanced one with every value and every setting.
 - A history of the blackouts seen while the tray icon runs: when each started, how long it lasted and how far down the battery came.
+- Graphs of the charge, the load and the input voltage over the last hour, six hours or day, in the advanced interface. The tray icon keeps a reading about once a minute, and every ten seconds on battery.
 - The window says whether this computer will shut down by itself when the battery runs out, that is whether NUT's `upsmon` runs on it, and warns when it will not.
 - When a reading fails, the window says what is missing and the steps that put it right, with a button to the settings: NUT not installed, `upsd` not running or not listening, a server that does not answer, no UPS in `upsd`, a UPS of another name, a driver that does not answer.
 - Two modes: standalone, with NUT on this computer, or client of a NUT server on the network.

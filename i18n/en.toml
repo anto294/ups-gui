@@ -10,7 +10,7 @@ window_help = """
 
 Usage: {0} [OPTIONS]
 
-  --page=PAGE  open on a page: overview, details, history, settings or about
+  --page=PAGE  open on a page: overview, details, history, graphs, settings or about
   -h, --help   show this help
   -V, --version"""
 help = """
@@ -20,7 +20,7 @@ Usage: ups-gui [OPTIONS]
 
   --hidden     start the tray icon only, without opening the window
   --window     open the window only (what the tray icon runs)
-  --page=PAGE  open the window on a page: overview, details, history, settings or about
+  --page=PAGE  open the window on a page: overview, details, history, graphs, settings or about
   -h, --help   show this help
   -V, --version"""
 
@@ -125,6 +125,7 @@ open = "Open"
 search = "Search…"
 overview = "Overview"
 details = "Details"
+graphs = "Graphs"
 history = "History"
 settings = "Settings"
 about = "About {0}"
@@ -178,6 +179,16 @@ description = "Monitors a UPS managed by Network UPS Tools: an icon in the syste
 author = "Author"
 nut = "The table of UPS models"
 tux = "Tux, the Linux mascot in the icon"
+
+[graph]
+now = "now"
+minutes_ago = "−{0} min"
+hours_ago = "−{0} h"
+hour = "1 hour"
+hours = "{0} hours"
+none = "No readings in this time"
+none_note = "They are recorded while the tray icon of ups-gui runs."
+not_saved = "the readings for the graphs were not saved: {0}"
 
 [history]
 none = "No blackout seen yet"

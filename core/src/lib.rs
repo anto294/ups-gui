@@ -12,6 +12,7 @@ pub mod history;
 pub mod i18n;
 pub mod launch;
 pub mod nut;
+pub mod samples;
 pub mod view;
 
 /// The version of ups-gui.

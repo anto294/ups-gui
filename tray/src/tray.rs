@@ -10,12 +10,13 @@ use ksni::menu::StandardItem;
 use crate::alerts::Alerts;
 use crate::config::Config;
 use crate::db;
-use crate::history::Recorder;
+use crate::history;
 use crate::i18n::{t, tf};
 use crate::icon;
 use crate::launch;
 use crate::notify;
 use crate::nut::{self, UpsData};
+use crate::samples;
 use crate::theme::Scheme;
 
 /// The sizes the icon is drawn at; the desktop picks the one that fits its panel.
@@ -206,7 +207,8 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     }
 
     let mut alerts = Alerts::new();
-    let mut blackouts = Recorder::new();
+    let mut blackouts = history::Recorder::new();
+    let mut readings = samples::Recorder::new();
     let scheme = Scheme::new();
     let mut shown: Option<(Result<UpsData, String>, icon::Style, bool, bool)> = None;
     loop {
@@ -224,6 +226,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
         blackouts.observe(&result, now);
+        readings.observe(&result, now);
         if let Some(alert) = alerts.observe(&result, cfg.warn_runtime) {
             if cfg.notify {
                 notify::alert(&alert.text, alert.critical, alert.lasting);

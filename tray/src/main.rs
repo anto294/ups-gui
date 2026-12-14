@@ -12,7 +12,7 @@ mod tray;
 use std::process::ExitCode;
 
 use ups_gui_core::i18n::{t, tf};
-use ups_gui_core::{alerts, config, db, history, i18n, launch, nut};
+use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, samples};
 
 /// The options of the command line.
 const OPTIONS: [&str; 6] = ["--hidden", "--window", "-h", "--help", "-V", "--version"];

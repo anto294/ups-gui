@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::mpsc::{self, Sender};
 use std::thread;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use adw::prelude::*;
 use futures_util::StreamExt;
@@ -17,6 +17,7 @@ use ups_gui_core::config::{self, Config, IconStyle, APP_ID, LOCAL_HOST};
 use ups_gui_core::i18n::{t, tf};
 use ups_gui_core::launch::Requests;
 use ups_gui_core::nut::Level;
+use ups_gui_core::samples::{self, Chart, Measure};
 use ups_gui_core::view::{self, View};
 use ups_gui_core::{db, AUTHOR, COPYRIGHT, HOMEPAGE, VERSION};
 
@@ -31,6 +32,18 @@ const MARGIN: i32 = 18;
 
 /// How wide the bars of the charge and of the load are.
 const BAR_WIDTH: i32 = 140;
+
+/// The minutes the graphs can go back; they open on the first.
+const RANGES: [u32; 3] = [60, 360, 1440];
+
+/// How tall the plot of a graph is.
+const PLOT_HEIGHT: i32 = 120;
+
+/// The room left above and below the axis of a plot, for the line and the mark of the pointer.
+const PLOT_EDGE: f64 = 6.0;
+
+/// Seconds between two readings of the graphs, while their page is shown.
+const GRAPHS_EVERY: u32 = 15;
 
 /// The style classes of the state, one per level.
 const LEVEL_CLASSES: [&str; 4] = ["success", "warning", "error", "dim-label"];
@@ -110,6 +123,12 @@ struct Ui {
     blackouts: gtk::ListBox,
     /// The blackouts that list shows.
     blackouts_shown: RefCell<Vec<(u64, String)>>,
+    /// The graphs, one per measure.
+    graphs: Vec<Graph>,
+    /// What stands in their place when none has anything to draw.
+    no_graphs: adw::StatusPage,
+    /// The minutes the graphs go back.
+    range: Cell<u32>,
     /// The last good reading.
     last: RefCell<Option<View>>,
     /// Every UPS of the server, as last listed.
@@ -159,6 +178,243 @@ impl Meter {
         self.row.set_title(title);
         self.bar.set_fraction(f64::from(percent) / 100.0);
         self.text.set_label(text);
+    }
+}
+
+// ---------------------------
+//   Graph
+// ---------------------------
+/// One graph: a measure over time, its axis at the left, the times under it, and beside its
+/// title the last value, or the one under the pointer with its time.
+struct Graph {
+    /// What it is of.
+    measure: Measure,
+    /// The whole of it: hidden when there is nothing to draw.
+    whole: gtk::Box,
+    /// The last value, or the one under the pointer.
+    readout: gtk::Label,
+    /// The two ends of the axis, in words.
+    ends: (gtk::Label, gtk::Label),
+    /// The plot.
+    plot: gtk::DrawingArea,
+    /// The times under the plot.
+    times: gtk::Box,
+    /// What the plot draws.
+    chart: Rc<RefCell<Chart>>,
+    /// The reading under the pointer.
+    pointed: Rc<Cell<Option<(u64, f64)>>>,
+}
+
+// ---------------------------
+//   Graph impl
+// ---------------------------
+impl Graph {
+    /// The graph of a measure, with nothing in it yet.
+    fn new(measure: Measure) -> Self {
+        let title = gtk::Label::builder()
+            .label(measure.title())
+            .xalign(0.0)
+            .hexpand(true)
+            .css_classes(["heading"])
+            .build();
+        let readout = gtk::Label::builder().css_classes(["numeric"]).build();
+        let head = gtk::Box::builder().spacing(6).build();
+        head.append(&title);
+        head.append(&readout);
+
+        let end = |valign: gtk::Align| {
+            gtk::Label::builder()
+                .xalign(1.0)
+                .valign(valign)
+                .vexpand(true)
+                .css_classes(["dim-label", "caption", "numeric"])
+                .build()
+        };
+        let ends = (end(gtk::Align::Start), end(gtk::Align::End));
+        let axis = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+        axis.append(&ends.0);
+        axis.append(&ends.1);
+        // The accent colour of the desktop is the colour of this widget, and of its line.
+        let plot = gtk::DrawingArea::builder()
+            .content_height(PLOT_HEIGHT)
+            .hexpand(true)
+            .css_classes(["accent"])
+            .build();
+        let body = gtk::Box::builder().spacing(6).build();
+        body.append(&axis);
+        body.append(&plot);
+
+        // The times start where the plot does: under the axis there is a blank as wide.
+        let blank = gtk::Box::builder().build();
+        let beside = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
+        beside.add_widget(&axis);
+        beside.add_widget(&blank);
+        let times = gtk::Box::builder().homogeneous(true).hexpand(true).build();
+        let foot = gtk::Box::builder().spacing(6).build();
+        foot.append(&blank);
+        foot.append(&times);
+
+        let whole = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).build();
+        whole.append(&head);
+        whole.append(&body);
+        whole.append(&foot);
+
+        let chart: Rc<RefCell<Chart>> = Rc::default();
+        let pointed: Rc<Cell<Option<(u64, f64)>>> = Rc::default();
+        let (drawn, marked) = (Rc::clone(&chart), Rc::clone(&pointed));
+        plot.set_draw_func(move |plot, cr, width, height| {
+            draw_chart(plot, cr, (f64::from(width), f64::from(height)), &drawn.borrow(), marked.get());
+        });
+
+        // The pointer over the plot picks the reading nearest to it.
+        let motion = gtk::EventControllerMotion::new();
+        let (read, marked, words, area) = (Rc::clone(&chart), Rc::clone(&pointed), readout.clone(), plot.clone());
+        motion.connect_motion(move |_, x, _| {
+            let chart = read.borrow();
+            marked.set(chart.nearest(x / f64::from(area.width().max(1))));
+            words.set_label(&readout_text(measure, &chart, marked.get()));
+            area.queue_draw();
+        });
+        let (read, marked, words, area) = (Rc::clone(&chart), Rc::clone(&pointed), readout.clone(), plot.clone());
+        motion.connect_leave(move |_| {
+            marked.set(None);
+            words.set_label(&readout_text(measure, &read.borrow(), None));
+            area.queue_draw();
+        });
+        plot.add_controller(motion);
+
+        Self {
+            measure,
+            whole,
+            readout,
+            ends,
+            plot,
+            times,
+            chart,
+            pointed,
+        }
+    }
+
+    /// Shows a chart, with those labels of time under it.
+    fn show(&self, chart: Chart, times: &[String]) {
+        self.whole.set_visible(!chart.is_empty());
+        self.ends.0.set_label(&self.measure.end_label(chart.high));
+        self.ends.1.set_label(&self.measure.end_label(chart.low));
+        self.pointed.set(None);
+        self.readout.set_label(&readout_text(self.measure, &chart, None));
+        self.chart.replace(chart);
+        self.plot.queue_draw();
+
+        // Each label starts at its place along the plot; the last, now, ends at the end of it.
+        while let Some(label) = self.times.first_child() {
+            self.times.remove(&label);
+        }
+        let label = |text: &str| {
+            gtk::Label::builder()
+                .label(text)
+                .xalign(0.0)
+                .css_classes(["dim-label", "caption", "numeric"])
+                .build()
+        };
+        let Some((now, before)) = times.split_last() else { return };
+        for (at, text) in before.iter().enumerate() {
+            let cell = gtk::Box::builder().build();
+            cell.append(&label(text));
+            if at + 1 == before.len() {
+                let last = label(now);
+                last.set_hexpand(true);
+                last.set_halign(gtk::Align::End);
+                cell.append(&last);
+            }
+            self.times.append(&cell);
+        }
+    }
+}
+
+/// The words beside the title of a graph: the reading under the pointer with its time, or the
+/// last one.
+fn readout_text(measure: Measure, chart: &Chart, pointed: Option<(u64, f64)>) -> String {
+    match (pointed, chart.last()) {
+        (Some((time, value)), _) => {
+            let time = i64::try_from(time)
+                .ok()
+                .and_then(|secs| glib::DateTime::from_unix_local(secs).ok())
+                .and_then(|date| date.format("%R").ok())
+                .map(|time| time.to_string())
+                .unwrap_or_default();
+            format!("{time} · {}", measure.label(value))
+        }
+        (None, Some((_, value))) => measure.label(value),
+        (None, None) => String::new(),
+    }
+}
+
+/// Draws a chart in a plot of that width and height: a grid of three hairlines, the readings
+/// as a line that breaks where they paused, and a mark on the reading under the pointer.
+fn draw_chart(
+    plot: &gtk::DrawingArea,
+    cr: &gtk::cairo::Context,
+    size: (f64, f64),
+    chart: &Chart,
+    pointed: Option<(u64, f64)>,
+) {
+    if chart.is_empty() {
+        return;
+    }
+    let (width, height) = size;
+    // The colour of the plot is the accent; the one of the text is that of what holds it.
+    let accent = plot.color();
+    let ink = plot.parent().map_or(accent, |parent| parent.color());
+    let paint = |colour: gtk::gdk::RGBA, alpha: f64| {
+        cr.set_source_rgba(
+            f64::from(colour.red()),
+            f64::from(colour.green()),
+            f64::from(colour.blue()),
+            alpha,
+        );
+    };
+    let span = chart.to.saturating_sub(chart.from).max(1) as f64;
+    let across = |time: u64| time.saturating_sub(chart.from) as f64 / span * width;
+    let down = |value: f64| PLOT_EDGE + (1.0 - (value - chart.low) / (chart.high - chart.low)) * (height - 2.0 * PLOT_EDGE);
+
+    // A drawing that fails leaves the plot as it is: there is no one to tell.
+    paint(ink, 0.15);
+    cr.set_line_width(1.0);
+    for part in [0.0, 0.5, 1.0] {
+        let y = (PLOT_EDGE + part * (height - 2.0 * PLOT_EDGE)).round() + 0.5;
+        cr.move_to(0.0, y);
+        cr.line_to(width, y);
+    }
+    let _ = cr.stroke();
+
+    paint(accent, 1.0);
+    cr.set_line_width(2.0);
+    cr.set_line_join(gtk::cairo::LineJoin::Round);
+    cr.set_line_cap(gtk::cairo::LineCap::Round);
+    for line in &chart.lines {
+        for (at, (time, value)) in line.iter().enumerate() {
+            let (x, y) = (across(*time), down(*value));
+            if at == 0 {
+                // A reading alone is a dot: a line to itself, with round ends.
+                cr.move_to(x, y);
+                cr.line_to(x + 0.01, y);
+            } else {
+                cr.line_to(x, y);
+            }
+        }
+    }
+    let _ = cr.stroke();
+
+    if let Some((time, value)) = pointed {
+        let (x, y) = (across(time), down(value));
+        paint(ink, 0.4);
+        cr.set_line_width(1.0);
+        cr.move_to(x.round() + 0.5, 0.0);
+        cr.line_to(x.round() + 0.5, height);
+        let _ = cr.stroke();
+        paint(accent, 1.0);
+        cr.arc(x, y, 4.0, 0.0, std::f64::consts::TAU);
+        let _ = cr.fill();
     }
 }
 
@@ -307,6 +563,14 @@ impl Ui {
                 .css_classes(["boxed-list"])
                 .build(),
             blackouts_shown: RefCell::default(),
+            graphs: Measure::ALL.into_iter().map(Graph::new).collect(),
+            no_graphs: adw::StatusPage::builder()
+                .icon_name("view-history-symbolic")
+                .title(t("graph.none"))
+                .description(t("graph.none_note"))
+                .css_classes(["compact"])
+                .build(),
+            range: Cell::new(RANGES[0]),
             last: RefCell::default(),
             available: RefCell::default(),
             updated: Cell::default(),
@@ -316,6 +580,7 @@ impl Ui {
         ui.pages.add(&ui.overview_page());
         ui.pages.add(&ui.details_page());
         ui.pages.add(&ui.history_page());
+        ui.pages.add(&ui.graphs_page());
         ui.add_actions(app);
         ui
     }
@@ -374,6 +639,13 @@ impl Ui {
             .build();
         details.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
         self.more.add(&details);
+        let graphs = adw::ActionRow::builder()
+            .title(t("window.graphs"))
+            .activatable(true)
+            .action_name("win.graphs")
+            .build();
+        graphs.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        self.more.add(&graphs);
 
         let content = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
@@ -481,6 +753,74 @@ impl Ui {
             .build()
     }
 
+    /// The graphs: the charge, the load and the input voltage over the last hour, or longer.
+    fn graphs_page(self: &Rc<Self>) -> adw::NavigationPage {
+        // How far back they go: one choice of a few, as buttons in a row.
+        let ranges = gtk::Box::builder().halign(gtk::Align::Center).css_classes(["linked"]).build();
+        let mut first: Option<gtk::ToggleButton> = None;
+        for minutes in RANGES {
+            let text = if minutes == 60 {
+                t("graph.hour").to_string()
+            } else {
+                tf("graph.hours", &[&(minutes / 60)])
+            };
+            let button = gtk::ToggleButton::builder()
+                .label(text)
+                .active(minutes == self.range.get())
+                .build();
+            button.set_group(first.as_ref());
+            let ui = Rc::clone(self);
+            button.connect_toggled(move |button| {
+                if button.is_active() {
+                    ui.range.set(minutes);
+                    ui.show_graphs();
+                }
+            });
+            ranges.append(&button);
+            first.get_or_insert(button);
+        }
+
+        let content = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(MARGIN)
+            .build();
+        content.append(&ranges);
+        content.append(&self.no_graphs);
+        for graph in &self.graphs {
+            content.append(&graph.whole);
+        }
+
+        let page = adw::ToolbarView::new();
+        page.add_top_bar(&adw::HeaderBar::new());
+        page.set_content(Some(&scrolled(&content)));
+        let page = adw::NavigationPage::builder()
+            .title(t("window.graphs"))
+            .tag("graphs")
+            .child(&page)
+            .build();
+        // Read when the page is opened, and then now and then for as long as it is shown.
+        let ui = Rc::clone(self);
+        page.connect_showing(move |_| ui.show_graphs());
+        page
+    }
+
+    /// Reads the readings kept and draws the graphs of them.
+    fn show_graphs(&self) {
+        let to = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        let from = to.saturating_sub(u64::from(self.range.get()) * 60);
+        let kept = samples::read(from);
+        let times = samples::time_labels(self.range.get());
+        let mut any = false;
+        for graph in &self.graphs {
+            let chart = samples::chart(&kept, graph.measure, from, to);
+            any |= !chart.is_empty();
+            graph.show(chart, &times);
+        }
+        self.no_graphs.set_visible(!any);
+    }
+
     /// The actions of the window, which its menu and its keys start.
     fn add_actions(self: &Rc<Self>, app: &adw::Application) {
         let action = |name: &str, run: fn(&Rc<Self>)| {
@@ -491,17 +831,19 @@ impl Ui {
         };
         action("details", |ui| ui.open("details"));
         action("history", |ui| ui.open("history"));
+        action("graphs", |ui| ui.open("graphs"));
         action("settings", |ui| ui.open("settings"));
         action("about", |ui| ui.open("about"));
         app.set_accels_for_action("win.settings", &["<Primary>comma"]);
         app.set_accels_for_action("window.close", &["<Primary>q", "<Primary>w"]);
     }
 
-    /// Opens a page: the details or the history over the overview, the preferences and the dialog about the
-    /// application over the window. Any other name is the overview, which is there already.
+    /// Opens a page: the details, the history or the graphs over the overview, the preferences
+    /// and the dialog about the application over the window. Any other name is the overview,
+    /// which is there already.
     fn open(self: &Rc<Self>, page: &str) {
         match page {
-            "details" | "history" => {
+            "details" | "history" | "graphs" => {
                 if self.pages.visible_page().and_then(|page| page.tag()).as_deref() != Some(page) {
                     self.pages.pop_to_tag("overview");
                     self.pages.push_by_tag(page);
@@ -1012,6 +1354,15 @@ fn activate(app: &adw::Application, page: &str, requests: Option<Requests>) {
             }
         });
     }
+
+    // The graphs are read again now and then, while their page is the one shown.
+    let drawing = Rc::clone(&ui);
+    glib::timeout_add_seconds_local(GRAPHS_EVERY, move || {
+        if drawing.pages.visible_page().and_then(|page| page.tag()).as_deref() == Some("graphs") {
+            drawing.show_graphs();
+        }
+        glib::ControlFlow::Continue
+    });
 
     // Counts the seconds since the last reading, for the line at the foot of the overview.
     let ageing = Rc::clone(&ui);

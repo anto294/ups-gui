@@ -83,6 +83,7 @@ Kirigami.ApplicationWindow {
         const pages = {
             "details": detailsPage,
             "history": historyPage,
+            "graphs": graphsPage,
             "settings": settingsPage,
             "about": aboutPage
         };
@@ -134,6 +135,12 @@ Kirigami.ApplicationWindow {
                     icon.name: "view-history"
                     text: monitor.t("window.history")
                     onTriggered: root.pageStack.layers.push(historyPage)
+                },
+                Kirigami.Action {
+                    icon.name: "office-chart-line"
+                    text: monitor.t("window.graphs")
+                    visible: monitor.advanced
+                    onTriggered: root.pageStack.layers.push(graphsPage)
                 },
                 Kirigami.Action {
                     icon.name: "configure"
@@ -492,6 +499,305 @@ Kirigami.ApplicationWindow {
                             wrapMode: Text.WordWrap
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // ---------------------------
+    //   Graphs
+    // ---------------------------
+    // One graph: a measure over the last minutes, its axis at the left, the times under it,
+    // and beside its title the last value, or the one under the pointer with its time.
+    component Graph: ColumnLayout {
+        id: graph
+
+        required property string measure
+        required property string title
+        required property int minutes
+        // Counted up to have the readings read again.
+        property int turn: 0
+        // The times the graph goes from and to, the values its axis goes from and to, then the
+        // time and the value of each reading; a value that is not a number breaks the line.
+        readonly property var numbers: {
+            turn;
+            return monitor.series(measure, minutes);
+        }
+        readonly property bool empty: numbers.length <= 4
+        // The reading under the pointer, by its place in the numbers; -1 for none.
+        property int pointed: -1
+
+        // Where a time and a value fall in the plot.
+        function across(time) {
+            return (time - numbers[0]) / (numbers[1] - numbers[0]) * plot.width;
+        }
+        function down(value) {
+            return plot.edge + (1 - (value - numbers[2]) / (numbers[3] - numbers[2])) * (plot.height - 2 * plot.edge);
+        }
+
+        // The reading nearest to a place across the plot.
+        function nearest(x) {
+            let best = -1;
+            for (let at = 4; at < numbers.length; at += 2) {
+                if (!isNaN(numbers[at + 1]) && (best < 0 || Math.abs(across(numbers[at]) - x) < Math.abs(across(numbers[best]) - x))) {
+                    best = at;
+                }
+            }
+            return best;
+        }
+
+        visible: !empty
+        spacing: Kirigami.Units.smallSpacing
+        onNumbersChanged: {
+            pointed = -1;
+            plot.requestPaint();
+        }
+        onPointedChanged: plot.requestPaint()
+
+        RowLayout {
+            Layout.fillWidth: true
+
+            Kirigami.Heading {
+                Layout.fillWidth: true
+                level: 4
+                text: graph.title
+            }
+
+            QQC2.Label {
+                text: {
+                    if (graph.empty) {
+                        return "";
+                    }
+                    const at = graph.pointed >= 0 ? graph.pointed : graph.numbers.length - 2;
+                    const value = monitor.valueLabel(graph.measure, graph.numbers[at + 1]);
+                    if (graph.pointed < 0) {
+                        return value;
+                    }
+                    return new Date(graph.numbers[at] * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) + " · " + value;
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            // The axis: its two ends, in words.
+            ColumnLayout {
+                id: axis
+
+                Layout.fillHeight: true
+
+                QQC2.Label {
+                    Layout.alignment: Qt.AlignRight
+                    opacity: 0.7
+                    font: Kirigami.Theme.smallFont
+                    text: graph.empty ? "" : monitor.endLabel(graph.measure, graph.numbers[3])
+                }
+
+                Item {
+                    Layout.fillHeight: true
+                }
+
+                QQC2.Label {
+                    Layout.alignment: Qt.AlignRight
+                    opacity: 0.7
+                    font: Kirigami.Theme.smallFont
+                    text: graph.empty ? "" : monitor.endLabel(graph.measure, graph.numbers[2])
+                }
+            }
+
+            Canvas {
+                id: plot
+
+                // The room left above and below the axis, for the line and the mark of the pointer.
+                readonly property real edge: 6
+                readonly property color ink: Kirigami.Theme.textColor
+                readonly property color line: Kirigami.Theme.highlightColor
+                readonly property color surface: Kirigami.Theme.backgroundColor
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 6
+                onInkChanged: requestPaint()
+                onLineChanged: requestPaint()
+                onWidthChanged: requestPaint()
+
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    if (graph.empty) {
+                        return;
+                    }
+                    const numbers = graph.numbers;
+                    // The grid: three hairlines, at the ends of the axis and half way.
+                    ctx.strokeStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.15);
+                    ctx.lineWidth = 1;
+                    for (const part of [0, 0.5, 1]) {
+                        const y = Math.round(edge + part * (height - 2 * edge)) + 0.5;
+                        ctx.beginPath();
+                        ctx.moveTo(0, y);
+                        ctx.lineTo(width, y);
+                        ctx.stroke();
+                    }
+                    // The readings: a line that breaks where they paused. A reading alone is a dot.
+                    ctx.strokeStyle = line;
+                    ctx.lineWidth = 2;
+                    ctx.lineJoin = "round";
+                    ctx.lineCap = "round";
+                    ctx.beginPath();
+                    let drawing = false;
+                    for (let at = 4; at < numbers.length; at += 2) {
+                        if (isNaN(numbers[at + 1])) {
+                            drawing = false;
+                            continue;
+                        }
+                        const x = graph.across(numbers[at]);
+                        const y = graph.down(numbers[at + 1]);
+                        if (drawing) {
+                            ctx.lineTo(x, y);
+                        } else {
+                            ctx.moveTo(x, y);
+                            ctx.lineTo(x + 0.01, y);
+                        }
+                        drawing = true;
+                    }
+                    ctx.stroke();
+                    // The reading under the pointer: a hairline down the plot and a ringed dot.
+                    if (graph.pointed >= 0) {
+                        const x = graph.across(numbers[graph.pointed]);
+                        const y = graph.down(numbers[graph.pointed + 1]);
+                        ctx.strokeStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.4);
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(Math.round(x) + 0.5, 0);
+                        ctx.lineTo(Math.round(x) + 0.5, height);
+                        ctx.stroke();
+                        ctx.fillStyle = surface;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 6, 0, 2 * Math.PI);
+                        ctx.fill();
+                        ctx.fillStyle = line;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 4, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.NoButton
+                    onPositionChanged: mouse => graph.pointed = graph.nearest(mouse.x)
+                    onExited: graph.pointed = -1
+                }
+            }
+        }
+
+        // The times, from the start of the graph to now, evenly spaced under the plot.
+        Item {
+            Layout.fillWidth: true
+            Layout.leftMargin: axis.width + Kirigami.Units.smallSpacing
+            implicitHeight: childrenRect.height
+
+            Repeater {
+                id: times
+
+                model: monitor.timeLabels(graph.minutes)
+
+                QQC2.Label {
+                    required property int index
+                    required property string modelData
+
+                    // The first starts at the left edge and the last ends at the right one.
+                    x: index / (times.count - 1) * (parent.width - width)
+                    opacity: 0.7
+                    font: Kirigami.Theme.smallFont
+                    text: modelData
+                }
+            }
+        }
+    }
+
+    Component {
+        id: graphsPage
+
+        Kirigami.ScrollablePage {
+            id: graphs
+
+            // The minutes the graphs go back, of those that can be chosen.
+            property int minutes: 60
+            readonly property var ranges: [60, 360, 1440]
+            // Counted up now and then, to have the graphs read again.
+            property int turn: 0
+
+            title: monitor.t("window.graphs")
+
+            Timer {
+                interval: 15000
+                running: true
+                repeat: true
+                onTriggered: graphs.turn += 1
+            }
+
+            ColumnLayout {
+                spacing: Kirigami.Units.largeSpacing
+
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 0
+
+                    Repeater {
+                        model: graphs.ranges
+
+                        QQC2.Button {
+                            required property int modelData
+
+                            checkable: true
+                            autoExclusive: true
+                            checked: graphs.minutes === modelData
+                            text: modelData === 60 ? monitor.t("graph.hour") : root.fill(monitor.t("graph.hours"), [modelData / 60])
+                            onClicked: graphs.minutes = modelData
+                        }
+                    }
+                }
+
+                Kirigami.PlaceholderMessage {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.gridUnit * 4
+                    visible: chargeGraph.empty && loadGraph.empty && voltageGraph.empty
+                    icon.name: "office-chart-line"
+                    text: monitor.t("graph.none")
+                    explanation: monitor.t("graph.none_note")
+                }
+
+                Graph {
+                    id: chargeGraph
+
+                    Layout.fillWidth: true
+                    measure: "charge"
+                    title: monitor.t("value.charge")
+                    minutes: graphs.minutes
+                    turn: graphs.turn
+                }
+
+                Graph {
+                    id: loadGraph
+
+                    Layout.fillWidth: true
+                    measure: "load"
+                    title: monitor.t("value.load")
+                    minutes: graphs.minutes
+                    turn: graphs.turn
+                }
+
+                Graph {
+                    id: voltageGraph
+
+                    Layout.fillWidth: true
+                    measure: "voltage"
+                    title: monitor.t("value.input")
+                    minutes: graphs.minutes
+                    turn: graphs.turn
                 }
             }
         }

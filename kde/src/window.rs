@@ -19,11 +19,12 @@ use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use cxx_qt::{CxxQtType, Threading};
-use cxx_qt_lib::{QString, QStringList};
+use cxx_qt_lib::{QList, QString, QStringList};
 use ups_gui_core::config::{self, Config, IconStyle};
 use ups_gui_core::i18n::{self, t};
 use ups_gui_core::launch::Requests;
 use ups_gui_core::nut::Level;
+use ups_gui_core::samples::{self, Measure};
 use ups_gui_core::view::{self, View};
 
 #[cxx_qt::bridge]
@@ -32,6 +33,9 @@ pub mod qobject {
         include!("cxx-qt-lib/qstring.h");
         /// Qt's string.
         type QString = cxx_qt_lib::QString;
+        include!("cxx-qt-lib/qlist.h");
+        /// A list of numbers, as QML takes one.
+        type QList_f64 = cxx_qt_lib::QList<f64>;
         include!("cxx-qt-lib/qstringlist.h");
         /// Qt's list of strings.
         type QStringList = cxx_qt_lib::QStringList;
@@ -103,6 +107,27 @@ pub mod qobject {
         /// The models of the table whose name has every word given.
         #[qinvokable]
         fn search(self: &Monitor, words: &QString) -> QStringList;
+
+        /// The graph of a measure ("charge", "load" or "voltage") over the last minutes given: the
+        /// times it goes from and to, the values its axis goes from and to, then the time and the
+        /// value of each reading. A value that is not a number breaks the line there.
+        #[qinvokable]
+        fn series(self: &Monitor, measure: &QString, minutes: i32) -> QList_f64;
+
+        /// The labels under a graph of that many minutes, evenly spaced.
+        #[qinvokable]
+        #[cxx_name = "timeLabels"]
+        fn time_labels(self: &Monitor, minutes: i32) -> QStringList;
+
+        /// A value of a measure in words: "87 %", "229.4 V".
+        #[qinvokable]
+        #[cxx_name = "valueLabel"]
+        fn value_label(self: &Monitor, measure: &QString, value: f64) -> QString;
+
+        /// An end of the axis of a measure in words: "100 %", "240 V".
+        #[qinvokable]
+        #[cxx_name = "endLabel"]
+        fn end_label(self: &Monitor, measure: &QString, value: f64) -> QString;
 
         /// A fact for the page about the application: id, homepage, bugs, license, author or copyright.
         #[qinvokable]
@@ -322,6 +347,50 @@ impl qobject::Monitor {
     /// The models of the table whose name has every word given.
     fn search(&self, words: &QString) -> QStringList {
         list(&view::search(&words.to_string()))
+    }
+
+    /// The graph of a measure over the last minutes given, as numbers in a row.
+    fn series(&self, measure: &QString, minutes: i32) -> QList<f64> {
+        let mut numbers = QList::default();
+        let Some(measure) = Measure::from_name(&measure.to_string()) else {
+            return numbers;
+        };
+        let to = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        let from = to.saturating_sub(u64::from(minutes.unsigned_abs()) * 60);
+        let chart = samples::chart(&samples::read(from), measure, from, to);
+        for number in [from as f64, to as f64, chart.low, chart.high] {
+            numbers.append(number);
+        }
+        for (at, line) in chart.lines.iter().enumerate() {
+            if at > 0 {
+                numbers.append(0.0);
+                numbers.append(f64::NAN);
+            }
+            for (time, value) in line {
+                numbers.append(*time as f64);
+                numbers.append(*value);
+            }
+        }
+        numbers
+    }
+
+    /// The labels under a graph of that many minutes.
+    fn time_labels(&self, minutes: i32) -> QStringList {
+        list(&samples::time_labels(minutes.unsigned_abs()))
+    }
+
+    /// A value of a measure in words; empty for a measure there is not.
+    fn value_label(&self, measure: &QString, value: f64) -> QString {
+        let text = Measure::from_name(&measure.to_string()).map_or_else(String::new, |measure| measure.label(value));
+        QString::from(&text)
+    }
+
+    /// An end of the axis of a measure in words; empty for a measure there is not.
+    fn end_label(&self, measure: &QString, value: f64) -> QString {
+        let text = Measure::from_name(&measure.to_string()).map_or_else(String::new, |measure| measure.end_label(value));
+        QString::from(&text)
     }
 
     /// A fact for the page about the application; empty for one there is not.

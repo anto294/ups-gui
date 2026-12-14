@@ -8,7 +8,7 @@ window_help = """
 
 Uso: {0} [OPZIONI]
 
-  --page=PAGE  apre su una pagina: overview, details, history, settings o about
+  --page=PAGE  apre su una pagina: overview, details, history, graphs, settings o about
   -h, --help   mostra questo aiuto
   -V, --version"""
 unknown_option = "opzione sconosciuta {0}"
@@ -19,7 +19,7 @@ Uso: ups-gui [OPZIONI]
 
   --hidden     avvia solo l'icona di sistema, senza aprire la finestra
   --window     apre solo la finestra (quello che avvia l'icona di sistema)
-  --page=PAGE  apre la finestra su una pagina: overview, details, history, settings o about
+  --page=PAGE  apre la finestra su una pagina: overview, details, history, graphs, settings o about
   -h, --help   mostra questo aiuto
   -V, --version"""
 
@@ -124,6 +124,7 @@ open = "Apri"
 search = "Cerca…"
 overview = "Panoramica"
 details = "Dettagli"
+graphs = "Grafici"
 history = "Cronologia"
 settings = "Impostazioni"
 about = "Informazioni su {0}"
@@ -177,6 +178,16 @@ description = "Controlla un UPS gestito da Network UPS Tools: un'icona nell'area
 author = "Autore"
 nut = "La tabella dei modelli di UPS"
 tux = "Tux, la mascotte di Linux nell'icona"
+
+[graph]
+now = "ora"
+minutes_ago = "−{0} min"
+hours_ago = "−{0} h"
+hour = "1 ora"
+hours = "{0} ore"
+none = "Nessuna lettura in questo periodo"
+none_note = "Vengono registrate mentre l'icona di ups-gui è in esecuzione."
+not_saved = "le letture per i grafici non sono state salvate: {0}"
 
 [history]
 none = "Nessun blackout visto finora"
