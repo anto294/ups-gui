@@ -80,6 +80,8 @@ Many UPSes on `nutdrv_qx` or `blazer_usb` report no runtime. NUT estimates it on
 
 With `chargetime` set, ups-gui also shows the time left to a full charge.
 
+These UPSes do not measure their charge either. The driver guesses it from the voltage of the battery, which tells little until the battery is well down; with `runtimecal` it counts the charge and the runtime down by the clock instead, from the load. Either way ups-gui marks them with ≈: they are estimates, as good as the two runtimes given.
+
 ## Development
 
 A Cargo workspace of four crates:

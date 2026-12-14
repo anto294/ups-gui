@@ -132,17 +132,13 @@ impl Meter {
         Self { row, bar, text }
     }
 
-    /// Shows a percentage, with more words after it when there are; hides the row for none.
-    fn show(&self, title: &str, percent: Option<u8>, more: &str) {
+    /// Shows a percentage as a bar, and in words beside it; hides the row for none.
+    fn show(&self, title: &str, percent: Option<u8>, text: &str) {
         self.row.set_visible(percent.is_some());
         let Some(percent) = percent else { return };
         self.row.set_title(title);
         self.bar.set_fraction(f64::from(percent) / 100.0);
-        if more.is_empty() {
-            self.text.set_label(&format!("{percent} %"));
-        } else {
-            self.text.set_label(&format!("{percent} % · {more}"));
-        }
+        self.text.set_label(text);
     }
 }
 
@@ -467,8 +463,8 @@ impl Ui {
         self.note.set_visible(!view.note.is_empty());
 
         let charge = if view.advanced { "value.charge" } else { "easy.charge" };
-        self.charge.show(t(charge), view.charge, "");
-        self.load.show(t("value.load"), view.load, &view.load_power);
+        self.charge.show(t(charge), view.charge, &view.charge_text);
+        self.load.show(t("value.load"), view.load, &view.load_text);
         self.show_values(&view.rows);
         self.show_variables(&view.vars);
         self.database.set_label(&tf("details.database", &[&view.database]));

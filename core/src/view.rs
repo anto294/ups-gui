@@ -35,8 +35,10 @@ pub struct View {
     pub charge: Option<u8>,
     /// The load, in percent; None when the UPS does not give it, and in the easy interface.
     pub load: Option<u8>,
-    /// The load as a power ("≈ 152 VA"); empty when it is not known.
-    pub load_power: String,
+    /// The charge in words: "87 %", or "≈ 87 %" for one the driver guessed.
+    pub charge_text: String,
+    /// The load in words, with the power it draws when that is known: "23 % · ≈ 152 VA".
+    pub load_text: String,
     /// The other values of the overview: the name of each and its text.
     pub rows: Vec<(String, String)>,
     /// Every variable and its value; one the UPS did not report has ≈ before it.
@@ -81,7 +83,8 @@ impl View {
             charge: percent("battery.charge"),
             // The easy interface has the charge and the time on battery, and no more.
             load: percent("ups.load").filter(|_| cfg.advanced),
-            load_power: data.load_power_text().unwrap_or_default(),
+            charge_text: data.charge_text().unwrap_or_default(),
+            load_text: data.load_text().unwrap_or_default(),
             rows: rows(data, cfg.advanced),
             vars: data
                 .vars
@@ -115,7 +118,8 @@ impl View {
             advanced: cfg.advanced,
             charge: None,
             load: None,
-            load_power: String::new(),
+            charge_text: String::new(),
+            load_text: String::new(),
             rows: Vec::new(),
             vars: Vec::new(),
             database: String::new(),
@@ -221,6 +225,7 @@ mod tests {
             (view.level, view.charging, view.charge, view.load),
             (Level::Online, true, Some(87), None)
         );
+        assert_eq!(view.charge_text, "87 %");
         assert_eq!(view.source, "u@nas");
         assert_eq!(
             view.rows,

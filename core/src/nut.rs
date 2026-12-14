@@ -22,6 +22,10 @@ const MAX_LINE: u64 = 64 * 1024;
 /// The most rows one list may have.
 const MAX_ROWS: usize = 4096;
 
+/// The drivers of the UPSes that speak the Megatec protocol and its kin, which report no charge:
+/// the driver guesses it from the voltage of the battery.
+const GUESSING_DRIVERS: [&str; 3] = ["nutdrv_qx", "blazer_usb", "blazer_ser"];
+
 /// The flags of ups.status and the text of each, in the order they are shown.
 const STATUS_TEXTS: &[(&str, &str)] = &[
     ("OL", "status.ol"),
@@ -98,6 +102,28 @@ impl UpsData {
         self.estimated.contains(key)
     }
 
+    /// Marks what the driver worked out by itself, which the UPS did not measure. A driver told
+    /// two runtimes of the model (runtimecal in ups.conf) counts the charge and the runtime down
+    /// by the clock; the drivers of the Megatec family otherwise guess the charge from the voltage
+    /// of the battery, between the two limits they publish.
+    fn mark_driver_estimates(&mut self) {
+        let has = |key: &str| self.vars.contains_key(key);
+        let by_clock = has("driver.parameter.runtimecal");
+        let by_voltage = self.get("driver.name").is_some_and(|name| GUESSING_DRIVERS.contains(&name))
+            && has("battery.voltage.low")
+            && has("battery.voltage.high");
+        let guessed: &[&str] = match (by_clock, by_voltage) {
+            (true, _) => &["battery.charge", "battery.runtime"],
+            (false, true) => &["battery.charge"],
+            (false, false) => &[],
+        };
+        for key in guessed {
+            if has(key) {
+                self.estimated.insert((*key).to_string());
+            }
+        }
+    }
+
     /// A variable as upsd gives it.
     pub fn get(&self, key: &str) -> Option<&str> {
         self.vars.get(key).map(String::as_str)
@@ -163,6 +189,25 @@ impl UpsData {
         })
     }
 
+    /// The charge, "87 %"; one the driver guessed is marked: "≈ 87 %". None when there is none.
+    pub fn charge_text(&self) -> Option<String> {
+        let charge = self.charge_percent()?;
+        Some(if self.is_estimated("battery.charge") {
+            format!("≈ {charge} %")
+        } else {
+            format!("{charge} %")
+        })
+    }
+
+    /// The load, "23 %", with the power it draws when that is known: "23 % · ≈ 152 VA".
+    pub fn load_text(&self) -> Option<String> {
+        let load = self.number("ups.load")?;
+        Some(match self.load_power_text() {
+            Some(power) => format!("{load:.0} % · {power}"),
+            None => format!("{load:.0} %"),
+        })
+    }
+
     /// The power the load draws: the one the UPS reports, "152 W", or the load's share of the
     /// nominal power, "≈ 152 VA". None when neither can be told.
     pub fn load_power_text(&self) -> Option<String> {
@@ -210,7 +255,7 @@ impl UpsData {
     pub fn detail_lines(&self, advanced: bool) -> Vec<String> {
         if !advanced {
             return [
-                self.charge_percent().map(|c| format!("{}: {c} %", t("easy.charge"))),
+                self.charge_text().map(|text| format!("{}: {text}", t("easy.charge"))),
                 self.runtime_text().map(|text| format!("{}: {text}", t("easy.runtime"))),
             ]
             .into_iter()
@@ -221,7 +266,7 @@ impl UpsData {
             self.number(key).map(|v| format!("{}: {v:.digits$} {unit}", t(label)))
         };
         [
-            self.charge_percent().map(|c| format!("{}: {c} %", t("value.charge"))),
+            self.charge_text().map(|text| format!("{}: {text}", t("value.charge"))),
             self.runtime_text().map(|text| format!("{}: {text}", t("value.runtime"))),
             self.charge_time_text().map(|text| format!("{}: {text}", t("value.recharge"))),
             self.number("ups.load").map(|v| match self.load_power_text() {
@@ -258,7 +303,8 @@ impl UpsData {
     pub fn summary(&self) -> String {
         let mut parts = vec![self.status_text()];
         if let Some(c) = self.charge_percent() {
-            parts.push(format!("{c}%"));
+            let about = if self.is_estimated("battery.charge") { "≈ " } else { "" };
+            parts.push(format!("{about}{c}%"));
         }
         if let Some(rt) = self.runtime_text() {
             parts.push(rt);
@@ -320,14 +366,13 @@ pub fn fetch(host: &str, port: u16, ups: &str) -> Result<Reading, String> {
         .collect();
 
     let _ = writer.write_all(b"LOGOUT\n");
-    Ok(Reading {
-        data: UpsData {
-            name,
-            vars,
-            ..Default::default()
-        },
-        available,
-    })
+    let mut data = UpsData {
+        name,
+        vars,
+        ..Default::default()
+    };
+    data.mark_driver_estimates();
+    Ok(Reading { data, available })
 }
 
 // ---------------------------
@@ -540,6 +585,36 @@ mod tests {
     }
 
     #[test]
+    fn what_the_driver_guesses_is_marked() {
+        // A driver of the Megatec family guesses the charge from the voltage.
+        let mut d = UpsData::default();
+        for (key, value) in [
+            ("driver.name", "nutdrv_qx"),
+            ("battery.voltage.low", "20.8"),
+            ("battery.voltage.high", "26.0"),
+            ("battery.charge", "100"),
+            ("battery.runtime", "1800"),
+        ] {
+            d.vars.insert(key.into(), value.into());
+        }
+        d.mark_driver_estimates();
+        assert_eq!(d.charge_text().as_deref(), Some("≈ 100 %"));
+        assert_eq!(d.runtime_text().as_deref(), Some("30 min"));
+        // Told two runtimes of the model, a driver counts both down by the clock.
+        d.vars.insert("driver.parameter.runtimecal".into(), "210,100,600,50".into());
+        d.mark_driver_estimates();
+        assert_eq!(d.runtime_text().as_deref(), Some("≈ 30 min"));
+        d.vars.insert("ups.status".into(), "OB".into());
+        assert_eq!(d.summary(), "On battery · ≈ 100% · ≈ 30 min");
+        // A UPS that measures its charge is taken at its word.
+        let mut d = UpsData::default();
+        d.vars.insert("driver.name".into(), "usbhid-ups".into());
+        d.vars.insert("battery.charge".into(), "87".into());
+        d.mark_driver_estimates();
+        assert_eq!(d.charge_text().as_deref(), Some("87 %"));
+    }
+
+    #[test]
     fn charge_time_and_panel_lines() {
         let mut d = UpsData::default();
         d.vars.insert("ups.status".into(), "OL CHRG".into());
@@ -552,6 +627,7 @@ mod tests {
             d.detail_lines(true),
             ["Battery charge: 75 %", "Full charge in: 1 h 30 min", "Load: 11 %"]
         );
+        assert_eq!(d.load_text().as_deref(), Some("11 %"));
         // On battery nothing recharges, and at a full charge there is nothing to estimate.
         d.vars.insert("ups.status".into(), "OB".into());
         assert_eq!(d.charge_time_text(), None);

@@ -58,7 +58,9 @@ pub mod qobject {
         // Percentages; -1 when the UPS does not give them.
         #[qproperty(i32, charge)]
         #[qproperty(i32, load)]
-        #[qproperty(QString, load_power, cxx_name = "loadPower")]
+        // The same in words, with ≈ before a charge the driver guessed and the power of the load.
+        #[qproperty(QString, charge_text, cxx_name = "chargeText")]
+        #[qproperty(QString, load_text, cxx_name = "loadText")]
         // The other values of the overview: their names and, at the same places, their texts.
         #[qproperty(QStringList, labels)]
         #[qproperty(QStringList, values)]
@@ -128,7 +130,8 @@ pub struct MonitorRust {
     advanced: bool,
     charge: i32,
     load: i32,
-    load_power: QString,
+    charge_text: QString,
+    load_text: QString,
     labels: QStringList,
     values: QStringList,
     keys: QStringList,
@@ -223,7 +226,8 @@ impl qobject::Monitor {
         self.as_mut().set_note(QString::from(&view.note));
         self.as_mut().set_charge(percent(view.charge));
         self.as_mut().set_load(percent(view.load));
-        self.as_mut().set_load_power(QString::from(&view.load_power));
+        self.as_mut().set_charge_text(QString::from(&view.charge_text));
+        self.as_mut().set_load_text(QString::from(&view.load_text));
         self.as_mut().set_labels(list(view.rows.iter().map(|(label, _)| label)));
         self.as_mut().set_values(list(view.rows.iter().map(|(_, text)| text)));
         self.as_mut().set_keys(list(view.vars.iter().map(|(key, _)| key)));

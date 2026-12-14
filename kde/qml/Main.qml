@@ -212,7 +212,7 @@ Kirigami.ApplicationWindow {
                         }
 
                         QQC2.Label {
-                            text: monitor.charge + " %"
+                            text: monitor.chargeText
                         }
                     }
 
@@ -228,7 +228,7 @@ Kirigami.ApplicationWindow {
                         }
 
                         QQC2.Label {
-                            text: monitor.load + " %" + (monitor.loadPower !== "" ? " · " + monitor.loadPower : "")
+                            text: monitor.loadText
                         }
                     }
 
