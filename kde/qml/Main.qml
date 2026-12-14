@@ -77,11 +77,12 @@ Kirigami.ApplicationWindow {
         onActivated: Qt.quit()
     }
 
-    // Opens a page over the overview: "details", "settings" or "about". Any other name leaves
+    // Opens a page over the overview: "details", "history", "settings" or "about". Any other name leaves
     // the window as it is.
     function openPage(page) {
         const pages = {
             "details": detailsPage,
+            "history": historyPage,
             "settings": settingsPage,
             "about": aboutPage
         };
@@ -128,6 +129,11 @@ Kirigami.ApplicationWindow {
                     visible: monitor.advanced
                     enabled: monitor.phase === "ok"
                     onTriggered: root.pageStack.layers.push(detailsPage)
+                },
+                Kirigami.Action {
+                    icon.name: "view-history"
+                    text: monitor.t("window.history")
+                    onTriggered: root.pageStack.layers.push(historyPage)
                 },
                 Kirigami.Action {
                     icon.name: "configure"
@@ -364,6 +370,64 @@ Kirigami.ApplicationWindow {
                             Layout.fillWidth: true
                             text: monitor.vars[row.modelData] ?? ""
                             elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------------------
+    //   History
+    // ---------------------------
+    Component {
+        id: historyPage
+
+        Kirigami.ScrollablePage {
+            title: monitor.t("window.history")
+
+            ListView {
+                model: monitor.historyTimes.length
+                currentIndex: -1
+
+                Kirigami.PlaceholderMessage {
+                    anchors.centerIn: parent
+                    width: parent.width - Kirigami.Units.gridUnit * 4
+                    visible: monitor.historyTimes.length === 0
+                    icon.name: "view-history"
+                    text: monitor.t("history.none")
+                    explanation: monitor.t("history.none_note")
+                }
+
+                // The blackouts are read, not chosen: plain items, as the rows of the details.
+                delegate: Item {
+                    id: blackout
+
+                    required property int index
+
+                    width: ListView.view.width
+                    implicitHeight: lines.implicitHeight + Kirigami.Units.largeSpacing * 2
+
+                    ColumnLayout {
+                        id: lines
+
+                        anchors.fill: parent
+                        anchors.leftMargin: Kirigami.Units.largeSpacing
+                        anchors.rightMargin: Kirigami.Units.largeSpacing
+                        spacing: 0
+
+                        // The date as the session writes dates.
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: new Date(Number(monitor.historyTimes[blackout.index] ?? 0)).toLocaleString(Qt.locale(), Locale.ShortFormat)
+                            elide: Text.ElideRight
+                        }
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: monitor.historyTexts[blackout.index] ?? ""
+                            opacity: 0.7
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }

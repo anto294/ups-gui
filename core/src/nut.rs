@@ -347,7 +347,7 @@ fn process_running(name: &str) -> bool {
 //   duration_text
 // ---------------------------
 /// A duration in words: "1 h 05 min", "12 min", "40 s".
-fn duration_text(total: u64) -> String {
+pub(crate) fn duration_text(total: u64) -> String {
     let (h, m) = (total / 3600, (total % 3600) / 60);
     if h > 0 {
         tf("time.hours", &[&h, &format!("{m:02}")])

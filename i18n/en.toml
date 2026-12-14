@@ -10,7 +10,7 @@ window_help = """
 
 Usage: {0} [OPTIONS]
 
-  --page=PAGE  open on a page: overview, details, settings or about
+  --page=PAGE  open on a page: overview, details, history, settings or about
   -h, --help   show this help
   -V, --version"""
 help = """
@@ -20,7 +20,7 @@ Usage: ups-gui [OPTIONS]
 
   --hidden     start the tray icon only, without opening the window
   --window     open the window only (what the tray icon runs)
-  --page=PAGE  open the window on a page: overview, details, settings or about
+  --page=PAGE  open the window on a page: overview, details, history, settings or about
   -h, --help   show this help
   -V, --version"""
 
@@ -93,6 +93,7 @@ protected = "The UPS protects your devices again"
 search = "Search…"
 overview = "Overview"
 details = "Details"
+history = "History"
 settings = "Settings"
 about = "About {0}"
 updated_now = "{0}@{1} · updated now"
@@ -142,6 +143,14 @@ description = "Monitors a UPS managed by Network UPS Tools: an icon in the syste
 author = "Author"
 nut = "The table of UPS models"
 tux = "Tux, the Linux mascot in the icon"
+
+[history]
+none = "No blackout seen yet"
+none_note = "Blackouts are recorded while the tray icon of ups-gui runs."
+ongoing = "Ongoing, for {0}"
+cut = "At least {0}: the computer went off before the power came back"
+lowest = "battery down to {0} %"
+not_saved = "the history of the blackouts was not saved: {0}"
 
 [shutdown]
 label = "Automatic shutdown"

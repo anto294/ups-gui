@@ -8,7 +8,7 @@ window_help = """
 
 Uso: {0} [OPZIONI]
 
-  --page=PAGE  apre su una pagina: overview, details, settings o about
+  --page=PAGE  apre su una pagina: overview, details, history, settings o about
   -h, --help   mostra questo aiuto
   -V, --version"""
 unknown_option = "opzione sconosciuta {0}"
@@ -19,7 +19,7 @@ Uso: ups-gui [OPZIONI]
 
   --hidden     avvia solo l'icona di sistema, senza aprire la finestra
   --window     apre solo la finestra (quello che avvia l'icona di sistema)
-  --page=PAGE  apre la finestra su una pagina: overview, details, settings o about
+  --page=PAGE  apre la finestra su una pagina: overview, details, history, settings o about
   -h, --help   mostra questo aiuto
   -V, --version"""
 
@@ -92,6 +92,7 @@ protected = "L'UPS protegge di nuovo i dispositivi"
 search = "Cerca…"
 overview = "Panoramica"
 details = "Dettagli"
+history = "Cronologia"
 settings = "Impostazioni"
 about = "Informazioni su {0}"
 updated_now = "{0}@{1} · aggiornato ora"
@@ -141,6 +142,14 @@ description = "Controlla un UPS gestito da Network UPS Tools: un'icona nell'area
 author = "Autore"
 nut = "La tabella dei modelli di UPS"
 tux = "Tux, la mascotte di Linux nell'icona"
+
+[history]
+none = "Nessun blackout visto finora"
+none_note = "I blackout vengono registrati mentre l'icona di ups-gui è in esecuzione."
+ongoing = "In corso, da {0}"
+cut = "Almeno {0}: il computer si è spento prima che tornasse la corrente"
+lowest = "batteria scesa al {0} %"
+not_saved = "la cronologia dei blackout non è stata salvata: {0}"
 
 [shutdown]
 label = "Spegnimento automatico"

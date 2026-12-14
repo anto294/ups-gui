@@ -13,7 +13,8 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 - **Tray icon.** A battery whose fill is the charge and whose colour is the state: green on line, orange on battery, red when the battery is almost empty, an exclamation mark when the UPS is in bypass or off and protects nothing, barred when the UPS cannot be reached. It comes in a light, a dark and a contrast style, chosen by the desktop theme or in the settings.
 - **Panel.** A click on the icon opens a menu the desktop draws in its own theme: model, state, charge, estimated runtime, time to a full charge, load, voltages.
 - **Notifications.** Mains power lost, battery almost empty, mains power restored, the UPS in bypass or off, communication with the UPS lost and restored.
-- **Window.** An overview, the list of every NUT variable with a search, the settings, and a page about the application. It is a program of its own, one per family of desktops, so that each has the look of its desktop and none carries the toolkit of another. `ups-gui-kde` is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop. `ups-gui-gnome` is a libadwaita window, for GNOME and the other GTK desktops; its preferences take effect as they are changed, as GNOME's do.
+- **Window.** An overview, the list of every NUT variable with a search, the history of the blackouts, the settings, and a page about the application. It is a program of its own, one per family of desktops, so that each has the look of its desktop and none carries the toolkit of another. `ups-gui-kde` is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop. `ups-gui-gnome` is a libadwaita window, for GNOME and the other GTK desktops; its preferences take effect as they are changed, as GNOME's do.
+- **History.** The blackouts seen while the tray icon runs: when the power went, for how long, and how far down the battery came. A blackout the computer did not see the end of, because it went off first, is told as such.
 - **A check on the shutdown.** ups-gui never shuts the computer down: NUT's `upsmon` does. The window says whether `upsmon` runs on this computer, and warns when it does not.
 - **Easy and advanced.** The easy interface, the default, shows the essentials in plain words: whether the power is there, the battery, and how long it lasts. The advanced one has every value and every setting.
 - **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
@@ -49,7 +50,7 @@ install -Dm644 packaging/linux/io.github.anto294.ups-gui.metainfo.xml -t ~/.loca
 ups-gui            the tray icon, and the window
 ups-gui --hidden   the tray icon only (what the start at login runs)
 ups-gui --window   the window only
-ups-gui --page=settings   the window on a page: overview, details, settings or about
+ups-gui --page=settings   the window on a page: overview, details, history, settings or about
 ```
 
 One tray icon runs per session; starting ups-gui again opens the window. One window too: asked for again, the one that is open comes forward, or asks for attention on a desktop that lets no window come forward by itself. The window is the one of the desktop in use, when both are installed: that of KDE on KDE Plasma and LXQt, that of GNOME elsewhere. `ups-gui-kde` and `ups-gui-gnome` start one whatever the desktop.

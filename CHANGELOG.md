@@ -12,6 +12,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A Kirigami window, in the style of the desktop on KDE Plasma, with an overview, every NUT variable with a search, the settings, and a page about the application. It is a program of its own, `ups-gui-kde`, that the tray icon starts: the icon carries no toolkit.
 - A libadwaita window, `ups-gui-gnome`, with the same pages in the style of GNOME, for GNOME and the other GTK desktops. The icon starts the window of the desktop in use.
 - An easy interface, the default, with the essentials in plain words, and an advanced one with every value and every setting.
+- A history of the blackouts seen while the tray icon runs: when each started, how long it lasted and how far down the battery came.
 - The window says whether this computer will shut down by itself when the battery runs out, that is whether NUT's `upsmon` runs on it, and warns when it will not.
 - Two modes: standalone, with NUT on this computer, or client of a NUT server on the network.
 - A built-in table of 1818 UPS models from Network UPS Tools. It names a UPS that does not name itself, gives its nominal power, so that the load is shown in W or VA, and estimates the runtime of a UPS that reports none. What the UPS did not report is marked with ≈, and so are a charge and a runtime that the NUT driver estimates by itself.

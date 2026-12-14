@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use crate::config::Config;
 use crate::db;
+use crate::history;
 use crate::i18n::t;
 use crate::nut::{self, Level, Reading, UpsData};
 
@@ -41,6 +42,9 @@ pub struct View {
     pub load_text: String,
     /// The other values of the overview: the name of each and its text.
     pub rows: Vec<(String, String)>,
+    /// The blackouts seen, newest first: when each started, in seconds since 1970, and what
+    /// there is to say of it.
+    pub history: Vec<(u64, String)>,
     /// A warning to show with the overview; empty when there is none. It says that nothing
     /// will shut this computer down when the battery runs out.
     pub warning: String,
@@ -90,6 +94,7 @@ impl View {
             charge_text: data.charge_text().unwrap_or_default(),
             load_text: data.load_text().unwrap_or_default(),
             rows: rows(data, cfg.advanced, shutdown),
+            history: Vec::new(),
             warning: if shutdown {
                 String::new()
             } else {
@@ -130,6 +135,7 @@ impl View {
             charge_text: String::new(),
             load_text: String::new(),
             rows: Vec::new(),
+            history: Vec::new(),
             warning: String::new(),
             vars: Vec::new(),
             database: String::new(),
@@ -184,13 +190,16 @@ fn rows(data: &UpsData, advanced: bool, shutdown: bool) -> Vec<(String, String)>
 /// as a view. Settings that arrive on `changes` take effect at once. It returns when `show`
 /// answers false, the window being gone, or when the other end of `changes` is.
 pub fn watch(mut cfg: Config, changes: &Receiver<Config>, mut show: impl FnMut(View) -> bool) {
+    let mut blackouts = history::Reader::default();
     loop {
         let mut result = nut::fetch(&cfg.host, cfg.port, &cfg.ups);
         if let Ok(reading) = &mut result {
             db::complete(&mut reading.data, &cfg.model);
         }
         // The models table is searched here, once per reading, and never while drawing.
-        if !show(View::new(result, &cfg, nut::upsmon_running())) {
+        let mut view = View::new(result, &cfg, nut::upsmon_running());
+        view.history = blackouts.rows().to_vec();
+        if !show(view) {
             return;
         }
         match changes.recv_timeout(Duration::from_secs(cfg.interval.clamp(1, 300))) {

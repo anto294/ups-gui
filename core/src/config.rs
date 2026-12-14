@@ -120,6 +120,16 @@ fn xdg_config() -> PathBuf {
     }
 }
 
+/// The folder of what ups-gui records as it runs: XDG_STATE_HOME, or ~/.local/state, and its
+/// own folder in it.
+pub fn state_dir() -> PathBuf {
+    let base = match std::env::var_os("XDG_STATE_HOME") {
+        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+        _ => home().join(".local/state"),
+    };
+    base.join("ups-gui")
+}
+
 /// The settings file.
 fn config_path() -> PathBuf {
     xdg_config().join("ups-gui/config.toml")

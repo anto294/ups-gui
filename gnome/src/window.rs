@@ -93,6 +93,12 @@ struct Ui {
     database: gtk::Label,
     /// What ≈ means, shown when a value has it.
     estimated: gtk::Label,
+    /// The page of the blackouts: "none", or the "list" of them.
+    history: gtk::Stack,
+    /// The list of the blackouts.
+    blackouts: gtk::ListBox,
+    /// The blackouts that list shows.
+    blackouts_shown: RefCell<Vec<(u64, String)>>,
     /// The last good reading.
     last: RefCell<Option<View>>,
     /// Every UPS of the server, as last listed.
@@ -275,6 +281,12 @@ impl Ui {
             variable_rows: RefCell::default(),
             database: small_print(),
             estimated: small_print(),
+            history: gtk::Stack::new(),
+            blackouts: gtk::ListBox::builder()
+                .selection_mode(gtk::SelectionMode::None)
+                .css_classes(["boxed-list"])
+                .build(),
+            blackouts_shown: RefCell::default(),
             last: RefCell::default(),
             available: RefCell::default(),
             updated: Cell::default(),
@@ -283,6 +295,7 @@ impl Ui {
         });
         ui.pages.add(&ui.overview_page());
         ui.pages.add(&ui.details_page());
+        ui.pages.add(&ui.history_page());
         ui.add_actions(app);
         ui
     }
@@ -290,6 +303,7 @@ impl Ui {
     /// The overview: the state, the two bars and the other values, or why there are none.
     fn overview_page(self: &Rc<Self>) -> adw::NavigationPage {
         let menu = gio::Menu::new();
+        menu.append(Some(t("window.history")), Some("win.history"));
         menu.append(Some(t("window.settings")), Some("win.settings"));
         menu.append(Some(&tf("window.about", &[&t("app.name")])), Some("win.about"));
         let header = adw::HeaderBar::new();
@@ -408,6 +422,27 @@ impl Ui {
             .build()
     }
 
+    /// The history: the blackouts seen, the newest first.
+    fn history_page(self: &Rc<Self>) -> adw::NavigationPage {
+        let none = adw::StatusPage::builder()
+            .icon_name("document-open-recent-symbolic")
+            .title(t("history.none"))
+            .description(t("history.none_note"))
+            .build();
+        self.history.add_named(&none, Some("none"));
+        self.history.add_named(&scrolled(&self.blackouts), Some("list"));
+        self.blackouts.set_valign(gtk::Align::Start);
+
+        let page = adw::ToolbarView::new();
+        page.add_top_bar(&adw::HeaderBar::new());
+        page.set_content(Some(&self.history));
+        adw::NavigationPage::builder()
+            .title(t("window.history"))
+            .tag("history")
+            .child(&page)
+            .build()
+    }
+
     /// The actions of the window, which its menu and its keys start.
     fn add_actions(self: &Rc<Self>, app: &adw::Application) {
         let action = |name: &str, run: fn(&Rc<Self>)| {
@@ -417,19 +452,21 @@ impl Ui {
             self.window.add_action(&action);
         };
         action("details", |ui| ui.open("details"));
+        action("history", |ui| ui.open("history"));
         action("settings", |ui| ui.open("settings"));
         action("about", |ui| ui.open("about"));
         app.set_accels_for_action("win.settings", &["<Primary>comma"]);
         app.set_accels_for_action("window.close", &["<Primary>q", "<Primary>w"]);
     }
 
-    /// Opens a page: the details over the overview, the preferences and the dialog about the
+    /// Opens a page: the details or the history over the overview, the preferences and the dialog about the
     /// application over the window. Any other name is the overview, which is there already.
     fn open(self: &Rc<Self>, page: &str) {
         match page {
-            "details" => {
-                if self.pages.visible_page().and_then(|page| page.tag()).as_deref() != Some("details") {
-                    self.pages.push_by_tag("details");
+            "details" | "history" => {
+                if self.pages.visible_page().and_then(|page| page.tag()).as_deref() != Some(page) {
+                    self.pages.pop_to_tag("overview");
+                    self.pages.push_by_tag(page);
                 }
             }
             // One dialog at a time: a second request leaves the one that is open.
@@ -447,6 +484,7 @@ impl Ui {
     /// Shows a reading, or why it failed.
     fn show(&self, view: View) {
         self.more.set_visible(view.advanced);
+        self.show_history(&view.history);
         self.warning.set_title(&view.warning);
         self.warning.set_revealed(view.error.is_none() && !view.warning.is_empty());
         if let Some(error) = &view.error {
@@ -537,6 +575,28 @@ impl Ui {
         for (row, (_, value)) in shown.iter().zip(vars) {
             row.set_subtitle(value);
         }
+    }
+
+    /// The blackouts seen, each with its date as the session writes dates. The list is made
+    /// again only when it changes.
+    fn show_history(&self, history: &[(u64, String)]) {
+        self.history
+            .set_visible_child_name(if history.is_empty() { "none" } else { "list" });
+        if *self.blackouts_shown.borrow() == history {
+            return;
+        }
+        self.blackouts.remove_all();
+        for (start, text) in history {
+            let date = i64::try_from(*start)
+                .ok()
+                .and_then(|secs| glib::DateTime::from_unix_local(secs).ok())
+                .and_then(|date| date.format("%c").ok())
+                .map(|date| date.to_string())
+                .unwrap_or_default();
+            let row = adw::ActionRow::builder().title(date).subtitle(text).use_markup(false).build();
+            self.blackouts.append(&row);
+        }
+        self.blackouts_shown.replace(history.to_vec());
     }
 
     /// The line at the foot of the overview: the UPS, its server, and how long ago they were

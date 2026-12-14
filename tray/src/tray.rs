@@ -2,7 +2,7 @@
 //! the notifications on power changes. It runs as the resident process; the window is another one.
 
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
@@ -11,6 +11,7 @@ use notify_rust::{Hint, Notification, Urgency};
 use crate::alerts::Alerts;
 use crate::config::{Config, APP_ID};
 use crate::db;
+use crate::history::Recorder;
 use crate::i18n::{t, tf};
 use crate::icon;
 use crate::launch;
@@ -224,6 +225,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     }
 
     let mut alerts = Alerts::new();
+    let mut blackouts = Recorder::new();
     let scheme = Scheme::new();
     let mut shown: Option<(Result<UpsData, String>, icon::Style, bool, bool)> = None;
     loop {
@@ -235,6 +237,10 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             db::complete(&mut data, &cfg.model);
             data
         });
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        blackouts.observe(&result, now);
         if let Some(alert) = alerts.observe(&result) {
             if cfg.notify {
                 let urgency = if alert.critical { Urgency::Critical } else { Urgency::Normal };

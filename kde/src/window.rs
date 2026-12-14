@@ -66,6 +66,10 @@ pub mod qobject {
         // The other values of the overview: their names and, at the same places, their texts.
         #[qproperty(QStringList, labels)]
         #[qproperty(QStringList, values)]
+        // The blackouts seen, newest first: when each started, in milliseconds since 1970, and at
+        // the same places what there is to say of it.
+        #[qproperty(QStringList, history_times, cxx_name = "historyTimes")]
+        #[qproperty(QStringList, history_texts, cxx_name = "historyTexts")]
         // A warning to show with the overview; empty when there is none.
         #[qproperty(QString, warning)]
         // Every variable: the names and, at the same places, the values.
@@ -148,6 +152,8 @@ pub struct MonitorRust {
     load_text: QString,
     labels: QStringList,
     values: QStringList,
+    history_times: QStringList,
+    history_texts: QStringList,
     warning: QString,
     keys: QStringList,
     vars: QStringList,
@@ -240,6 +246,10 @@ impl qobject::Monitor {
     /// the interface redraws only what moved.
     fn show(mut self: Pin<&mut Self>, view: View) {
         self.as_mut().set_advanced(view.advanced);
+        let times: Vec<String> = view.history.iter().map(|(start, _)| (start * 1000).to_string()).collect();
+        self.as_mut().set_history_times(list(&times));
+        self.as_mut()
+            .set_history_texts(list(view.history.iter().map(|(_, text)| text)));
         if let Some(error) = view.error {
             self.as_mut().set_error(QString::from(&error));
             self.as_mut().set_phase(QString::from("error"));
