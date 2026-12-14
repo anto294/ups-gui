@@ -47,8 +47,12 @@ pub mod qobject {
         #[qml_element]
         // "connecting", "ok" or "error".
         #[qproperty(QString, phase)]
-        // Why the last reading failed.
+        // Why the last reading failed, then what is missing, the steps that put it right and,
+        // when there is one, another way out.
         #[qproperty(QString, error)]
+        #[qproperty(QString, problem)]
+        #[qproperty(QStringList, steps)]
+        #[qproperty(QString, aside)]
         // The state in words, and as a level: "online", "battery", "low", "unprotected" or "unknown".
         #[qproperty(QString, status)]
         #[qproperty(QString, level)]
@@ -143,6 +147,9 @@ static REQUESTS: Mutex<Option<Requests>> = Mutex::new(None);
 pub struct MonitorRust {
     phase: QString,
     error: QString,
+    problem: QString,
+    steps: QStringList,
+    aside: QString,
     status: QString,
     level: QString,
     charging: bool,
@@ -254,6 +261,9 @@ impl qobject::Monitor {
             .set_history_texts(list(view.history.iter().map(|(_, text)| text)));
         if let Some(error) = view.error {
             self.as_mut().set_error(QString::from(&error));
+            self.as_mut().set_problem(QString::from(&view.guide.title));
+            self.as_mut().set_steps(list(&view.guide.steps));
+            self.as_mut().set_aside(QString::from(&view.guide.aside));
             self.as_mut().set_phase(QString::from("error"));
             return;
         }

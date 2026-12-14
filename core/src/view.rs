@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use crate::config::Config;
 use crate::db;
+use crate::guide::{self, Guide};
 use crate::history;
 use crate::i18n::t;
-use crate::nut::{self, Level, Reading, UpsData};
+use crate::nut::{self, Failure, Level, Reading, UpsData};
 
 /// How many models a search of the models table offers.
 const SEARCH_RESULTS: usize = 40;
@@ -20,8 +21,10 @@ const SEARCH_RESULTS: usize = 40;
 /// and crosses to the thread of the interface, where the types of the toolkit are made.
 #[derive(Clone, Debug, PartialEq)]
 pub struct View {
-    /// Why the reading failed; None for a good one. The other fields are those of a good one.
+    /// Why the reading failed; None for a good one. The fields after the next are those of a good one.
     pub error: Option<String>,
+    /// For a failed reading, what is missing and how to put it right.
+    pub guide: Guide,
     /// The state in words: those of upsd, or in the easy interface plain ones.
     pub status: String,
     /// The state as a level, for the colour and the icon.
@@ -70,15 +73,16 @@ pub struct View {
 impl View {
     /// The view of a reading, or of its failure. `shutdown` says whether upsmon runs on this
     /// computer, to shut it down when the battery runs out.
-    pub fn new(result: Result<Reading, String>, cfg: &Config, shutdown: bool) -> Self {
+    pub fn new(result: Result<Reading, Failure>, cfg: &Config, shutdown: bool) -> Self {
         let reading = match result {
             Ok(reading) => reading,
-            Err(error) => return Self::failed(error, cfg),
+            Err(failure) => return Self::failed(failure.text.clone(), guide::guide(&failure, cfg), cfg),
         };
         let data = &reading.data;
         let percent = |key: &str| data.number(key).map(|v| v.round().clamp(0.0, 100.0) as u8);
         Self {
             error: None,
+            guide: Guide::default(),
             status: if cfg.advanced {
                 data.status_text()
             } else {
@@ -121,10 +125,11 @@ impl View {
         }
     }
 
-    /// The view of a reading that failed.
-    fn failed(error: String, cfg: &Config) -> Self {
+    /// The view of a reading that failed, with the way out of it.
+    fn failed(error: String, guide: Guide, cfg: &Config) -> Self {
         Self {
             error: Some(error),
+            guide,
             status: String::new(),
             level: Level::Unknown,
             charging: false,
@@ -297,8 +302,13 @@ mod tests {
         );
         assert!(easy.warning.contains("will not shut down by itself"));
 
-        let failed = View::new(Err("no answer".into()), &Config::default(), true);
+        let failure = Failure {
+            cause: nut::Cause::Other,
+            text: "no answer".into(),
+        };
+        let failed = View::new(Err(failure), &Config::default(), true);
         assert_eq!(failed.error.as_deref(), Some("no answer"));
+        assert_eq!(failed.guide.title, "UPS unreachable");
         assert_eq!(failed.available, None);
     }
 }

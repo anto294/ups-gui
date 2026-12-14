@@ -7,6 +7,7 @@
 pub mod alerts;
 pub mod config;
 pub mod db;
+pub mod guide;
 pub mod history;
 pub mod i18n;
 pub mod launch;

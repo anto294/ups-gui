@@ -334,6 +334,37 @@ pub fn upsmon_running() -> bool {
     process_running(UPSMON)
 }
 
+/// The server of NUT.
+const UPSD: &str = "upsd";
+
+/// Where a distribution puts upsd, besides the folders of PATH, which often leaves these out
+/// for a user.
+const SERVER_DIRS: [&str; 4] = ["/usr/sbin", "/sbin", "/usr/local/sbin", "/usr/bin"];
+
+/// The folders NUT keeps its settings in, by distribution; the first is the most common.
+const CONF_DIRS: [&str; 2] = ["/etc/nut", "/etc/ups"];
+
+/// Whether upsd runs on this computer.
+pub fn upsd_running() -> bool {
+    process_running(UPSD)
+}
+
+/// Whether upsd is installed on this computer, as far as its usual folders tell.
+pub fn upsd_installed() -> bool {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path)
+        .chain(SERVER_DIRS.iter().map(std::path::PathBuf::from))
+        .any(|dir| dir.join(UPSD).is_file())
+}
+
+/// The folder of the settings of NUT on this computer; the most common one when none is there.
+pub fn conf_dir() -> &'static str {
+    CONF_DIRS
+        .into_iter()
+        .find(|dir| std::path::Path::new(dir).is_dir())
+        .unwrap_or(CONF_DIRS[0])
+}
+
 /// Whether a process of that name runs, by the names /proc gives.
 fn process_running(name: &str) -> bool {
     let Ok(entries) = std::fs::read_dir("/proc") else {
@@ -361,13 +392,55 @@ pub(crate) fn duration_text(total: u64) -> String {
 }
 
 // ---------------------------
+//   Cause
+// ---------------------------
+/// What a reading failed for, as far as it tells what to do about it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cause {
+    /// No connection to upsd: it does not run, or not there, or the network does not reach it.
+    NoServer,
+    /// upsd answers and has no UPS.
+    NoUps,
+    /// upsd has no UPS of the name asked for; these are the ones it has.
+    NotFound(Vec<String>),
+    /// The driver of the UPS does not talk to upsd, or its data are stale.
+    Driver,
+    /// upsd refuses this computer.
+    Denied,
+    /// Anything else: an answer cut short, too long, or not one of upsd.
+    Other,
+}
+
+// ---------------------------
+//   Failure
+// ---------------------------
+/// A reading that failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    /// What it failed for.
+    pub cause: Cause,
+    /// The failure in words for the user, in the language of the session.
+    pub text: String,
+}
+
+// ---------------------------
+//   Failure impl
+// ---------------------------
+impl Failure {
+    /// A failure of that cause, in those words.
+    fn new(cause: Cause, text: String) -> Self {
+        Self { cause, text }
+    }
+}
+
+// ---------------------------
 //   fetch
 // ---------------------------
 /// Queries upsd for a UPS; an empty `ups` asks for the first one it lists.
-pub fn fetch(host: &str, port: u16, ups: &str) -> Result<Reading, String> {
+pub fn fetch(host: &str, port: u16, ups: &str) -> Result<Reading, Failure> {
     let host = if host.trim().is_empty() { "localhost" } else { host.trim() };
-    let stream = connect(host, port)?;
-    let io_err = |e: std::io::Error| tf("error.io", &[&host, &port, &e]);
+    let stream = connect(host, port).map_err(|text| Failure::new(Cause::NoServer, text))?;
+    let io_err = |e: std::io::Error| Failure::new(Cause::Other, tf("error.io", &[&host, &port, &e]));
     stream.set_read_timeout(Some(IO_TIMEOUT)).map_err(io_err)?;
     stream.set_write_timeout(Some(IO_TIMEOUT)).map_err(io_err)?;
     let mut writer = stream.try_clone().map_err(io_err)?;
@@ -383,11 +456,15 @@ pub fn fetch(host: &str, port: u16, ups: &str) -> Result<Reading, String> {
 
     let ups = ups.trim();
     let name = if ups.is_empty() {
-        available.first().cloned().ok_or_else(|| tf("error.no_ups", &[&host]))?
+        available
+            .first()
+            .cloned()
+            .ok_or_else(|| Failure::new(Cause::NoUps, tf("error.no_ups", &[&host])))?
     } else if available.iter().any(|a| a == ups) {
         ups.to_string()
     } else {
-        return Err(tf("error.not_found", &[&ups, &host, &available.join(", ")]));
+        let text = tf("error.not_found", &[&ups, &host, &available.join(", ")]);
+        return Err(Failure::new(Cause::NotFound(available), text));
     };
 
     let vars = list(&mut reader, &mut writer, &format!("LIST VAR {name}"), deadline)
@@ -484,20 +561,21 @@ fn list(
 // ---------------------------
 //   describe
 // ---------------------------
-/// A failed LIST in words for the user.
-fn describe(err: &ListError, host: &str, ups: &str) -> String {
-    match err {
-        ListError::Io(e) => tf("error.no_answer", &[&host, e]),
-        ListError::Closed => tf("error.closed", &[&host]),
-        ListError::TooLong => tf("error.too_long", &[&host]),
+/// A failed LIST as a failure of the reading: its cause, and words for the user.
+fn describe(err: &ListError, host: &str, ups: &str) -> Failure {
+    let (cause, text) = match err {
+        ListError::Io(e) => (Cause::Other, tf("error.no_answer", &[&host, e])),
+        ListError::Closed => (Cause::Other, tf("error.closed", &[&host])),
+        ListError::TooLong => (Cause::Other, tf("error.too_long", &[&host])),
         ListError::Upsd(code) => match code.as_str() {
-            "DATA-STALE" => t("error.stale").to_string(),
-            "DRIVER-NOT-CONNECTED" => t("error.driver").to_string(),
-            "UNKNOWN-UPS" => tf("error.unknown_ups", &[&ups]),
-            "ACCESS-DENIED" => tf("error.denied", &[&host]),
-            other => tf("error.upsd", &[&other]),
+            "DATA-STALE" => (Cause::Driver, t("error.stale").to_string()),
+            "DRIVER-NOT-CONNECTED" => (Cause::Driver, t("error.driver").to_string()),
+            "UNKNOWN-UPS" => (Cause::NotFound(Vec::new()), tf("error.unknown_ups", &[&ups])),
+            "ACCESS-DENIED" => (Cause::Denied, tf("error.denied", &[&host])),
+            other => (Cause::Other, tf("error.upsd", &[&other])),
         },
-    }
+    };
+    Failure::new(cause, text)
 }
 
 // ---------------------------

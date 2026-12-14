@@ -213,11 +213,13 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         // Read again at each turn: the window, another process, may have changed them.
         let cfg = Config::load();
         let style = scheme.style(cfg.icon);
-        let result = nut::fetch(&cfg.host, cfg.port, &cfg.ups).map(|r| {
-            let mut data = r.data;
-            db::complete(&mut data, &cfg.model);
-            data
-        });
+        let result = nut::fetch(&cfg.host, cfg.port, &cfg.ups)
+            .map(|r| {
+                let mut data = r.data;
+                db::complete(&mut data, &cfg.model);
+                data
+            })
+            .map_err(|failure| failure.text);
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());

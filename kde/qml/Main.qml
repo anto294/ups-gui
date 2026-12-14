@@ -177,13 +177,75 @@ Kirigami.ApplicationWindow {
                     text: monitor.t("tray.connecting")
                 }
 
-                Kirigami.PlaceholderMessage {
+                // A failed reading: what is missing, the steps that put it right, and the way
+                // to the settings. The steps can be selected, to copy their commands.
+                ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: Kirigami.Units.gridUnit * 4
+                    Layout.margins: Kirigami.Units.largeSpacing
                     visible: monitor.phase === "error"
-                    icon.name: "network-disconnect"
-                    text: monitor.t("tray.unreachable")
-                    explanation: monitor.error + "\n\n" + monitor.t("window.check")
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Kirigami.Icon {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: Kirigami.Units.gridUnit
+                        implicitWidth: Kirigami.Units.iconSizes.huge
+                        implicitHeight: Kirigami.Units.iconSizes.huge
+                        source: "network-disconnect"
+                    }
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 2
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: monitor.problem
+                    }
+
+                    Repeater {
+                        model: monitor.steps
+
+                        RowLayout {
+                            required property int index
+                            required property string modelData
+
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            QQC2.Label {
+                                Layout.alignment: Qt.AlignTop
+                                visible: monitor.steps.length > 1
+                                text: (index + 1) + "."
+                            }
+
+                            Kirigami.SelectableLabel {
+                                Layout.fillWidth: true
+                                text: modelData
+                            }
+                        }
+                    }
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: monitor.aside !== ""
+                        wrapMode: Text.WordWrap
+                        text: monitor.aside
+                    }
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: monitor.error !== ""
+                        wrapMode: Text.WordWrap
+                        opacity: 0.7
+                        font: Kirigami.Theme.smallFont
+                        text: monitor.error
+                    }
+
+                    QQC2.Button {
+                        Layout.alignment: Qt.AlignHCenter
+                        icon.name: "configure"
+                        text: monitor.t("guide.settings")
+                        onClicked: root.openPage("settings")
+                    }
                 }
 
                 Kirigami.InlineMessage {

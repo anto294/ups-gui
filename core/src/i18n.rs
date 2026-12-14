@@ -127,6 +127,7 @@ mod tests {
     const SOURCES: &[&str] = &[
         include_str!("alerts.rs"),
         include_str!("config.rs"),
+        include_str!("guide.rs"),
         include_str!("history.rs"),
         include_str!("launch.rs"),
         include_str!("nut.rs"),

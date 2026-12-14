@@ -66,8 +66,16 @@ struct Ui {
     pages: adw::NavigationView,
     /// What the overview shows: "connecting", "error" or "ok".
     phases: gtk::Stack,
-    /// The page of a reading that failed.
+    /// The page of a reading that failed: what is missing.
     failure: adw::StatusPage,
+    /// The steps that put it right.
+    steps: gtk::ListBox,
+    /// The steps that list shows.
+    steps_shown: RefCell<Vec<String>>,
+    /// Another way out, when there is one.
+    aside: gtk::Label,
+    /// The failure as upsd, or the network, told it.
+    error: gtk::Label,
     /// A warning over the overview: nothing will shut this computer down.
     warning: adw::Banner,
     /// The battery, as an icon of the desktop theme.
@@ -262,7 +270,16 @@ impl Ui {
             failure: adw::StatusPage::builder()
                 .icon_name("network-offline-symbolic")
                 .title(t("tray.unreachable"))
+                // The smaller page: the steps under it are what matters.
+                .css_classes(["compact"])
                 .build(),
+            steps: gtk::ListBox::builder()
+                .selection_mode(gtk::SelectionMode::None)
+                .css_classes(["boxed-list"])
+                .build(),
+            steps_shown: RefCell::default(),
+            aside: gtk::Label::builder().xalign(0.0).wrap(true).build(),
+            error: small_print(),
             warning: adw::Banner::new(""),
             icon: gtk::Image::builder().pixel_size(64).build(),
             status: gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["title-1"]).build(),
@@ -366,6 +383,24 @@ impl Ui {
         content.append(&self.values);
         content.append(&self.more);
         content.append(&self.footer);
+
+        // A failed reading: under what is missing, the steps that put it right, another way
+        // out, the failure as it was told, and the way to the settings.
+        let to_settings = gtk::Button::builder()
+            .label(t("guide.settings"))
+            .action_name("win.settings")
+            .halign(gtk::Align::Center)
+            .css_classes(["pill"])
+            .build();
+        let way_out = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(MARGIN)
+            .build();
+        way_out.append(&self.steps);
+        way_out.append(&self.aside);
+        way_out.append(&self.error);
+        way_out.append(&to_settings);
+        self.failure.set_child(Some(&way_out));
 
         self.phases.add_named(&connecting, Some("connecting"));
         self.phases.add_named(&self.failure, Some("error"));
@@ -491,8 +526,12 @@ impl Ui {
         self.warning.set_title(&view.warning);
         self.warning.set_revealed(view.error.is_none() && !view.warning.is_empty());
         if let Some(error) = &view.error {
-            let why = format!("{error}\n\n{}", t("window.check"));
-            self.failure.set_description(Some(glib::markup_escape_text(&why).as_str()));
+            // The title of a status page is plain text: nothing in it is markup.
+            self.failure.set_title(&view.guide.title);
+            self.show_steps(&view.guide.steps);
+            self.aside.set_label(&view.guide.aside);
+            self.aside.set_visible(!view.guide.aside.is_empty());
+            self.error.set_label(error);
             self.phases.set_visible_child_name("error");
             return;
         }
@@ -600,6 +639,31 @@ impl Ui {
             self.blackouts.append(&row);
         }
         self.blackouts_shown.replace(history.to_vec());
+    }
+
+    /// Fills the list of the steps that put a failed reading right, when they changed. They are
+    /// numbered when there are several, and can be selected, to copy their commands.
+    fn show_steps(&self, steps: &[String]) {
+        if *self.steps_shown.borrow() == steps {
+            return;
+        }
+        self.steps.remove_all();
+        for (at, step) in steps.iter().enumerate() {
+            let row = adw::ActionRow::builder()
+                .title(step)
+                .use_markup(false)
+                .title_selectable(true)
+                .build();
+            if steps.len() > 1 {
+                let number = gtk::Label::builder()
+                    .label((at + 1).to_string())
+                    .css_classes(["dim-label", "numeric"])
+                    .build();
+                row.add_prefix(&number);
+            }
+            self.steps.append(&row);
+        }
+        self.steps_shown.replace(steps.to_vec());
     }
 
     /// The line at the foot of the overview: the UPS, its server, and how long ago they were
