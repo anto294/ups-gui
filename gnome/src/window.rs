@@ -195,6 +195,9 @@ fn battery_icons(view: &View) -> Vec<String> {
     if view.level == Level::Unknown {
         return vec!["battery-missing-symbolic".into(), "battery-missing".into()];
     }
+    if view.level == Level::Unprotected {
+        return vec!["dialog-warning-symbolic".into(), "dialog-warning".into()];
+    }
     let charging = view.charging || (view.charge.is_none() && view.level == Level::Online);
     let charge = view.charge.unwrap_or(if view.level == Level::Online { 100 } else { 10 });
     let tens = (u32::from(charge) + 5) / 10 * 10;
@@ -451,7 +454,7 @@ impl Ui {
         self.status.set_label(&view.status);
         let class = match view.level {
             Level::Online => LEVEL_CLASSES[0],
-            Level::OnBattery => LEVEL_CLASSES[1],
+            Level::OnBattery | Level::Unprotected => LEVEL_CLASSES[1],
             Level::LowBattery => LEVEL_CLASSES[2],
             Level::Unknown => LEVEL_CLASSES[3],
         };

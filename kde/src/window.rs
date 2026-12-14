@@ -47,7 +47,7 @@ pub mod qobject {
         #[qproperty(QString, phase)]
         // Why the last reading failed.
         #[qproperty(QString, error)]
-        // The state in words, and as a level: "online", "battery", "low" or "unknown".
+        // The state in words, and as a level: "online", "battery", "low", "unprotected" or "unknown".
         #[qproperty(QString, status)]
         #[qproperty(QString, level)]
         #[qproperty(bool, charging)]
@@ -168,6 +168,7 @@ fn level_name(level: Level) -> &'static str {
         Level::Online => "online",
         Level::OnBattery => "battery",
         Level::LowBattery => "low",
+        Level::Unprotected => "unprotected",
         Level::Unknown => "unknown",
     }
 }

@@ -60,6 +60,10 @@ impl Alerts {
                     Some(alert(tf("notify.on_battery", &[&d.summary()]), true))
                 } else if level == Level::Online && was_on_battery {
                     Some(alert(t("notify.restored").to_string(), false))
+                } else if level == Level::Unprotected {
+                    Some(alert(tf("notify.unprotected", &[&d.status_text()]), true))
+                } else if level == Level::Online && self.last_level == Level::Unprotected {
+                    Some(alert(t("notify.protected").to_string(), false))
                 } else {
                     self.lost_notified.then(back)
                 };
@@ -115,6 +119,12 @@ mod tests {
         assert!(low.text.contains("almost empty") && low.critical);
         let restored = n.observe(&data("OL")).unwrap();
         assert!(restored.text.contains("Mains power restored") && !restored.critical);
+
+        // Bypass is told when it starts and when it ends, not while it lasts.
+        let bypass = n.observe(&data("OL BYPASS")).unwrap();
+        assert!(bypass.text.contains("not protecting your devices: On line, bypass") && bypass.critical);
+        assert!(n.observe(&data("OL BYPASS")).is_none());
+        assert!(n.observe(&data("OL")).unwrap().text.contains("protects your devices again"));
 
         let err = Err("x".to_string());
         assert!(n.observe(&err).is_none());

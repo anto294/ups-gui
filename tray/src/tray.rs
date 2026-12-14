@@ -14,7 +14,7 @@ use crate::db;
 use crate::i18n::{t, tf};
 use crate::icon;
 use crate::launch;
-use crate::nut::{self, Level, UpsData};
+use crate::nut::{self, UpsData};
 use crate::theme::Scheme;
 
 /// The sizes the icon is drawn at; the desktop picks the one that fits its panel.
@@ -68,8 +68,9 @@ impl ksni::Tray for UpsTray {
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         let (level, charge, charging) = match &self.state {
-            Some(Ok(d)) => (d.level(), d.charge_percent(), d.has_flag("CHRG")),
-            _ => (Level::Unknown, None, false),
+            Some(Ok(d)) => (Some(d.level()), d.charge_percent(), d.has_flag("CHRG")),
+            // No reading yet, or none that came: the barred battery.
+            _ => (None, None, false),
         };
         ICON_SIZES
             .into_iter()

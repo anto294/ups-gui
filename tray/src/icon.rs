@@ -6,11 +6,12 @@ use crate::nut::Level;
 // ---------------------------
 //   Colours
 // ---------------------------
-/// The colour of a state: green on line, orange on battery, red when the battery is low, grey when unknown.
+/// The colour of a state: green on line, orange on battery and when the UPS protects nothing,
+/// red when the battery is low, grey when unknown.
 pub fn level_rgb(level: Level) -> [u8; 3] {
     match level {
         Level::Online => [0x2e, 0xcc, 0x71],
-        Level::OnBattery => [0xf3, 0x9c, 0x12],
+        Level::OnBattery | Level::Unprotected => [0xf3, 0x9c, 0x12],
         Level::LowBattery => [0xe7, 0x4c, 0x3c],
         Level::Unknown => [0x9e, 0x9e, 0x9e],
     }
@@ -41,8 +42,10 @@ const BLACK: [u8; 3] = [0, 0, 0];
 //   render
 // ---------------------------
 /// The icon as RGBA pixels (alpha not premultiplied), `size` by `size`.
-/// A `charge` of None is a charge the UPS does not give: the battery is drawn full.
-pub fn render(size: u32, level: Level, charge: Option<u8>, charging: bool, style: Style) -> Vec<u8> {
+/// A `level` of None is a UPS that cannot be reached: an empty battery, barred. One that protects
+/// nothing is an empty battery with an exclamation mark. A `charge` of None is a charge the UPS
+/// does not give: the battery is drawn full.
+pub fn render(size: u32, level: Option<Level>, charge: Option<u8>, charging: bool, style: Style) -> Vec<u8> {
     let mut c = Canvas::new(size as usize);
     // `line` draws the outline and the symbols, `edge` sets them apart from the coloured fill.
     let (line, edge) = match style {
@@ -73,7 +76,7 @@ pub fn render(size: u32, level: Level, charge: Option<u8>, charging: bool, style
         c.paint(BLACK, 0.35, |x, y| body.sd(x, y));
     }
 
-    if level != Level::Unknown {
+    if let Some(level) = level.filter(|level| *level != Level::Unprotected) {
         let frac = charge.map_or(1.0, |v| (f32::from(v) / 100.0).clamp(0.08, 1.0));
         let inner = Rect {
             x: 21.0,
@@ -94,13 +97,19 @@ pub fn render(size: u32, level: Level, charge: Option<u8>, charging: bool, style
     c.paint(line, 1.0, |x, y| body.sd(x, y).abs() - 2.25);
     c.paint(line, 1.0, |x, y| cap.sd(x, y));
 
-    if level == Level::Unknown {
+    if level.is_none() {
         // A diagonal bar: the UPS cannot be reached.
         let (a, b) = ((12.0, 56.0), (52.0, 10.0));
         if halo {
             c.paint(BLACK, 0.6, |x, y| sd_segment((x, y), a, b) - 5.0);
         }
         c.paint(line, 1.0, |x, y| sd_segment((x, y), a, b) - 2.5);
+    } else if level == Some(Level::Unprotected) {
+        // An exclamation mark, in the colour of a warning: the devices are not protected.
+        let (top, bottom, dot) = ((32.0, 22.0), (32.0, 38.0), (32.0, 48.0));
+        let mark = level_rgb(Level::Unprotected);
+        c.paint(mark, 1.0, |x, y| sd_segment((x, y), top, bottom) - 3.0);
+        c.paint(mark, 1.0, |x, y| sd_segment((x, y), dot, dot) - 3.2);
     } else if charging {
         const BOLT: [(f32, f32); 6] = [
             (35.0, 20.0),
@@ -262,7 +271,7 @@ mod tests {
 
     #[test]
     fn render_has_expected_size_and_content() {
-        let rgba = render(22, Level::Online, Some(50), true, Style::Contrast);
+        let rgba = render(22, Some(Level::Online), Some(50), true, Style::Contrast);
         assert_eq!(rgba.len(), 22 * 22 * 4);
         // A transparent corner, a drawn centre.
         assert_eq!(rgba[3], 0);
@@ -274,17 +283,36 @@ mod tests {
     }
 
     #[test]
+    fn each_state_has_its_own_drawing() {
+        // The centre of the battery, on a 64 by 64 grid: the fill, the bar, or the mark.
+        let centre = |level, charge| {
+            let rgba = render(64, level, charge, false, Style::Light);
+            let i = (30 * 64 + 32) * 4;
+            [rgba[i], rgba[i + 1], rgba[i + 2]]
+        };
+        assert_eq!(centre(Some(Level::Online), Some(100)), level_rgb(Level::Online));
+        // A UPS that answers in a state not known keeps its charge, in grey; one that cannot be
+        // reached has the bar, in the colour of the outline, and one in bypass the mark.
+        assert_eq!(centre(Some(Level::Unknown), Some(100)), level_rgb(Level::Unknown));
+        assert_eq!(centre(None, None), LIGHT);
+        assert_eq!(centre(Some(Level::Unprotected), Some(100)), level_rgb(Level::Unprotected));
+        // Beside the mark the battery is empty.
+        let rgba = render(64, Some(Level::Unprotected), Some(100), false, Style::Light);
+        assert_eq!(rgba[(30 * 64 + 24) * 4 + 3], 0);
+    }
+
+    #[test]
     fn styles_change_the_outline() {
         // A point on the left edge of the body, at half height, on a 64 by 64 grid.
         let outline = |style| {
-            let rgba = render(64, Level::Online, Some(50), false, style);
+            let rgba = render(64, Some(Level::Online), Some(50), false, style);
             let i = (36 * 64 + 16) * 4;
             [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
         };
         assert_eq!(outline(Style::Light), [0xf5, 0xf5, 0xf5, 0xff]);
         assert_eq!(outline(Style::Dark), [0x23, 0x26, 0x29, 0xff]);
         // Only the contrast style draws the halo, outside the outline.
-        let beside = |style| render(64, Level::Online, Some(50), false, style)[(36 * 64 + 12) * 4 + 3];
+        let beside = |style| render(64, Some(Level::Online), Some(50), false, style)[(36 * 64 + 12) * 4 + 3];
         assert_eq!(beside(Style::Light), 0);
         assert!(beside(Style::Contrast) > 0);
     }

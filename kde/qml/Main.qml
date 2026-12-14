@@ -31,6 +31,9 @@ Kirigami.ApplicationWindow {
         if (monitor.phase !== "ok" || monitor.level === "unknown") {
             return "battery-missing";
         }
+        if (monitor.level === "unprotected") {
+            return "dialog-warning";
+        }
         if (monitor.charge < 0) {
             return monitor.level === "online" ? "battery-full-charged" : "battery-caution";
         }
@@ -44,6 +47,7 @@ Kirigami.ApplicationWindow {
         case "online":
             return Kirigami.Theme.positiveTextColor;
         case "battery":
+        case "unprotected":
             return Kirigami.Theme.neutralTextColor;
         case "low":
             return Kirigami.Theme.negativeTextColor;

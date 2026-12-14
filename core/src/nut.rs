@@ -49,8 +49,10 @@ const STATUS_TEXTS: &[(&str, &str)] = &[
 /// What the power is doing, as far as the icon and the notifications care.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {
-    /// No reading, or a state with none of the flags below.
+    /// A state with none of the flags below: the UPS answers, and what it does is not clear.
     Unknown,
+    /// In bypass, or with its output off: the UPS would not carry the devices through a blackout.
+    Unprotected,
     /// On mains power.
     Online,
     /// On battery.
@@ -146,6 +148,9 @@ impl UpsData {
             Level::LowBattery
         } else if self.has_flag("OB") {
             Level::OnBattery
+        } else if self.has_flag("BYPASS") || self.has_flag("OFF") {
+            // Before OL: an on-line UPS in bypass says "OL BYPASS", and protects nothing.
+            Level::Unprotected
         } else if self.has_flag("OL") {
             Level::Online
         } else {
@@ -245,6 +250,8 @@ impl UpsData {
             Level::Online => (t("easy.online"), t("easy.online_note")),
             Level::OnBattery => (t("easy.battery"), t("easy.battery_note")),
             Level::LowBattery => (t("easy.low"), t("easy.low_note")),
+            Level::Unprotected if self.has_flag("BYPASS") => (t("easy.unprotected"), t("easy.bypass_note")),
+            Level::Unprotected => (t("easy.unprotected"), t("easy.off_note")),
             Level::Unknown => return (t("easy.unknown").to_string(), self.status_text()),
         };
         (title.to_string(), note.to_string())
@@ -657,11 +664,21 @@ mod tests {
                 "The UPS is running your devices on its battery.".to_string()
             )
         );
-        d.vars.insert("ups.status".into(), "BYPASS".into());
+        d.vars.insert("ups.status".into(), "CAL".into());
         assert_eq!(
             d.plain_state(),
-            ("The state of the UPS is not clear".to_string(), "Bypass".to_string())
+            ("The state of the UPS is not clear".to_string(), "Calibration".to_string())
         );
+        // In bypass or off the UPS answers, and protects nothing: neither unknown nor on line.
+        for (status, note) in [("OL BYPASS", "bypass"), ("OFF", "is off")] {
+            d.vars.insert("ups.status".into(), status.into());
+            assert_eq!(d.level(), Level::Unprotected);
+            let (title, said) = d.plain_state();
+            assert_eq!(title, "Your devices are not protected");
+            assert!(said.contains(note), "{said}");
+        }
+        d.vars.insert("ups.status".into(), "OB BYPASS".into());
+        assert_eq!(d.level(), Level::OnBattery);
         // A power the UPS measures is shown as it is.
         d.vars.insert("ups.realpower".into(), "140".into());
         assert_eq!(d.load_power_text().as_deref(), Some("140 W"));
