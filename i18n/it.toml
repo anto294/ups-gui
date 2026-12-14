@@ -1,0 +1,115 @@
+# I testi di ups-gui in italiano. Stesse chiavi di en.toml: una chiave che manca qui resta in inglese.
+
+[app]
+name = "UPS Monitor"
+unknown_option = "opzione sconosciuta {0}"
+help = """
+ups-gui - controlla un UPS gestito da NUT dall'area di notifica
+
+Uso: ups-gui [OPZIONI]
+
+  --hidden     avvia solo l'icona di sistema, senza aprire la finestra
+  --window     apre solo la finestra (quello che avvia l'icona di sistema)
+  --page=PAGE  apre la finestra su una pagina: overview, details o settings
+  -h, --help   mostra questo aiuto
+  -V, --version"""
+
+[status]
+ol = "in linea"
+ob = "a batteria"
+lb = "batteria quasi scarica"
+hb = "batteria carica"
+chrg = "in carica"
+rb = "batteria da sostituire"
+bypass = "bypass"
+cal = "calibrazione"
+off = "spento"
+over = "sovraccarico"
+trim = "riduzione della tensione"
+boost = "aumento della tensione"
+fsd = "spegnimento forzato"
+unknown = "Stato sconosciuto"
+
+[time]
+hours = "{0} h {1} min"
+minutes = "{0} min"
+seconds = "{0} s"
+
+[value]
+charge = "Carica batteria"
+runtime = "Autonomia stimata"
+recharge = "Ricarica completa tra"
+load = "Carico"
+input = "Tensione in ingresso"
+output = "Tensione in uscita"
+battery = "Tensione batteria"
+frequency = "Frequenza"
+temperature = "Temperatura"
+
+[error]
+resolve = "Impossibile risolvere {0}: {1}"
+connect = "Connessione a {0}:{1} non riuscita: {2}"
+no_address = "nessun indirizzo"
+io = "Errore di comunicazione con {0}:{1}: {2}"
+no_ups = "Nessun UPS configurato in upsd su {0}"
+not_found = "UPS \"{0}\" non trovato su {1} (disponibili: {2})"
+no_answer = "Nessuna risposta valida da {0}: {1}"
+closed = "{0} ha chiuso la connessione"
+too_long = "La risposta di {0} è troppo lunga"
+stale = "Dati non aggiornati: il driver dell'UPS non risponde"
+driver = "Il driver dell'UPS non è connesso a upsd"
+unknown_ups = "UPS \"{0}\" sconosciuto a upsd"
+denied = "Accesso negato da upsd su {0}"
+upsd = "Errore di upsd: {0}"
+
+[tray]
+connecting = "Connessione in corso…"
+unreachable = "UPS non raggiungibile"
+open = "Apri UPS Monitor"
+quit = "Esci"
+
+[notify]
+low = "Batteria dell'UPS quasi scarica: {0}"
+on_battery = "Alimentazione di rete assente, UPS a batteria: {0}"
+restored = "Alimentazione di rete ripristinata"
+lost = "Comunicazione con l'UPS persa: {0}"
+back = "Comunicazione con l'UPS ripristinata"
+
+[window]
+search = "Cerca…"
+overview = "Panoramica"
+details = "Dettagli"
+settings = "Impostazioni"
+updated_now = "{0}@{1} · aggiornato ora"
+updated_ago = "{0}@{1} · aggiornato {2} s fa"
+check = "Controlla che upsd sia attivo e le impostazioni di connessione."
+no_data = "Nessun dato disponibile."
+
+[settings]
+mode = "Modalità:"
+standalone = "Standalone: NUT su questo computer"
+client = "Client: server NUT in rete"
+server = "Server NUT (upsd):"
+server_hint = "nome o indirizzo"
+port = "Porta:"
+ups = "UPS:"
+first = "Primo disponibile"
+model = "Modello:"
+model_auto = "Automatico"
+model_auto_found = "Automatico: {0}"
+model_search = "cerca tra i modelli di NUT"
+interval = "Aggiorna ogni:"
+icon = "Icona di sistema:"
+icon_auto = "Automatica (segue il tema)"
+icon_light = "Chiara (pannello scuro)"
+icon_dark = "Scura (pannello chiaro)"
+icon_contrast = "A contrasto (ogni sfondo)"
+notify = "Notifica i cambi di stato (rete assente, batteria scarica…)"
+autostart = "Avvia all'accesso, ridotto nell'area di notifica"
+save = "Salva"
+cancel = "Annulla"
+save_failed = "Salvataggio non riuscito: {0}"
+
+[details]
+database = "Modello nel database di NUT: {0}"
+estimated = "≈ non riportato dall'UPS: dal database di NUT, o calcolato"

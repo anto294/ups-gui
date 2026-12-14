@@ -1,0 +1,554 @@
+//! A read-only client for upsd (Network UPS Tools): its text protocol over TCP.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::time::{Duration, Instant};
+
+use crate::i18n::{t, tf};
+
+/// How long a connection to upsd may take.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
+
+/// How long upsd may take to answer, or to take a command.
+const IO_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How long one whole query may take, however slowly upsd answers.
+const QUERY_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// The longest line taken from upsd: far above any variable NUT has.
+const MAX_LINE: u64 = 64 * 1024;
+
+/// The most rows one list may have.
+const MAX_ROWS: usize = 4096;
+
+/// The flags of ups.status and the text of each, in the order they are shown.
+const STATUS_TEXTS: &[(&str, &str)] = &[
+    ("OL", "status.ol"),
+    ("OB", "status.ob"),
+    ("LB", "status.lb"),
+    ("HB", "status.hb"),
+    ("CHRG", "status.chrg"),
+    ("RB", "status.rb"),
+    ("BYPASS", "status.bypass"),
+    ("CAL", "status.cal"),
+    ("OFF", "status.off"),
+    ("OVER", "status.over"),
+    ("TRIM", "status.trim"),
+    ("BOOST", "status.boost"),
+    ("FSD", "status.fsd"),
+];
+
+// ---------------------------
+//   Level
+// ---------------------------
+/// What the power is doing, as far as the icon and the notifications care.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// No reading, or a state with none of the flags below.
+    Unknown,
+    /// On mains power.
+    Online,
+    /// On battery.
+    OnBattery,
+    /// On battery and almost empty, or shutting down.
+    LowBattery,
+}
+
+// ---------------------------
+//   UpsData
+// ---------------------------
+/// One full reading of the variables of a UPS.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UpsData {
+    /// The name upsd knows the UPS by.
+    pub name: String,
+    /// Its variables: "battery.charge" and the like.
+    pub vars: BTreeMap<String, String>,
+    /// The variables the UPS did not report: added from the models table, or computed (db.rs).
+    pub estimated: BTreeSet<String>,
+    /// The model the models table knows this UPS as, when it knows it.
+    pub database: Option<String>,
+}
+
+// ---------------------------
+//   Reading
+// ---------------------------
+/// What one query of upsd gives.
+#[derive(Clone, Debug)]
+pub struct Reading {
+    /// The UPS asked for.
+    pub data: UpsData,
+    /// Every UPS upsd lists.
+    pub available: Vec<String>,
+}
+
+// ---------------------------
+//   UpsData impl
+// ---------------------------
+impl UpsData {
+    /// Adds a variable the UPS did not report, and remembers that it did not.
+    pub fn add(&mut self, key: &str, value: String) {
+        self.vars.insert(key.to_string(), value);
+        self.estimated.insert(key.to_string());
+    }
+
+    /// Whether a variable was added here, not reported by the UPS.
+    pub fn is_estimated(&self, key: &str) -> bool {
+        self.estimated.contains(key)
+    }
+
+    /// A variable as upsd gives it.
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.vars.get(key).map(String::as_str)
+    }
+
+    /// A variable as a number; None when it is missing or not one.
+    pub fn number(&self, key: &str) -> Option<f64> {
+        self.get(key)?.trim().parse().ok()
+    }
+
+    /// Whether ups.status has a flag ("OL", "OB"…).
+    pub fn has_flag(&self, flag: &str) -> bool {
+        self.get("ups.status")
+            .is_some_and(|s| s.split_whitespace().any(|f| f == flag))
+    }
+
+    /// What the power is doing.
+    pub fn level(&self) -> Level {
+        if self.has_flag("LB") || self.has_flag("FSD") {
+            Level::LowBattery
+        } else if self.has_flag("OB") {
+            Level::OnBattery
+        } else if self.has_flag("OL") {
+            Level::Online
+        } else {
+            Level::Unknown
+        }
+    }
+
+    /// The state in words: "On line, charging". A state with no known flag is shown as upsd gives it.
+    pub fn status_text(&self) -> String {
+        let parts: Vec<&str> = STATUS_TEXTS
+            .iter()
+            .filter(|(flag, _)| self.has_flag(flag))
+            .map(|(_, key)| t(key))
+            .collect();
+        if parts.is_empty() {
+            return match self.get("ups.status") {
+                Some(s) if !s.trim().is_empty() => s.to_string(),
+                _ => t("status.unknown").to_string(),
+            };
+        }
+        let joined = parts.join(", ");
+        let mut chars = joined.chars();
+        match chars.next() {
+            Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+            None => joined,
+        }
+    }
+
+    /// The runtime left, "12 min"; None when there is none to give. One the UPS did not report,
+    /// estimated from its model, is marked: "≈ 12 min".
+    pub fn runtime_text(&self) -> Option<String> {
+        let secs = self.number("battery.runtime")?;
+        if secs < 0.0 {
+            return None;
+        }
+        let text = duration_text(secs.round() as u64);
+        Some(if self.is_estimated("battery.runtime") {
+            format!("≈ {text}")
+        } else {
+            text
+        })
+    }
+
+    /// The power the load draws: the one the UPS reports, "152 W", or the load's share of the
+    /// nominal power, "≈ 152 VA". None when neither can be told.
+    pub fn load_power_text(&self) -> Option<String> {
+        if let Some(w) = self.number("ups.realpower") {
+            return Some(format!("{w:.0} W"));
+        }
+        let load = self.number("ups.load")?;
+        let (nominal, unit) = self
+            .number("ups.realpower.nominal")
+            .map(|w| (w, "W"))
+            .or_else(|| self.number("ups.power.nominal").map(|va| (va, "VA")))?;
+        Some(format!("≈ {:.0} {unit}", load / 100.0 * nominal))
+    }
+
+    /// The estimated time to a full charge, "2 h 10 min": the share of the charge that is missing,
+    /// over the time of a full recharge the driver was told (chargetime in ups.conf). None on
+    /// battery, at a full charge, or when either value is missing.
+    pub fn charge_time_text(&self) -> Option<String> {
+        if !self.has_flag("OL") || self.has_flag("OB") {
+            return None;
+        }
+        let charge = self.number("battery.charge")?;
+        let full = self.number("driver.parameter.chargetime")?;
+        if !(0.0..100.0).contains(&charge) || full <= 0.0 {
+            return None;
+        }
+        Some(duration_text(((100.0 - charge) / 100.0 * full).round() as u64))
+    }
+
+    /// The lines of the icon's panel: only the values the UPS gives.
+    pub fn detail_lines(&self) -> Vec<String> {
+        let number = |key: &str, label: &'static str, unit: &str, digits: usize| {
+            self.number(key).map(|v| format!("{}: {v:.digits$} {unit}", t(label)))
+        };
+        [
+            self.charge_percent().map(|c| format!("{}: {c} %", t("value.charge"))),
+            self.runtime_text().map(|text| format!("{}: {text}", t("value.runtime"))),
+            self.charge_time_text().map(|text| format!("{}: {text}", t("value.recharge"))),
+            self.number("ups.load").map(|v| match self.load_power_text() {
+                Some(power) => format!("{}: {v:.0} % ({power})", t("value.load")),
+                None => format!("{}: {v:.0} %", t("value.load")),
+            }),
+            number("input.voltage", "value.input", "V", 1),
+            number("output.voltage", "value.output", "V", 1),
+            number("battery.voltage", "value.battery", "V", 1),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    /// The maker and the model; the name upsd knows the UPS by when it gives neither.
+    pub fn model(&self) -> String {
+        let pick = |a: &str, b: &str| self.get(a).or(self.get(b)).unwrap_or("").trim().to_string();
+        let full = format!("{} {}", pick("device.mfr", "ups.mfr"), pick("device.model", "ups.model"));
+        let full = full.trim();
+        if full.is_empty() {
+            self.name.clone()
+        } else {
+            full.to_string()
+        }
+    }
+
+    /// The charge as a whole percentage.
+    pub fn charge_percent(&self) -> Option<u8> {
+        self.number("battery.charge").map(|c| c.round().clamp(0.0, 100.0) as u8)
+    }
+
+    /// One line for the tooltip and the notifications: state, charge, runtime.
+    pub fn summary(&self) -> String {
+        let mut parts = vec![self.status_text()];
+        if let Some(c) = self.charge_percent() {
+            parts.push(format!("{c}%"));
+        }
+        if let Some(rt) = self.runtime_text() {
+            parts.push(rt);
+        }
+        parts.join(" · ")
+    }
+}
+
+// ---------------------------
+//   duration_text
+// ---------------------------
+/// A duration in words: "1 h 05 min", "12 min", "40 s".
+fn duration_text(total: u64) -> String {
+    let (h, m) = (total / 3600, (total % 3600) / 60);
+    if h > 0 {
+        tf("time.hours", &[&h, &format!("{m:02}")])
+    } else if m > 0 {
+        tf("time.minutes", &[&m])
+    } else {
+        tf("time.seconds", &[&total])
+    }
+}
+
+// ---------------------------
+//   fetch
+// ---------------------------
+/// Queries upsd for a UPS; an empty `ups` asks for the first one it lists.
+pub fn fetch(host: &str, port: u16, ups: &str) -> Result<Reading, String> {
+    let host = if host.trim().is_empty() { "localhost" } else { host.trim() };
+    let stream = connect(host, port)?;
+    let io_err = |e: std::io::Error| tf("error.io", &[&host, &port, &e]);
+    stream.set_read_timeout(Some(IO_TIMEOUT)).map_err(io_err)?;
+    stream.set_write_timeout(Some(IO_TIMEOUT)).map_err(io_err)?;
+    let mut writer = stream.try_clone().map_err(io_err)?;
+    let mut reader = BufReader::new(stream);
+    let deadline = Instant::now() + QUERY_TIMEOUT;
+
+    let available: Vec<String> = list(&mut reader, &mut writer, "LIST UPS", deadline)
+        .map_err(|e| describe(&e, host, ups))?
+        .into_iter()
+        .filter(|row| row.len() >= 2 && row[0] == "UPS")
+        .map(|row| row[1].clone())
+        .collect();
+
+    let ups = ups.trim();
+    let name = if ups.is_empty() {
+        available.first().cloned().ok_or_else(|| tf("error.no_ups", &[&host]))?
+    } else if available.iter().any(|a| a == ups) {
+        ups.to_string()
+    } else {
+        return Err(tf("error.not_found", &[&ups, &host, &available.join(", ")]));
+    };
+
+    let vars = list(&mut reader, &mut writer, &format!("LIST VAR {name}"), deadline)
+        .map_err(|e| describe(&e, host, &name))?
+        .into_iter()
+        .filter(|row| row.len() >= 4 && row[0] == "VAR")
+        .map(|row| (row[2].clone(), row[3].clone()))
+        .collect();
+
+    let _ = writer.write_all(b"LOGOUT\n");
+    Ok(Reading {
+        data: UpsData {
+            name,
+            vars,
+            ..Default::default()
+        },
+        available,
+    })
+}
+
+// ---------------------------
+//   connect
+// ---------------------------
+/// Opens the connection, trying each address the name resolves to.
+fn connect(host: &str, port: u16) -> Result<TcpStream, String> {
+    let addrs = (host, port)
+        .to_socket_addrs()
+        .map_err(|e| tf("error.resolve", &[&host, &e]))?;
+    let mut last = t("error.no_address").to_string();
+    for addr in addrs {
+        match TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT) {
+            Ok(s) => return Ok(s),
+            Err(e) => last = e.to_string(),
+        }
+    }
+    Err(tf("error.connect", &[&host, &port, &last]))
+}
+
+// ---------------------------
+//   ListError
+// ---------------------------
+/// Why a LIST command gave no rows.
+enum ListError {
+    /// The connection failed.
+    Io(std::io::Error),
+    /// upsd closed the connection before the end of the list.
+    Closed,
+    /// upsd answered ERR with this code.
+    Upsd(String),
+    /// A line or a list longer than upsd has any reason to send.
+    TooLong,
+}
+
+// ---------------------------
+//   list
+// ---------------------------
+/// Sends a LIST command and gives its rows, already split into words, up to END. The answer is
+/// bounded in time and in size: the server may be any computer on the network. Bytes that are
+/// not UTF-8, which some devices put in their names, are replaced and do not fail the reading.
+fn list(
+    reader: &mut impl BufRead,
+    writer: &mut impl Write,
+    command: &str,
+    deadline: Instant,
+) -> Result<Vec<Vec<String>>, ListError> {
+    writer.write_all(format!("{command}\n").as_bytes()).map_err(ListError::Io)?;
+    let mut rows = Vec::new();
+    loop {
+        if Instant::now() > deadline {
+            return Err(ListError::Io(std::io::ErrorKind::TimedOut.into()));
+        }
+        let mut raw = Vec::new();
+        let read = reader
+            .by_ref()
+            .take(MAX_LINE)
+            .read_until(b'\n', &mut raw)
+            .map_err(ListError::Io)?;
+        if read == 0 {
+            return Err(ListError::Closed);
+        }
+        if raw.last() != Some(&b'\n') && read as u64 >= MAX_LINE {
+            return Err(ListError::TooLong);
+        }
+        let tokens = tokenize(&String::from_utf8_lossy(&raw));
+        match tokens.first().map(String::as_str) {
+            None | Some("BEGIN") => {}
+            Some("END") => return Ok(rows),
+            Some("ERR") => return Err(ListError::Upsd(tokens.get(1).cloned().unwrap_or_default())),
+            Some(_) if rows.len() >= MAX_ROWS => return Err(ListError::TooLong),
+            Some(_) => rows.push(tokens),
+        }
+    }
+}
+
+// ---------------------------
+//   describe
+// ---------------------------
+/// A failed LIST in words for the user.
+fn describe(err: &ListError, host: &str, ups: &str) -> String {
+    match err {
+        ListError::Io(e) => tf("error.no_answer", &[&host, e]),
+        ListError::Closed => tf("error.closed", &[&host]),
+        ListError::TooLong => tf("error.too_long", &[&host]),
+        ListError::Upsd(code) => match code.as_str() {
+            "DATA-STALE" => t("error.stale").to_string(),
+            "DRIVER-NOT-CONNECTED" => t("error.driver").to_string(),
+            "UNKNOWN-UPS" => tf("error.unknown_ups", &[&ups]),
+            "ACCESS-DENIED" => tf("error.denied", &[&host]),
+            other => tf("error.upsd", &[&other]),
+        },
+    }
+}
+
+// ---------------------------
+//   tokenize
+// ---------------------------
+/// Splits a line of the protocol into words, honouring "quotes" and backslash escapes.
+fn tokenize(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut in_quotes = false;
+    let mut have_token = false;
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    cur.push(next);
+                    have_token = true;
+                }
+            }
+            '"' => {
+                in_quotes = !in_quotes;
+                have_token = true;
+            }
+            c if c.is_whitespace() && !in_quotes => {
+                if have_token {
+                    out.push(std::mem::take(&mut cur));
+                }
+                have_token = false;
+            }
+            c => {
+                cur.push(c);
+                have_token = true;
+            }
+        }
+    }
+    if have_token {
+        out.push(cur);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A deadline far enough for a test.
+    fn soon() -> Instant {
+        Instant::now() + Duration::from_secs(5)
+    }
+
+    #[test]
+    fn tokenize_handles_quotes_and_escapes() {
+        assert_eq!(
+            tokenize("VAR ups device.model \"Back-UPS \\\"Pro\\\" 900\"\n"),
+            vec!["VAR", "ups", "device.model", "Back-UPS \"Pro\" 900"]
+        );
+        assert_eq!(tokenize("VAR ups ups.test.result \"\"\n").len(), 4);
+        assert_eq!(tokenize("  \n").len(), 0);
+    }
+
+    #[test]
+    fn list_reads_until_end_and_reports_errors() {
+        let mut out = Vec::new();
+        let mut input: &[u8] = b"BEGIN LIST VAR u\nVAR u ups.status \"OB LB\"\nVAR u battery.charge \"12\"\nEND LIST VAR u\n";
+        let rows = list(&mut input, &mut out, "LIST VAR u", soon()).ok().unwrap();
+        assert_eq!(out, b"LIST VAR u\n");
+        assert_eq!(rows.len(), 2);
+
+        let mut input: &[u8] = b"ERR DATA-STALE\n";
+        assert!(matches!(
+            list(&mut input, &mut Vec::new(), "LIST VAR u", soon()),
+            Err(ListError::Upsd(code)) if code == "DATA-STALE"
+        ));
+    }
+
+    #[test]
+    fn list_is_bounded_and_takes_bytes_that_are_not_utf8() {
+        // A Latin-1 byte in a name does not fail the reading.
+        let mut input: &[u8] = b"VAR u ups.model \"Sm\xe5rt\"\nEND LIST VAR u\n";
+        let rows = list(&mut input, &mut Vec::new(), "LIST VAR u", soon()).ok().unwrap();
+        assert_eq!(rows[0][3], "Sm\u{fffd}rt");
+
+        // A line with no end, a list with no end, an answer that takes too long.
+        let endless = vec![b'x'; usize::try_from(MAX_LINE).unwrap() + 10];
+        assert!(matches!(
+            list(&mut endless.as_slice(), &mut Vec::new(), "LIST UPS", soon()),
+            Err(ListError::TooLong)
+        ));
+        let many = "VAR u a b\n".repeat(MAX_ROWS + 1);
+        assert!(matches!(
+            list(&mut many.as_bytes(), &mut Vec::new(), "LIST UPS", soon()),
+            Err(ListError::TooLong)
+        ));
+        let mut input: &[u8] = b"VAR u a b\n";
+        let past = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
+        assert!(matches!(
+            list(&mut input, &mut Vec::new(), "LIST UPS", past),
+            Err(ListError::Io(_))
+        ));
+    }
+
+    #[test]
+    fn status_helpers() {
+        let mut d = UpsData {
+            name: "u".into(),
+            ..Default::default()
+        };
+        d.vars.insert("ups.status".into(), "OL CHRG".into());
+        d.vars.insert("battery.charge".into(), "87".into());
+        d.vars.insert("battery.runtime".into(), "3900".into());
+        assert_eq!(d.level(), Level::Online);
+        assert_eq!(d.summary(), "On line, charging · 87% · 1 h 05 min");
+        d.vars.insert("ups.status".into(), "OB LB".into());
+        assert_eq!(d.level(), Level::LowBattery);
+        assert_eq!(d.model(), "u");
+    }
+
+    #[test]
+    fn charge_time_and_panel_lines() {
+        let mut d = UpsData::default();
+        d.vars.insert("ups.status".into(), "OL CHRG".into());
+        d.vars.insert("battery.charge".into(), "75".into());
+        assert_eq!(d.charge_time_text(), None);
+        d.vars.insert("driver.parameter.chargetime".into(), "21600".into());
+        assert_eq!(d.charge_time_text().as_deref(), Some("1 h 30 min"));
+        d.vars.insert("ups.load".into(), "11".into());
+        assert_eq!(
+            d.detail_lines(),
+            ["Battery charge: 75 %", "Full charge in: 1 h 30 min", "Load: 11 %"]
+        );
+        // On battery nothing recharges, and at a full charge there is nothing to estimate.
+        d.vars.insert("ups.status".into(), "OB".into());
+        assert_eq!(d.charge_time_text(), None);
+        d.vars.insert("ups.status".into(), "OL".into());
+        d.vars.insert("battery.charge".into(), "100".into());
+        assert_eq!(d.charge_time_text(), None);
+    }
+
+    #[test]
+    fn what_the_ups_did_not_report_is_marked() {
+        let mut d = UpsData::default();
+        d.vars.insert("ups.load".into(), "11".into());
+        assert_eq!(d.load_power_text(), None);
+        d.add("ups.power.nominal", "1380".into());
+        d.add("battery.runtime", "1800".into());
+        assert_eq!(d.load_power_text().as_deref(), Some("≈ 152 VA"));
+        assert_eq!(d.runtime_text().as_deref(), Some("≈ 30 min"));
+        assert_eq!(d.detail_lines(), ["Estimated runtime: ≈ 30 min", "Load: 11 % (≈ 152 VA)"]);
+        // A power the UPS measures is shown as it is.
+        d.vars.insert("ups.realpower".into(), "140".into());
+        assert_eq!(d.load_power_text().as_deref(), Some("140 W"));
+    }
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The app icon: Tux beside a UPS. Tux is the Linux mascot, first drawn by Larry Ewing. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- UPS -->
+  <rect x="33" y="8" width="26" height="50" rx="4" fill="#455a64" stroke="#1c262b" stroke-width="2"/>
+  <rect x="38" y="14" width="16" height="11" rx="2" fill="#10201f"/>
+  <rect x="40.5" y="17" width="9" height="5" rx="1" fill="none" stroke="#2ecc71" stroke-width="1.2"/>
+  <rect x="49.8" y="18.3" width="1.6" height="2.4" fill="#2ecc71"/>
+  <rect x="41.6" y="18.1" width="5" height="2.8" fill="#2ecc71"/>
+  <circle cx="51" cy="31" r="2.2" fill="#2ecc71" stroke="#1c262b" stroke-width="0.8"/>
+  <path d="M46 38 H55 M46 43 H55 M46 48 H55" stroke="#1c262b" stroke-width="2" stroke-linecap="round"/>
+  <path d="M35 58 H57" stroke="#1c262b" stroke-width="2" stroke-linecap="round"/>
+  <!-- Tux -->
+  <ellipse cx="14" cy="57.5" rx="7.5" ry="3.8" fill="#f5a623" stroke="#b9770e" stroke-width="1"/>
+  <ellipse cx="30" cy="57.5" rx="7.5" ry="3.8" fill="#f5a623" stroke="#b9770e" stroke-width="1"/>
+  <ellipse cx="22" cy="42" rx="15.5" ry="16" fill="#1a1a1a"/>
+  <ellipse cx="22" cy="20.5" rx="11" ry="12" fill="#1a1a1a"/>
+  <ellipse cx="22" cy="44.5" rx="10" ry="12" fill="#fafafa"/>
+  <ellipse cx="7.5" cy="41" rx="3.6" ry="9" transform="rotate(14 7.5 41)" fill="#1a1a1a"/>
+  <ellipse cx="38" cy="37" rx="3.6" ry="9" transform="rotate(-62 38 37)" fill="#1a1a1a"/>
+  <ellipse cx="17.8" cy="18.5" rx="3.2" ry="4.2" fill="#fafafa"/>
+  <ellipse cx="26.2" cy="18.5" rx="3.2" ry="4.2" fill="#fafafa"/>
+  <circle cx="18.8" cy="19.5" r="1.5" fill="#1a1a1a"/>
+  <circle cx="25.2" cy="19.5" r="1.5" fill="#1a1a1a"/>
+  <path d="M15.5 25 Q22 20.5 28.5 25 Q22 31.5 15.5 25 Z" fill="#f5a623" stroke="#b9770e" stroke-width="1" stroke-linejoin="round"/>
+</svg>

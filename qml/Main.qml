@@ -1,0 +1,522 @@
+// The window of ups-gui: an overview of the UPS, every NUT variable, and the settings.
+// Kirigami and Qt Quick Controls draw it in the style, colours, fonts and icons of the desktop.
+// What it shows comes from Monitor, the QObject of src/window.rs; its texts are those of i18n/.
+
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import upsgui
+
+Kirigami.ApplicationWindow {
+    id: root
+
+    // The page to open on: "details", "settings", or the overview for anything else.
+    property string startPage: ""
+
+    title: monitor.t("app.name")
+    width: Kirigami.Units.gridUnit * 26
+    height: Kirigami.Units.gridUnit * 30
+    minimumWidth: Kirigami.Units.gridUnit * 18
+    minimumHeight: Kirigami.Units.gridUnit * 16
+
+    // A text of i18n/ with its {0}, {1}… replaced by the values given.
+    function fill(text, values) {
+        return text.replace(/\{(\d+)\}/g, (whole, index) => index < values.length ? values[index] : whole);
+    }
+
+    // The battery icon of the desktop theme for the charge and the state.
+    function batteryIcon() {
+        if (monitor.phase !== "ok" || monitor.level === "unknown") {
+            return "battery-missing";
+        }
+        if (monitor.charge < 0) {
+            return monitor.level === "online" ? "battery-full-charged" : "battery-caution";
+        }
+        const tens = String(Math.round(monitor.charge / 10) * 10).padStart(3, "0");
+        return "battery-" + tens + (monitor.charging ? "-charging" : "");
+    }
+
+    // The colour of the state: the theme's own for good, uncertain and bad news.
+    function levelColor() {
+        switch (monitor.level) {
+        case "online":
+            return Kirigami.Theme.positiveTextColor;
+        case "battery":
+            return Kirigami.Theme.neutralTextColor;
+        case "low":
+            return Kirigami.Theme.negativeTextColor;
+        default:
+            return Kirigami.Theme.disabledTextColor;
+        }
+    }
+
+    Monitor {
+        id: monitor
+    }
+
+    // Counts the seconds since the last reading, for the line at the foot of the overview.
+    Timer {
+        id: clock
+
+        property real now: Date.now()
+
+        interval: 1000
+        running: root.visible
+        repeat: true
+        onTriggered: now = Date.now()
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Quit]
+        onActivated: Qt.quit()
+    }
+
+    Component.onCompleted: {
+        if (startPage === "details") {
+            pageStack.layers.push(detailsPage);
+        } else if (startPage === "settings") {
+            pageStack.layers.push(settingsPage);
+        }
+    }
+
+    pageStack.initialPage: overviewPage
+    pageStack.columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
+
+    // ---------------------------
+    //   Overview
+    // ---------------------------
+    Component {
+        id: overviewPage
+
+        Kirigami.ScrollablePage {
+            title: monitor.t("window.overview")
+
+            actions: [
+                Kirigami.Action {
+                    icon.name: "view-list-details"
+                    text: monitor.t("window.details")
+                    enabled: monitor.phase === "ok"
+                    onTriggered: root.pageStack.layers.push(detailsPage)
+                },
+                Kirigami.Action {
+                    icon.name: "configure"
+                    text: monitor.t("window.settings")
+                    shortcut: StandardKey.Preferences
+                    onTriggered: root.pageStack.layers.push(settingsPage)
+                }
+            ]
+
+            footer: QQC2.ToolBar {
+                visible: monitor.phase === "ok"
+                position: QQC2.ToolBar.Footer
+
+                contentItem: QQC2.Label {
+                    readonly property int age: Math.max(0, Math.round((clock.now - monitor.updated) / 1000))
+
+                    leftPadding: Kirigami.Units.largeSpacing
+                    elide: Text.ElideRight
+                    opacity: 0.7
+                    text: {
+                        const parts = monitor.source.split("@");
+                        return age < 2 ? root.fill(monitor.t("window.updated_now"), parts) : root.fill(monitor.t("window.updated_ago"), parts.concat([age]));
+                    }
+                }
+            }
+
+            ColumnLayout {
+                spacing: Kirigami.Units.largeSpacing
+
+                Kirigami.LoadingPlaceholder {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.gridUnit * 4
+                    visible: monitor.phase === "connecting"
+                    text: monitor.t("tray.connecting")
+                }
+
+                Kirigami.PlaceholderMessage {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.gridUnit * 4
+                    visible: monitor.phase === "error"
+                    icon.name: "network-disconnect"
+                    text: monitor.t("tray.unreachable")
+                    explanation: monitor.error + "\n\n" + monitor.t("window.check")
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: monitor.phase === "ok"
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Kirigami.Icon {
+                        source: root.batteryIcon()
+                        implicitWidth: Kirigami.Units.iconSizes.huge
+                        implicitHeight: Kirigami.Units.iconSizes.huge
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 1
+                            text: monitor.status
+                            color: root.levelColor()
+                            wrapMode: Text.WordWrap
+                        }
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: monitor.model
+                            opacity: 0.7
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                Kirigami.Separator {
+                    Layout.fillWidth: true
+                    visible: monitor.phase === "ok"
+                }
+
+                Kirigami.FormLayout {
+                    Layout.fillWidth: true
+                    visible: monitor.phase === "ok"
+
+                    RowLayout {
+                        Kirigami.FormData.label: monitor.t("value.charge") + ":"
+                        visible: monitor.charge >= 0
+
+                        QQC2.ProgressBar {
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                            from: 0
+                            to: 100
+                            value: monitor.charge
+                        }
+
+                        QQC2.Label {
+                            text: monitor.charge + " %"
+                        }
+                    }
+
+                    RowLayout {
+                        Kirigami.FormData.label: monitor.t("value.load") + ":"
+                        visible: monitor.load >= 0
+
+                        QQC2.ProgressBar {
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                            from: 0
+                            to: 100
+                            value: monitor.load
+                        }
+
+                        QQC2.Label {
+                            text: monitor.load + " %" + (monitor.loadPower !== "" ? " · " + monitor.loadPower : "")
+                        }
+                    }
+
+                    Repeater {
+                        model: monitor.labels
+
+                        QQC2.Label {
+                            required property int index
+                            required property string modelData
+
+                            Kirigami.FormData.label: modelData + ":"
+                            text: index < monitor.values.length ? monitor.values[index] : ""
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------------------
+    //   Details
+    // ---------------------------
+    Component {
+        id: detailsPage
+
+        Kirigami.ScrollablePage {
+            id: details
+
+            // The places, in monitor.keys, of the variables whose name has the words searched for.
+            readonly property var shown: {
+                const words = filter.text.toLowerCase();
+                const places = [];
+                for (let i = 0; i < monitor.keys.length; i++) {
+                    if (monitor.keys[i].includes(words)) {
+                        places.push(i);
+                    }
+                }
+                return places;
+            }
+
+            title: monitor.t("window.details")
+
+            header: QQC2.ToolBar {
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.SearchField {
+                        id: filter
+
+                        Layout.fillWidth: true
+                        placeholderText: monitor.t("window.search")
+                    }
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Kirigami.Units.largeSpacing
+                        Layout.rightMargin: Kirigami.Units.largeSpacing
+                        visible: monitor.database !== ""
+                        text: root.fill(monitor.t("details.database"), [monitor.database])
+                        wrapMode: Text.WordWrap
+                    }
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Kirigami.Units.largeSpacing
+                        Layout.rightMargin: Kirigami.Units.largeSpacing
+                        Layout.bottomMargin: Kirigami.Units.smallSpacing
+                        visible: monitor.estimated
+                        text: monitor.t("details.estimated")
+                        opacity: 0.7
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            ListView {
+                model: details.shown
+                currentIndex: -1
+
+                // The rows are read, not chosen: plain items, that take neither the pointer nor the keyboard.
+                delegate: Item {
+                    id: row
+
+                    required property int modelData
+
+                    width: ListView.view.width
+                    implicitHeight: line.implicitHeight + Kirigami.Units.mediumSpacing * 2
+
+                    RowLayout {
+                        id: line
+
+                        anchors.fill: parent
+                        anchors.leftMargin: Kirigami.Units.largeSpacing
+                        anchors.rightMargin: Kirigami.Units.largeSpacing
+                        spacing: Kirigami.Units.largeSpacing
+
+                        QQC2.Label {
+                            Layout.preferredWidth: Math.round(row.width * 0.5)
+                            text: monitor.keys[row.modelData] ?? ""
+                            font.family: "monospace"
+                            elide: Text.ElideRight
+                        }
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: monitor.vars[row.modelData] ?? ""
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------------------
+    //   Settings
+    // ---------------------------
+    Component {
+        id: settingsPage
+
+        Kirigami.ScrollablePage {
+            id: settings
+
+            // The styles of the tray icon, as the settings file writes them and as they are shown.
+            readonly property var iconStyles: ["auto", "light", "dark", "contrast"]
+            // The mode: the client of a server on the network, or this computer.
+            property bool remote: monitor.setting("local") !== "true"
+            // The model chosen; empty to let the models table tell it.
+            property string chosenModel: monitor.setting("model")
+            // The UPS chosen; empty for the first one the server lists.
+            property string chosenUps: monitor.setting("ups")
+            // Why the last save failed.
+            property string failure: ""
+
+            // The models offered: the one chosen, those that fit the UPS, those searched for.
+            readonly property var models: {
+                const names = [];
+                const add = name => {
+                    if (name !== "" && !names.includes(name)) {
+                        names.push(name);
+                    }
+                };
+                add(chosenModel);
+                monitor.candidates.forEach(add);
+                monitor.search(modelSearch.text).forEach(add);
+                return names;
+            }
+            // The UPSes offered: those of the server, and the one chosen when the server lacks it.
+            readonly property var upses: {
+                const names = Array.from(monitor.available);
+                if (chosenUps !== "" && !names.includes(chosenUps)) {
+                    names.push(chosenUps);
+                }
+                return names;
+            }
+
+            function save() {
+                failure = monitor.save(remote ? host.text : "localhost", port.value, chosenUps, interval.value, notify.checked, autostart.checked, iconStyles[iconStyle.currentIndex], chosenModel);
+                if (failure === "") {
+                    root.pageStack.layers.pop();
+                }
+            }
+
+            title: monitor.t("window.settings")
+
+            footer: QQC2.DialogButtonBox {
+                QQC2.Button {
+                    text: monitor.t("settings.save")
+                    icon.name: "document-save"
+                    enabled: !settings.remote || host.text.trim() !== ""
+                    QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.AcceptRole
+                }
+
+                QQC2.Button {
+                    text: monitor.t("settings.cancel")
+                    icon.name: "dialog-cancel"
+                    QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.RejectRole
+                }
+
+                onAccepted: settings.save()
+                onRejected: root.pageStack.layers.pop()
+            }
+
+            ColumnLayout {
+                spacing: Kirigami.Units.largeSpacing
+
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    type: Kirigami.MessageType.Error
+                    visible: settings.failure !== ""
+                    text: settings.failure
+                }
+
+                Kirigami.FormLayout {
+                    Layout.fillWidth: true
+
+                    ColumnLayout {
+                        Kirigami.FormData.label: monitor.t("settings.mode")
+                        Kirigami.FormData.buddyFor: standalone
+
+                        QQC2.RadioButton {
+                            id: standalone
+
+                            text: monitor.t("settings.standalone")
+                            checked: !settings.remote
+                            onToggled: settings.remote = !checked
+                        }
+
+                        QQC2.RadioButton {
+                            text: monitor.t("settings.client")
+                            checked: settings.remote
+                            onToggled: settings.remote = checked
+                        }
+                    }
+
+                    QQC2.TextField {
+                        id: host
+
+                        Kirigami.FormData.label: monitor.t("settings.server")
+                        enabled: settings.remote
+                        text: monitor.setting("local") === "true" ? "" : monitor.setting("host")
+                        placeholderText: settings.remote ? monitor.t("settings.server_hint") : "localhost"
+                    }
+
+                    QQC2.SpinBox {
+                        id: port
+
+                        Kirigami.FormData.label: monitor.t("settings.port")
+                        from: 1
+                        to: 65535
+                        editable: true
+                        value: parseInt(monitor.setting("port"))
+                        // A port is a number, not an amount: no thousands separator.
+                        textFromValue: value => String(value)
+                        valueFromText: text => parseInt(text) || 3493
+                    }
+
+                    QQC2.ComboBox {
+                        Kirigami.FormData.label: monitor.t("settings.ups")
+                        Layout.fillWidth: true
+                        model: [monitor.t("settings.first")].concat(settings.upses)
+                        currentIndex: settings.upses.indexOf(settings.chosenUps) + 1
+                        onActivated: index => settings.chosenUps = index === 0 ? "" : settings.upses[index - 1]
+                    }
+
+                    Kirigami.Separator {
+                        Kirigami.FormData.isSection: true
+                    }
+
+                    QQC2.ComboBox {
+                        Kirigami.FormData.label: monitor.t("settings.model")
+                        Layout.fillWidth: true
+                        model: [monitor.autoModel === "" ? monitor.t("settings.model_auto") : root.fill(monitor.t("settings.model_auto_found"), [monitor.autoModel])].concat(settings.models)
+                        currentIndex: settings.models.indexOf(settings.chosenModel) + 1
+                        onActivated: index => settings.chosenModel = index === 0 ? "" : settings.models[index - 1]
+                    }
+
+                    Kirigami.SearchField {
+                        id: modelSearch
+
+                        Layout.fillWidth: true
+                        placeholderText: monitor.t("settings.model_search")
+                    }
+
+                    Kirigami.Separator {
+                        Kirigami.FormData.isSection: true
+                    }
+
+                    QQC2.SpinBox {
+                        id: interval
+
+                        Kirigami.FormData.label: monitor.t("settings.interval")
+                        from: 1
+                        to: 300
+                        editable: true
+                        value: parseInt(monitor.setting("interval"))
+                        textFromValue: value => value + " s"
+                        valueFromText: text => parseInt(text) || 5
+                    }
+
+                    QQC2.ComboBox {
+                        id: iconStyle
+
+                        Kirigami.FormData.label: monitor.t("settings.icon")
+                        Layout.fillWidth: true
+                        model: [monitor.t("settings.icon_auto"), monitor.t("settings.icon_light"), monitor.t("settings.icon_dark"), monitor.t("settings.icon_contrast")]
+                        Component.onCompleted: currentIndex = Math.max(0, settings.iconStyles.indexOf(monitor.setting("icon")))
+                    }
+
+                    QQC2.CheckBox {
+                        id: notify
+
+                        text: monitor.t("settings.notify")
+                        checked: monitor.setting("notify") === "true"
+                    }
+
+                    QQC2.CheckBox {
+                        id: autostart
+
+                        text: monitor.t("settings.autostart")
+                        checked: monitor.setting("autostart") === "true"
+                    }
+                }
+            }
+        }
+    }
+}

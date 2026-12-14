@@ -1,0 +1,3 @@
+# Picks versions of the dependencies that the installed rustc can build.
+[resolver]
+incompatible-rust-versions = "fallback"

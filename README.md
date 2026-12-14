@@ -1,0 +1,96 @@
+# ups-gui
+
+A monitor for a UPS managed by [Network UPS Tools](https://networkupstools.org) (NUT) on a Linux desktop: an icon in the system tray, notifications when the power goes and comes back, and a window with every value the UPS reports.
+
+ups-gui only reads and notifies. It never commands the UPS, and shutting the computer down when the battery runs out stays the work of NUT's own `upsmon`.
+
+## Status
+
+Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension. Without a tray the notifications still arrive.
+
+## What it does
+
+- **Tray icon.** A battery whose fill is the charge and whose colour is the state: green on line, orange on battery, red when the battery is almost empty, grey and barred when the UPS cannot be reached. It comes in a light, a dark and a contrast style, chosen by the desktop theme or in the settings.
+- **Panel.** A click on the icon opens a menu the desktop draws in its own theme: model, state, charge, estimated runtime, time to a full charge, load, voltages.
+- **Notifications.** Mains power lost, battery almost empty, mains power restored, communication with the UPS lost and restored.
+- **Window.** An overview, the list of every NUT variable with a search, and the settings. It is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop.
+- **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
+- **Models table.** 1818 UPS models from NUT's hardware compatibility list and devices dumps library are built in. A UPS that does not report its own name is told by what it does report (USB ids, driver, firmware family, nominal current and battery voltage). The table also gives the nominal power, so the load is shown in W or VA, and an estimate of the runtime for a UPS that reports none. Every value the UPS did not report itself is marked with ≈.
+- **English and Italian**, by the language of the session.
+
+## Requirements
+
+- A running `upsd` with the UPS configured, on this computer or on another. ups-gui does not set NUT up.
+- To build: Rust 1.81 or later, a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers. On Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`.
+- To run: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`. The tray icon and the notifications need D-Bus only.
+
+## Build
+
+```sh
+cargo build --release
+```
+
+The binary is `target/release/ups-gui`. There is no package and no install step yet; by hand:
+
+```sh
+install -Dm755 target/release/ups-gui ~/.local/bin/ups-gui
+install -Dm644 data/ups-gui.desktop ~/.local/share/applications/ups-gui.desktop
+install -Dm644 data/ups-gui.svg ~/.local/share/icons/hicolor/scalable/apps/ups-gui.svg
+```
+
+## Use
+
+```
+ups-gui            the tray icon, and the window
+ups-gui --hidden   the tray icon only (what the start at login runs)
+ups-gui --window   the window only
+ups-gui --page=settings   the window on a page: overview, details or settings
+```
+
+One tray icon runs per session; starting ups-gui again opens the window.
+
+The settings are in the window, and in `~/.config/ups-gui/config.toml`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `host` | `localhost` | The computer `upsd` runs on. |
+| `port` | `3493` | The port of `upsd`. |
+| `ups` | empty | The UPS to show; empty for the first one `upsd` lists. |
+| `interval` | `5` | Seconds between two readings, 1 to 300. |
+| `notify` | `true` | Whether power changes are notified. |
+| `icon` | `auto` | The tray icon: `auto`, `light`, `dark` or `contrast`. |
+| `model` | empty | The model, by its name in the models table; empty to let the table tell it. |
+
+### Runtime and time to a full charge
+
+Many UPSes on `nutdrv_qx` or `blazer_usb` report no runtime. NUT estimates it once the driver is told two runtimes at two loads, from the data sheet of the model, in `ups.conf`:
+
+```ini
+[myups]
+    driver = nutdrv_qx
+    port = auto
+    runtimecal = 240,100,720,50   # 240 s at 100 % load, 720 s at 50 %
+    chargetime = 21600            # seconds for a full recharge
+```
+
+With `chargetime` set, ups-gui also shows the time left to a full charge.
+
+## Development
+
+The core is Rust; the window is QML (`qml/Main.qml`) over a QObject written in Rust (`src/window.rs`) through [cxx-qt](https://github.com/KDAB/cxx-qt), with a few lines of C++ that start the Qt application (`cpp/`).
+
+`scripts/vm-build.sh` copies the sources to a development VM over SSH, runs the tests and builds there. A change must pass:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+The texts are in `i18n/en.toml`, the reference, and `i18n/it.toml`; a test fails when a text the code asks for is missing or a translation has other keys.
+
+`scripts/update-db.py` writes the models table, `data/models.tsv`, again from NUT's two lists.
+
+## License
+
+[GPL-3.0-or-later](LICENSE). The models table is derived from the hardware compatibility list and the devices dumps library of Network UPS Tools (GPL-2.0-or-later). Tux, in the app icon, is the Linux mascot first drawn by Larry Ewing.

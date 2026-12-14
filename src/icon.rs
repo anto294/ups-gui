@@ -1,0 +1,291 @@
+//! The battery icon, drawn at run time: its fill is the charge, its colour the state.
+//! A small rasterizer on signed distances, so as not to depend on a graphics library.
+
+use crate::nut::Level;
+
+// ---------------------------
+//   Colours
+// ---------------------------
+/// The colour of a state: green on line, orange on battery, red when the battery is low, grey when unknown.
+pub fn level_rgb(level: Level) -> [u8; 3] {
+    match level {
+        Level::Online => [0x2e, 0xcc, 0x71],
+        Level::OnBattery => [0xf3, 0x9c, 0x12],
+        Level::LowBattery => [0xe7, 0x4c, 0x3c],
+        Level::Unknown => [0x9e, 0x9e, 0x9e],
+    }
+}
+
+// ---------------------------
+//   Style
+// ---------------------------
+/// The look of the outline, to choose by the background of the panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Style {
+    /// A light outline, for dark panels.
+    Light,
+    /// A dark outline, for light panels.
+    Dark,
+    /// A light outline with a dark halo: readable on any background.
+    Contrast,
+}
+
+/// The light outline.
+const LIGHT: [u8; 3] = [0xf5, 0xf5, 0xf5];
+/// The dark outline.
+const DARK: [u8; 3] = [0x23, 0x26, 0x29];
+/// The halo and the edges.
+const BLACK: [u8; 3] = [0, 0, 0];
+
+// ---------------------------
+//   render
+// ---------------------------
+/// The icon as RGBA pixels (alpha not premultiplied), `size` by `size`.
+/// A `charge` of None is a charge the UPS does not give: the battery is drawn full.
+pub fn render(size: u32, level: Level, charge: Option<u8>, charging: bool, style: Style) -> Vec<u8> {
+    let mut c = Canvas::new(size as usize);
+    // `line` draws the outline and the symbols, `edge` sets them apart from the coloured fill.
+    let (line, edge) = match style {
+        Style::Dark => (DARK, LIGHT),
+        Style::Light | Style::Contrast => (LIGHT, BLACK),
+    };
+    let halo = style == Style::Contrast;
+
+    // The geometry is on a 64 by 64 grid.
+    let body = Rect {
+        x: 16.0,
+        y: 13.0,
+        w: 32.0,
+        h: 46.0,
+        r: 6.0,
+    };
+    let cap = Rect {
+        x: 25.0,
+        y: 4.0,
+        w: 14.0,
+        h: 8.0,
+        r: 2.0,
+    };
+
+    if halo {
+        c.paint(BLACK, 0.6, |x, y| body.sd(x, y).abs() - 4.5);
+        c.paint(BLACK, 0.6, |x, y| cap.grow(2.0).sd(x, y));
+        c.paint(BLACK, 0.35, |x, y| body.sd(x, y));
+    }
+
+    if level != Level::Unknown {
+        let frac = charge.map_or(1.0, |v| (f32::from(v) / 100.0).clamp(0.08, 1.0));
+        let inner = Rect {
+            x: 21.0,
+            y: 18.0,
+            w: 22.0,
+            h: 36.0,
+            r: 2.0,
+        };
+        let h = inner.h * frac;
+        let fill = Rect {
+            y: inner.y + inner.h - h,
+            h,
+            ..inner
+        };
+        c.paint(level_rgb(level), 1.0, |x, y| fill.sd(x, y));
+    }
+
+    c.paint(line, 1.0, |x, y| body.sd(x, y).abs() - 2.25);
+    c.paint(line, 1.0, |x, y| cap.sd(x, y));
+
+    if level == Level::Unknown {
+        // A diagonal bar: the UPS cannot be reached.
+        let (a, b) = ((12.0, 56.0), (52.0, 10.0));
+        if halo {
+            c.paint(BLACK, 0.6, |x, y| sd_segment((x, y), a, b) - 5.0);
+        }
+        c.paint(line, 1.0, |x, y| sd_segment((x, y), a, b) - 2.5);
+    } else if charging {
+        const BOLT: [(f32, f32); 6] = [
+            (35.0, 20.0),
+            (24.0, 38.0),
+            (31.0, 38.0),
+            (28.0, 52.0),
+            (40.0, 33.0),
+            (33.0, 33.0),
+        ];
+        c.paint(edge, 0.6, |x, y| sd_polygon((x, y), &BOLT) - 1.5);
+        c.paint(line, 1.0, |x, y| sd_polygon((x, y), &BOLT));
+    }
+
+    c.into_rgba()
+}
+
+// ---------------------------
+//   rgba_to_argb
+// ---------------------------
+/// Turns RGBA into ARGB32 in network order, the format of StatusNotifierItem.
+pub fn rgba_to_argb(mut data: Vec<u8>) -> Vec<u8> {
+    for px in data.chunks_exact_mut(4) {
+        px.rotate_right(1);
+    }
+    data
+}
+
+// ---------------------------
+//   Canvas
+// ---------------------------
+/// The picture being drawn.
+struct Canvas {
+    /// Its side in pixels.
+    size: usize,
+    /// Pixels per unit of the 64 by 64 grid.
+    scale: f32,
+    /// The pixels, premultiplied.
+    px: Vec<[f32; 4]>,
+}
+
+impl Canvas {
+    /// A transparent picture of that side.
+    fn new(size: usize) -> Self {
+        Self {
+            size,
+            scale: size as f32 / 64.0,
+            px: vec![[0.0; 4]; size * size],
+        }
+    }
+
+    /// Composes a shape described by its signed distance (negative inside).
+    fn paint(&mut self, rgb: [u8; 3], alpha: f32, sd: impl Fn(f32, f32) -> f32) {
+        for py in 0..self.size {
+            for px in 0..self.size {
+                let x = (px as f32 + 0.5) / self.scale;
+                let y = (py as f32 + 0.5) / self.scale;
+                let cov = (0.5 - sd(x, y) * self.scale).clamp(0.0, 1.0) * alpha;
+                if cov <= 0.0 {
+                    continue;
+                }
+                let p = &mut self.px[py * self.size + px];
+                for i in 0..3 {
+                    p[i] = f32::from(rgb[i]) / 255.0 * cov + p[i] * (1.0 - cov);
+                }
+                p[3] = cov + p[3] * (1.0 - cov);
+            }
+        }
+    }
+
+    /// The picture as RGBA bytes, alpha not premultiplied.
+    fn into_rgba(self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(self.px.len() * 4);
+        for p in self.px {
+            let a = p[3];
+            for v in &p[..3] {
+                let straight = if a > 0.0 { v / a } else { 0.0 };
+                out.push((straight * 255.0).round().clamp(0.0, 255.0) as u8);
+            }
+            out.push((a * 255.0).round().clamp(0.0, 255.0) as u8);
+        }
+        out
+    }
+}
+
+// ---------------------------
+//   Shapes
+// ---------------------------
+/// A rounded rectangle on the grid.
+#[derive(Clone, Copy)]
+struct Rect {
+    /// Left edge.
+    x: f32,
+    /// Top edge.
+    y: f32,
+    /// Width.
+    w: f32,
+    /// Height.
+    h: f32,
+    /// Corner radius.
+    r: f32,
+}
+
+impl Rect {
+    /// The rectangle made larger by `d` on every side.
+    fn grow(self, d: f32) -> Rect {
+        Rect {
+            x: self.x - d,
+            y: self.y - d,
+            w: self.w + 2.0 * d,
+            h: self.h + 2.0 * d,
+            r: self.r + d / 2.0,
+        }
+    }
+
+    /// The signed distance from the rounded rectangle.
+    fn sd(&self, px: f32, py: f32) -> f32 {
+        let r = self.r.min(self.w / 2.0).min(self.h / 2.0);
+        let qx = (px - (self.x + self.w / 2.0)).abs() - self.w / 2.0 + r;
+        let qy = (py - (self.y + self.h / 2.0)).abs() - self.h / 2.0 + r;
+        let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
+        outside + qx.max(qy).min(0.0) - r
+    }
+}
+
+/// The distance from the segment a-b.
+fn sd_segment(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+    let (pax, pay) = (p.0 - a.0, p.1 - a.1);
+    let (bax, bay) = (b.0 - a.0, b.1 - a.1);
+    let len2 = bax * bax + bay * bay;
+    let t = if len2 > 0.0 {
+        ((pax * bax + pay * bay) / len2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    ((pax - bax * t).powi(2) + (pay - bay * t).powi(2)).sqrt()
+}
+
+/// The signed distance from a polygon given by its corners.
+fn sd_polygon(p: (f32, f32), pts: &[(f32, f32)]) -> f32 {
+    let mut dist = f32::MAX;
+    let mut inside = false;
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+        dist = dist.min(sd_segment(p, a, b));
+        if (a.1 > p.1) != (b.1 > p.1) && p.0 < (b.0 - a.0) * (p.1 - a.1) / (b.1 - a.1) + a.0 {
+            inside = !inside;
+        }
+    }
+    if inside {
+        -dist
+    } else {
+        dist
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn render_has_expected_size_and_content() {
+        let rgba = render(22, Level::Online, Some(50), true, Style::Contrast);
+        assert_eq!(rgba.len(), 22 * 22 * 4);
+        // A transparent corner, a drawn centre.
+        assert_eq!(rgba[3], 0);
+        let center = (11 * 22 + 11) * 4;
+        assert!(rgba[center + 3] > 0);
+        let argb = rgba_to_argb(rgba.clone());
+        assert_eq!(argb[center], rgba[center + 3]);
+        assert_eq!(argb[center + 1], rgba[center]);
+    }
+
+    #[test]
+    fn styles_change_the_outline() {
+        // A point on the left edge of the body, at half height, on a 64 by 64 grid.
+        let outline = |style| {
+            let rgba = render(64, Level::Online, Some(50), false, style);
+            let i = (36 * 64 + 16) * 4;
+            [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
+        };
+        assert_eq!(outline(Style::Light), [0xf5, 0xf5, 0xf5, 0xff]);
+        assert_eq!(outline(Style::Dark), [0x23, 0x26, 0x29, 0xff]);
+        // Only the contrast style draws the halo, outside the outline.
+        let beside = |style| render(64, Level::Online, Some(50), false, style)[(36 * 64 + 12) * 4 + 3];
+        assert_eq!(beside(Style::Light), 0);
+        assert!(beside(Style::Contrast) > 0);
+    }
+}

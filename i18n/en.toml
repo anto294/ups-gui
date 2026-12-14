@@ -1,0 +1,116 @@
+# The texts of ups-gui in English: the reference, and what any other language falls back to.
+# A text's key is its section and its name ("tray.open"); {0}, {1}… are filled in by the code.
+
+[app]
+name = "UPS Monitor"
+unknown_option = "unknown option {0}"
+help = """
+ups-gui - monitor a UPS managed by NUT from the system tray
+
+Usage: ups-gui [OPTIONS]
+
+  --hidden     start the tray icon only, without opening the window
+  --window     open the window only (what the tray icon runs)
+  --page=PAGE  open the window on a page: overview, details or settings
+  -h, --help   show this help
+  -V, --version"""
+
+[status]
+ol = "on line"
+ob = "on battery"
+lb = "battery almost empty"
+hb = "battery charged"
+chrg = "charging"
+rb = "battery to replace"
+bypass = "bypass"
+cal = "calibration"
+off = "off"
+over = "overload"
+trim = "lowering the voltage"
+boost = "raising the voltage"
+fsd = "forced shutdown"
+unknown = "State unknown"
+
+[time]
+hours = "{0} h {1} min"
+minutes = "{0} min"
+seconds = "{0} s"
+
+[value]
+charge = "Battery charge"
+runtime = "Estimated runtime"
+recharge = "Full charge in"
+load = "Load"
+input = "Input voltage"
+output = "Output voltage"
+battery = "Battery voltage"
+frequency = "Frequency"
+temperature = "Temperature"
+
+[error]
+resolve = "Cannot resolve {0}: {1}"
+connect = "Connection to {0}:{1} failed: {2}"
+no_address = "no address"
+io = "Communication error with {0}:{1}: {2}"
+no_ups = "No UPS configured in upsd on {0}"
+not_found = "UPS \"{0}\" not found on {1} (available: {2})"
+no_answer = "No valid answer from {0}: {1}"
+closed = "{0} closed the connection"
+too_long = "The answer from {0} is too long"
+stale = "Stale data: the driver of the UPS does not answer"
+driver = "The driver of the UPS is not connected to upsd"
+unknown_ups = "UPS \"{0}\" is unknown to upsd"
+denied = "Access denied by upsd on {0}"
+upsd = "upsd error: {0}"
+
+[tray]
+connecting = "Connecting…"
+unreachable = "UPS unreachable"
+open = "Open UPS Monitor"
+quit = "Quit"
+
+[notify]
+low = "The battery of the UPS is almost empty: {0}"
+on_battery = "Mains power lost, the UPS is on battery: {0}"
+restored = "Mains power restored"
+lost = "Communication with the UPS lost: {0}"
+back = "Communication with the UPS restored"
+
+[window]
+search = "Search…"
+overview = "Overview"
+details = "Details"
+settings = "Settings"
+updated_now = "{0}@{1} · updated now"
+updated_ago = "{0}@{1} · updated {2} s ago"
+check = "Check that upsd is running, and the connection settings."
+no_data = "No data available."
+
+[settings]
+mode = "Mode:"
+standalone = "Standalone: NUT on this computer"
+client = "Client: a NUT server on the network"
+server = "NUT server (upsd):"
+server_hint = "name or address"
+port = "Port:"
+ups = "UPS:"
+first = "First available"
+model = "Model:"
+model_auto = "Automatic"
+model_auto_found = "Automatic: {0}"
+model_search = "search the NUT models"
+interval = "Update every:"
+icon = "Tray icon:"
+icon_auto = "Automatic (follows the theme)"
+icon_light = "Light (dark panel)"
+icon_dark = "Dark (light panel)"
+icon_contrast = "Contrast (any background)"
+notify = "Notify power changes (mains lost, battery low…)"
+autostart = "Start at login, minimized to the tray"
+save = "Save"
+cancel = "Cancel"
+save_failed = "Saving failed: {0}"
+
+[details]
+database = "Model in the NUT database: {0}"
+estimated = "≈ not reported by the UPS: from the NUT database, or computed"

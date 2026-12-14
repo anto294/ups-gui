@@ -1,0 +1,208 @@
+//! The texts of the interface, in English or in the language of the session.
+//!
+//! i18n/en.toml is the reference and i18n/it.toml a translation, both embedded. A text is asked
+//! for by its key, section and name ("tray.open"); what a translation lacks stays in English.
+
+use std::collections::HashMap;
+use std::fmt::Display;
+use std::sync::LazyLock;
+
+/// The English texts: the reference.
+const ENGLISH: &str = include_str!("../i18n/en.toml");
+
+/// The translations there are: the language code a locale starts with, and the embedded file.
+const TRANSLATIONS: &[(&str, &str)] = &[("it", include_str!("../i18n/it.toml"))];
+
+/// Every text by its key, in the language of the session.
+static TEXTS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+    let mut texts = parse(ENGLISH);
+    if let Some(file) = translation(&locale()) {
+        texts.extend(parse(file));
+    }
+    texts
+});
+
+// ---------------------------
+//   t
+// ---------------------------
+/// The text of a key; the key itself when no file has it (a test keeps that from happening).
+pub fn t(key: &'static str) -> &'static str {
+    TEXTS.get(key).map_or(key, String::as_str)
+}
+
+// ---------------------------
+//   text
+// ---------------------------
+/// The text of a key that is not known when compiling, as the interface asks for its labels.
+pub fn text(key: &str) -> Option<&'static str> {
+    TEXTS.get(key).map(String::as_str)
+}
+
+// ---------------------------
+//   tf
+// ---------------------------
+/// The text of a key with its {0}, {1}… replaced by the values given.
+pub fn tf(key: &'static str, values: &[&dyn Display]) -> String {
+    // One pass over the text: a value that itself holds "{1}" is not filled in again.
+    let mut text = String::new();
+    let mut rest = t(key);
+    while let Some(open) = rest.find('{') {
+        text.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let value = after
+            .find('}')
+            .and_then(|close| Some((close, values.get(after[..close].parse::<usize>().ok()?)?)));
+        if let Some((close, value)) = value {
+            text.push_str(&value.to_string());
+            rest = &after[close + 1..];
+        } else {
+            text.push('{');
+            rest = after;
+        }
+    }
+    text + rest
+}
+
+// ---------------------------
+//   locale
+// ---------------------------
+/// The locale of the session as the environment names it ("it_IT.UTF-8"); empty when it does not.
+/// The tests always run in English, whatever the machine they run on.
+fn locale() -> String {
+    if cfg!(test) {
+        return String::new();
+    }
+    ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|value| !value.is_empty())
+        .unwrap_or_default()
+}
+
+// ---------------------------
+//   translation
+// ---------------------------
+/// The translation for a locale, if there is one: "it_IT.UTF-8" gives Italian. A list of
+/// languages in order of preference, as LANGUAGE holds ("de:it:en"), gives the first there is
+/// a text for: Italian here, and nothing, which is English, for "en:it".
+fn translation(locale: &str) -> Option<&'static str> {
+    for wanted in locale.split(':') {
+        let language = wanted.split(['_', '.', '@']).next().unwrap_or_default();
+        if language == "en" || language == "C" {
+            return None;
+        }
+        if let Some((_, file)) = TRANSLATIONS.iter().find(|(code, _)| *code == language) {
+            return Some(file);
+        }
+    }
+    None
+}
+
+// ---------------------------
+//   parse
+// ---------------------------
+/// The texts of one file by key. The files are embedded and checked by the tests: one that does
+/// not parse gives no texts here.
+fn parse(file: &str) -> HashMap<String, String> {
+    let mut texts = HashMap::new();
+    let Ok(table) = file.parse::<toml::Table>() else {
+        return texts;
+    };
+    for (section, entries) in &table {
+        let Some(entries) = entries.as_table() else { continue };
+        for (name, text) in entries {
+            if let Some(text) = text.as_str() {
+                texts.insert(format!("{section}.{name}"), text.to_string());
+            }
+        }
+    }
+    texts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The sources that ask for texts.
+    const SOURCES: &[&str] = &[
+        include_str!("main.rs"),
+        include_str!("config.rs"),
+        include_str!("nut.rs"),
+        include_str!("tray.rs"),
+        include_str!("window.rs"),
+        include_str!("../qml/Main.qml"),
+    ];
+
+    /// The keys a source asks for: the first argument of each t("…") and tf("…").
+    fn keys_used(source: &str) -> Vec<String> {
+        let mut keys = Vec::new();
+        for call in ["t(", "tf("] {
+            for (at, _) in source.match_indices(call) {
+                let named = source[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|c| c.is_alphanumeric() || c == '_');
+                let rest = source[at + call.len()..].trim_start();
+                if named || !rest.starts_with('"') {
+                    continue;
+                }
+                if let Some(end) = rest[1..].find('"') {
+                    keys.push(rest[1..=end].to_string());
+                }
+            }
+        }
+        keys
+    }
+
+    /// The placeholders of a text, in order of appearance.
+    fn placeholders(text: &str) -> Vec<String> {
+        let mut found: Vec<String> = (0..9).map(|i| format!("{{{i}}}")).filter(|p| text.contains(p)).collect();
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn every_text_asked_for_exists() {
+        let english = parse(ENGLISH);
+        assert!(!english.is_empty());
+        let mut used = 0;
+        for source in SOURCES {
+            for key in keys_used(source) {
+                assert!(english.contains_key(&key), "no text for {key}");
+                used += 1;
+            }
+        }
+        assert!(used > 50, "only {used} keys found: the scan is broken");
+    }
+
+    #[test]
+    fn translations_have_the_keys_and_placeholders_of_english() {
+        let english = parse(ENGLISH);
+        for (code, file) in TRANSLATIONS {
+            let translated = parse(file);
+            for (key, text) in &english {
+                let other = translated.get(key).unwrap_or_else(|| panic!("{code}: {key} is missing"));
+                assert_eq!(placeholders(text), placeholders(other), "{code}: {key}");
+            }
+            for key in translated.keys() {
+                assert!(english.contains_key(key), "{code}: {key} is not in English");
+            }
+        }
+    }
+
+    #[test]
+    fn a_locale_gives_its_language_and_values_fill_a_text() {
+        assert!(translation("it_IT.UTF-8").is_some());
+        assert!(translation("it:en").is_some());
+        assert!(translation("de:it:en").is_some());
+        assert!(translation("en:it").is_none());
+        // A value is put in once, whatever it holds.
+        assert_eq!(tf("error.closed", &[&"{0}{1}"]), "{0}{1} closed the connection");
+        assert_eq!(tf("error.resolve", &[&"{1}", &"x"]), "Cannot resolve {1}: x");
+        assert!(translation("en_US.UTF-8").is_none());
+        assert!(translation("").is_none());
+        assert_eq!(t("tray.quit"), "Quit");
+        assert_eq!(tf("time.hours", &[&1, &"05"]), "1 h 05 min");
+        assert_eq!(t("no.such"), "no.such");
+    }
+}
