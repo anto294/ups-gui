@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.anto294.ups-gui</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>UPS Monitor</name>
+  <summary>Monitor a NUT-managed UPS from the system tray</summary>
+  <summary xml:lang="it">Controlla un UPS gestito da NUT dall'area di notifica</summary>
+  <description>
+    <p>
+      UPS Monitor watches a UPS managed by Network UPS Tools (NUT), on this
+      computer or on a NUT server of the network: an icon in the system tray,
+      notifications when the power goes and comes back, and a window with what
+      the UPS reports.
+    </p>
+    <p xml:lang="it">
+      UPS Monitor tiene d'occhio un UPS gestito da Network UPS Tools (NUT), su
+      questo computer o su un server NUT in rete: un'icona nell'area di notifica,
+      le notifiche quando la corrente manca e quando torna, e una finestra con
+      quello che l'UPS riporta.
+    </p>
+    <ul>
+      <li>A tray icon whose fill is the charge and whose colour is the state</li>
+      <li xml:lang="it">Un'icona il cui riempimento è la carica e il cui colore è lo stato</li>
+      <li>Notifications for mains power lost and restored, battery almost empty, and communication lost</li>
+      <li xml:lang="it">Notifiche per corrente assente e ripristinata, batteria quasi scarica e comunicazione persa</li>
+      <li>An easy interface with the essentials in plain words, and an advanced one with every value</li>
+      <li xml:lang="it">Un'interfaccia semplice con l'essenziale in parole chiare, e una avanzata con tutti i valori</li>
+      <li>A built-in table of UPS models, to name a UPS that does not name itself and estimate its load and runtime</li>
+      <li xml:lang="it">Una tabella di modelli di UPS, per dare un nome a un UPS che non lo riporta e stimarne carico e autonomia</li>
+      <li>English and Italian</li>
+      <li xml:lang="it">Inglese e italiano</li>
+    </ul>
+    <p>
+      It only reads and notifies: it never commands the UPS, and shutting the
+      computer down when the battery runs out stays the work of NUT.
+    </p>
+    <p xml:lang="it">
+      Legge e notifica soltanto: non comanda mai l'UPS, e lo spegnimento del
+      computer a batteria scarica resta compito di NUT.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.anto294.ups-gui.desktop</launchable>
+  <url type="homepage">https://github.com/anto294/ups-gui</url>
+  <url type="bugtracker">https://github.com/anto294/ups-gui/issues</url>
+  <developer id="io.github.anto294">
+    <name>anto294</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>System</category>
+    <category>Monitor</category>
+  </categories>
+  <provides>
+    <binary>ups-gui</binary>
+  </provides>
+</component>

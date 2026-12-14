@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 /// The server of the standalone mode: upsd on this computer.
 pub const LOCAL_HOST: &str = "localhost";
 
+/// The id of the application: the name of its desktop entry, of its icon and of its AppStream data.
+pub const APP_ID: &str = "io.github.anto294.ups-gui";
+
 /// The port upsd listens on unless told otherwise.
 pub const DEFAULT_PORT: u16 = 3493;
 
@@ -121,7 +124,7 @@ fn config_path() -> PathBuf {
 
 /// The desktop entry that starts the icon at login.
 fn autostart_path() -> PathBuf {
-    xdg_config().join("autostart/ups-gui.desktop")
+    xdg_config().join(format!("autostart/{APP_ID}.desktop"))
 }
 
 // ---------------------------
@@ -183,7 +186,7 @@ pub fn set_autostart(enabled: bool) -> io::Result<()> {
     fs::write(
         path,
         format!(
-            "[Desktop Entry]\nType=Application\nName=UPS Monitor\nExec={exec} --hidden\nIcon=ups-gui\nX-GNOME-Autostart-enabled=true\n"
+            "[Desktop Entry]\nType=Application\nName=UPS Monitor\nExec={exec} --hidden\nIcon={APP_ID}\nX-GNOME-Autostart-enabled=true\n"
         ),
     )
 }

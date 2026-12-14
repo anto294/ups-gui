@@ -5,6 +5,7 @@ edition = "2021"
 rust-version = "1.81"
 description = "Monitor a UPS managed by NUT, with a window and a system tray icon"
 license = "GPL-3.0-or-later"
+repository = "https://github.com/anto294/ups-gui"
 publish = false
 build = "build.rs"
 

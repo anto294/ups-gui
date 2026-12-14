@@ -356,10 +356,10 @@ Kirigami.ApplicationWindow {
                     "displayName": monitor.t("app.name"),
                     "productName": "",
                     "componentName": "ups-gui",
-                    "desktopFileName": "ups-gui",
+                    "desktopFileName": monitor.about("id"),
                     "shortDescription": monitor.t("about.description"),
-                    "homepage": "",
-                    "bugAddress": "",
+                    "homepage": monitor.about("homepage"),
+                    "bugAddress": monitor.about("bugs"),
                     "version": Qt.application.version,
                     "otherText": "",
                     "copyrightStatement": "© 2026 anto294",
@@ -384,7 +384,7 @@ Kirigami.ApplicationWindow {
                     "licenses": [
                         {
                             "name": "GNU General Public License v3.0 or later",
-                            "text": monitor.license(),
+                            "text": monitor.about("license"),
                             "spdx": "GPL-3.0-or-later"
                         }
                     ]

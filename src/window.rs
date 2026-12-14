@@ -28,6 +28,9 @@ use crate::nut::{self, Level, Reading, UpsData};
 /// How many models a search of the models table offers.
 const SEARCH_RESULTS: usize = 40;
 
+/// Where ups-gui lives; its issues are where bugs are reported.
+const HOMEPAGE: &str = env!("CARGO_PKG_REPOSITORY");
+
 /// The license of ups-gui, shown from the page about the application.
 const LICENSE: &str = include_str!("../LICENSE");
 
@@ -44,7 +47,7 @@ pub mod qobject {
         include!("app.h");
         /// Shows the window and runs until it is closed (cpp/app.cpp).
         #[cxx_name = "runWindow"]
-        fn run_window(display_name: &QString, version: &QString, page: &QString) -> i32;
+        fn run_window(app_id: &QString, display_name: &QString, version: &QString, page: &QString) -> i32;
     }
 
     extern "RustQt" {
@@ -96,9 +99,9 @@ pub mod qobject {
         #[qinvokable]
         fn search(self: &Monitor, words: &QString) -> QStringList;
 
-        /// The text of the license, for the page about the application.
+        /// A fact for the page about the application: id, homepage, bugs or license.
         #[qinvokable]
-        fn license(self: &Monitor) -> QString;
+        fn about(self: &Monitor, what: &QString) -> QString;
 
         /// Saves the settings; the answer is empty, or why saving failed.
         #[qinvokable]
@@ -396,9 +399,16 @@ impl qobject::Monitor {
         list(&found)
     }
 
-    /// The text of the license, for the page about the application.
-    fn license(&self) -> QString {
-        QString::from(LICENSE)
+    /// A fact for the page about the application; empty for one there is not.
+    fn about(&self, what: &QString) -> QString {
+        let text = match what.to_string().as_str() {
+            "id" => config::APP_ID.to_string(),
+            "homepage" => HOMEPAGE.to_string(),
+            "bugs" => format!("{HOMEPAGE}/issues"),
+            "license" => LICENSE.to_string(),
+            _ => String::new(),
+        };
+        QString::from(&text)
     }
 
     /// Saves the settings and hands them to the reading thread; the answer is empty, or why
@@ -448,6 +458,7 @@ impl qobject::Monitor {
 /// Shows the window, on the page named (empty for the overview), until it is closed.
 pub fn run(page: &str) -> Result<(), String> {
     let code = qobject::run_window(
+        &QString::from(config::APP_ID),
         &QString::from(t("app.name")),
         &QString::from(env!("CARGO_PKG_VERSION")),
         &QString::from(page),

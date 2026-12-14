@@ -35,8 +35,9 @@ The binary is `target/release/ups-gui`. There is no package and no install step 
 
 ```sh
 install -Dm755 target/release/ups-gui ~/.local/bin/ups-gui
-install -Dm644 data/ups-gui.desktop ~/.local/share/applications/ups-gui.desktop
-install -Dm644 data/ups-gui.svg ~/.local/share/icons/hicolor/scalable/apps/ups-gui.svg
+install -Dm644 packaging/linux/io.github.anto294.ups-gui.desktop -t ~/.local/share/applications
+install -Dm644 packaging/linux/io.github.anto294.ups-gui.svg -t ~/.local/share/icons/hicolor/scalable/apps
+install -Dm644 packaging/linux/io.github.anto294.ups-gui.metainfo.xml -t ~/.local/share/metainfo
 ```
 
 ## Use

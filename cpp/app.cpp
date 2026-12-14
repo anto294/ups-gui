@@ -8,7 +8,7 @@
 #include <QTimer>
 #include <QUrl>
 
-int runWindow(const QString &displayName, const QString &version, const QString &page)
+int runWindow(const QString &appId, const QString &displayName, const QString &version, const QString &page)
 {
     // Plasma names its style in the environment. Elsewhere ask for the same one, so that the
     // window looks the same on every desktop that has it; Qt's own style stands in when it has not.
@@ -25,8 +25,8 @@ int runWindow(const QString &displayName, const QString &version, const QString 
     QApplication::setApplicationDisplayName(displayName);
     QApplication::setApplicationVersion(version);
     // The desktop entry gives the window its icon and its name in the task manager.
-    QApplication::setDesktopFileName(QStringLiteral("ups-gui"));
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("ups-gui"), QIcon::fromTheme(QStringLiteral("battery"))));
+    QApplication::setDesktopFileName(appId);
+    QApplication::setWindowIcon(QIcon::fromTheme(appId, QIcon::fromTheme(QStringLiteral("battery"))));
 
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("startPage"), page}});

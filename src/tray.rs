@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
-use notify_rust::{Notification, Urgency};
+use notify_rust::{Hint, Notification, Urgency};
 
-use crate::config::Config;
+use crate::config::{Config, APP_ID};
 use crate::db;
 use crate::i18n::{t, tf};
 use crate::icon;
@@ -249,7 +249,9 @@ fn notify(text: &str, urgency: Urgency) {
         .appname(t("app.name"))
         .summary(t("app.name"))
         .body(&plain(text))
-        .icon("ups-gui")
+        .icon(APP_ID)
+        // The desktop entry: the desktop files the notification under the application.
+        .hint(Hint::DesktopEntry(APP_ID.into()))
         .urgency(urgency)
         .show();
     if let Err(e) = shown {
