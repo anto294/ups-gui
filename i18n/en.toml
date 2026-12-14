@@ -143,6 +143,12 @@ author = "Author"
 nut = "The table of UPS models"
 tux = "Tux, the Linux mascot in the icon"
 
+[shutdown]
+label = "Automatic shutdown"
+on = "Active"
+off = "Not active"
+warning = "This computer will not shut down by itself when the battery runs out: upsmon, the part of NUT that does it, is not running here."
+
 [easy]
 online = "Everything is fine"
 online_note = "The UPS is on mains power and ready to take over."

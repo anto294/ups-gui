@@ -31,6 +31,8 @@ struct UpsTray {
     style: icon::Style,
     /// Whether the interface is the advanced one; the easy one says less, in plain words.
     advanced: bool,
+    /// Whether upsmon runs here, to shut this computer down when the battery runs out.
+    shutdown: bool,
 }
 
 // ---------------------------
@@ -114,6 +116,10 @@ impl ksni::Tray for UpsTray {
                     vec![line(d.plain_state().0), ksni::MenuItem::Separator]
                 };
                 items.extend(d.detail_lines(self.advanced).into_iter().map(line));
+                if !self.shutdown {
+                    // Said only when it is news: nothing will shut this computer down.
+                    items.push(line(format!("{}: {}", t("shutdown.label"), t("shutdown.off"))));
+                }
                 items
             }
             _ => vec![line(self.summary())],
@@ -208,6 +214,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         state: None,
         style: icon::Style::Contrast,
         advanced: false,
+        shutdown: true,
     }
     .assume_sni_available(true)
     .spawn()
@@ -218,7 +225,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
 
     let mut alerts = Alerts::new();
     let scheme = Scheme::new();
-    let mut shown: Option<(Result<UpsData, String>, icon::Style, bool)> = None;
+    let mut shown: Option<(Result<UpsData, String>, icon::Style, bool, bool)> = None;
     loop {
         // Read again at each turn: the window, another process, may have changed them.
         let cfg = Config::load();
@@ -236,13 +243,14 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         }
         // The desktop reads the icon, the tooltip and the menu again at each update: only a
         // reading or a style that differs from the one shown is worth one.
-        let next = (result, style, cfg.advanced);
+        let next = (result, style, cfg.advanced, nut::upsmon_running());
         if shown.as_ref() != Some(&next) {
-            let (state, style, advanced) = next.clone();
+            let (state, style, advanced, shutdown) = next.clone();
             let updated = handle.update(|tray| {
                 tray.state = Some(state);
                 tray.style = style;
                 tray.advanced = advanced;
+                tray.shutdown = shutdown;
             });
             if updated.is_none() {
                 return Err("the tray icon's service ended".into());

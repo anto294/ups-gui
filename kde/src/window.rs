@@ -66,6 +66,8 @@ pub mod qobject {
         // The other values of the overview: their names and, at the same places, their texts.
         #[qproperty(QStringList, labels)]
         #[qproperty(QStringList, values)]
+        // A warning to show with the overview; empty when there is none.
+        #[qproperty(QString, warning)]
         // Every variable: the names and, at the same places, the values.
         #[qproperty(QStringList, keys)]
         #[qproperty(QStringList, vars)]
@@ -146,6 +148,7 @@ pub struct MonitorRust {
     load_text: QString,
     labels: QStringList,
     values: QStringList,
+    warning: QString,
     keys: QStringList,
     vars: QStringList,
     database: QString,
@@ -252,6 +255,7 @@ impl qobject::Monitor {
         self.as_mut().set_load_text(QString::from(&view.load_text));
         self.as_mut().set_labels(list(view.rows.iter().map(|(label, _)| label)));
         self.as_mut().set_values(list(view.rows.iter().map(|(_, text)| text)));
+        self.as_mut().set_warning(QString::from(&view.warning));
         self.as_mut().set_keys(list(view.vars.iter().map(|(key, _)| key)));
         self.as_mut().set_vars(list(view.vars.iter().map(|(_, value)| value)));
         self.as_mut().set_database(QString::from(&view.database));

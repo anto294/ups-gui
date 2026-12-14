@@ -16,7 +16,7 @@ Kirigami.ApplicationWindow {
     property string startPage: ""
 
     title: monitor.t("app.name")
-    width: Kirigami.Units.gridUnit * 26
+    width: Kirigami.Units.gridUnit * 28
     height: Kirigami.Units.gridUnit * 30
     minimumWidth: Kirigami.Units.gridUnit * 18
     minimumHeight: Kirigami.Units.gridUnit * 16
@@ -180,6 +180,13 @@ Kirigami.ApplicationWindow {
                     explanation: monitor.error + "\n\n" + monitor.t("window.check")
                 }
 
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    type: Kirigami.MessageType.Warning
+                    visible: monitor.phase === "ok" && monitor.warning !== ""
+                    text: monitor.warning
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
                     visible: monitor.phase === "ok"
@@ -226,7 +233,7 @@ Kirigami.ApplicationWindow {
                         visible: monitor.charge >= 0
 
                         QQC2.ProgressBar {
-                            Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 8
                             from: 0
                             to: 100
                             value: monitor.charge
@@ -242,7 +249,7 @@ Kirigami.ApplicationWindow {
                         visible: monitor.load >= 0
 
                         QQC2.ProgressBar {
-                            Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 8
                             from: 0
                             to: 100
                             value: monitor.load

@@ -142,6 +142,12 @@ author = "Autore"
 nut = "La tabella dei modelli di UPS"
 tux = "Tux, la mascotte di Linux nell'icona"
 
+[shutdown]
+label = "Spegnimento automatico"
+on = "Attivo"
+off = "Non attivo"
+warning = "A batteria scarica questo computer non si spegnerà da solo: upsmon, la parte di NUT che lo fa, non è in esecuzione qui."
+
 [easy]
 online = "Tutto a posto"
 online_note = "L'UPS è alimentato dalla rete ed è pronto a intervenire."

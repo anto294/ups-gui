@@ -65,6 +65,8 @@ struct Ui {
     phases: gtk::Stack,
     /// The page of a reading that failed.
     failure: adw::StatusPage,
+    /// A warning over the overview: nothing will shut this computer down.
+    warning: adw::Banner,
     /// The battery, as an icon of the desktop theme.
     icon: gtk::Image,
     /// The state in words.
@@ -252,6 +254,7 @@ impl Ui {
                 .icon_name("network-offline-symbolic")
                 .title(t("tray.unreachable"))
                 .build(),
+            warning: adw::Banner::new(""),
             icon: gtk::Image::builder().pixel_size(64).build(),
             status: gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["title-1"]).build(),
             note: gtk::Label::builder()
@@ -353,6 +356,7 @@ impl Ui {
 
         let page = adw::ToolbarView::new();
         page.add_top_bar(&header);
+        page.add_top_bar(&self.warning);
         page.set_content(Some(&self.phases));
         adw::NavigationPage::builder()
             .title(t("app.name"))
@@ -443,6 +447,8 @@ impl Ui {
     /// Shows a reading, or why it failed.
     fn show(&self, view: View) {
         self.more.set_visible(view.advanced);
+        self.warning.set_title(&view.warning);
+        self.warning.set_revealed(view.error.is_none() && !view.warning.is_empty());
         if let Some(error) = &view.error {
             let why = format!("{error}\n\n{}", t("window.check"));
             self.failure.set_description(Some(glib::markup_escape_text(&why).as_str()));

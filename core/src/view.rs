@@ -41,6 +41,9 @@ pub struct View {
     pub load_text: String,
     /// The other values of the overview: the name of each and its text.
     pub rows: Vec<(String, String)>,
+    /// A warning to show with the overview; empty when there is none. It says that nothing
+    /// will shut this computer down when the battery runs out.
+    pub warning: String,
     /// Every variable and its value; one the UPS did not report has ≈ before it.
     pub vars: Vec<(String, String)>,
     /// The model the models table knows the UPS as; empty when it does not.
@@ -61,8 +64,9 @@ pub struct View {
 //   View impl
 // ---------------------------
 impl View {
-    /// The view of a reading, or of its failure.
-    pub fn new(result: Result<Reading, String>, cfg: &Config) -> Self {
+    /// The view of a reading, or of its failure. `shutdown` says whether upsmon runs on this
+    /// computer, to shut it down when the battery runs out.
+    pub fn new(result: Result<Reading, String>, cfg: &Config, shutdown: bool) -> Self {
         let reading = match result {
             Ok(reading) => reading,
             Err(error) => return Self::failed(error, cfg),
@@ -85,7 +89,12 @@ impl View {
             load: percent("ups.load").filter(|_| cfg.advanced),
             charge_text: data.charge_text().unwrap_or_default(),
             load_text: data.load_text().unwrap_or_default(),
-            rows: rows(data, cfg.advanced),
+            rows: rows(data, cfg.advanced, shutdown),
+            warning: if shutdown {
+                String::new()
+            } else {
+                t("shutdown.warning").to_string()
+            },
             vars: data
                 .vars
                 .iter()
@@ -121,6 +130,7 @@ impl View {
             charge_text: String::new(),
             load_text: String::new(),
             rows: Vec::new(),
+            warning: String::new(),
             vars: Vec::new(),
             database: String::new(),
             estimated: false,
@@ -136,13 +146,19 @@ impl View {
 //   rows
 // ---------------------------
 /// The values of the overview below the bars: the name of each and its text, for those the UPS
-/// gives. The easy interface has one, the time on battery.
-fn rows(data: &UpsData, advanced: bool) -> Vec<(String, String)> {
+/// gives, and last whether this computer shuts down by itself. The easy interface has the time
+/// on battery alone before that.
+fn rows(data: &UpsData, advanced: bool, shutdown: bool) -> Vec<(String, String)> {
+    let shutdown = (
+        t("shutdown.label").to_string(),
+        t(if shutdown { "shutdown.on" } else { "shutdown.off" }).to_string(),
+    );
     if !advanced {
         return data
             .runtime_text()
             .map(|text| (t("easy.runtime").to_string(), text))
             .into_iter()
+            .chain([shutdown])
             .collect();
     }
     let number = |keys: &[&str], unit: &str| keys.iter().find_map(|key| data.number(key)).map(|v| format!("{v:.1} {unit}"));
@@ -157,6 +173,7 @@ fn rows(data: &UpsData, advanced: bool) -> Vec<(String, String)> {
     ]
     .into_iter()
     .filter_map(|(label, text)| Some((t(label).to_string(), text?)))
+    .chain([shutdown])
     .collect()
 }
 
@@ -173,7 +190,7 @@ pub fn watch(mut cfg: Config, changes: &Receiver<Config>, mut show: impl FnMut(V
             db::complete(&mut reading.data, &cfg.model);
         }
         // The models table is searched here, once per reading, and never while drawing.
-        if !show(View::new(result, &cfg)) {
+        if !show(View::new(result, &cfg, nut::upsmon_running())) {
             return;
         }
         match changes.recv_timeout(Duration::from_secs(cfg.interval.clamp(1, 300))) {
@@ -220,6 +237,7 @@ mod tests {
                 advanced: true,
                 ..Config::default()
             },
+            true,
         );
         assert_eq!(
             (view.level, view.charging, view.charge, view.load),
@@ -231,9 +249,11 @@ mod tests {
             view.rows,
             [
                 ("Estimated runtime".to_string(), "≈ 10 min".to_string()),
-                ("Input voltage".to_string(), "229.4 V".to_string())
+                ("Input voltage".to_string(), "229.4 V".to_string()),
+                ("Automatic shutdown".to_string(), "Active".to_string())
             ]
         );
+        assert_eq!(view.warning, "");
         assert!(view.estimated);
         assert!(view.vars.contains(&("battery.runtime".to_string(), "≈ 600".to_string())));
         assert_eq!((view.status.as_str(), view.note.as_str()), ("On line, charging", "u"));
@@ -254,12 +274,21 @@ mod tests {
                 available: Vec::new(),
             }),
             &Config::default(),
+            false,
         );
         assert_eq!(easy.status, "The power is out");
         assert_eq!((easy.charge, easy.load), (Some(60), None));
-        assert_eq!(easy.rows, [("Time on battery".to_string(), "15 min".to_string())]);
+        // Without upsmon nothing shuts this computer down: the view says so, and warns.
+        assert_eq!(
+            easy.rows,
+            [
+                ("Time on battery".to_string(), "15 min".to_string()),
+                ("Automatic shutdown".to_string(), "Not active".to_string())
+            ]
+        );
+        assert!(easy.warning.contains("will not shut down by itself"));
 
-        let failed = View::new(Err("no answer".into()), &Config::default());
+        let failed = View::new(Err("no answer".into()), &Config::default(), true);
         assert_eq!(failed.error.as_deref(), Some("no answer"));
         assert_eq!(failed.available, None);
     }

@@ -321,6 +321,29 @@ impl UpsData {
 }
 
 // ---------------------------
+//   upsmon
+// ---------------------------
+/// The program of NUT that shuts a computer down when the battery of its UPS runs out.
+const UPSMON: &str = "upsmon";
+
+/// Whether upsmon runs on this computer. ups-gui only watches: without upsmon nothing shuts the
+/// computer down in time, whatever upsd, here or on a server, knows of the UPS.
+pub fn upsmon_running() -> bool {
+    process_running(UPSMON)
+}
+
+/// Whether a process of that name runs, by the names /proc gives.
+fn process_running(name: &str) -> bool {
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return false;
+    };
+    entries
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()))
+        .any(|entry| std::fs::read_to_string(entry.path().join("comm")).is_ok_and(|comm| comm.trim_end() == name))
+}
+
+// ---------------------------
 //   duration_text
 // ---------------------------
 /// A duration in words: "1 h 05 min", "12 min", "40 s".
@@ -589,6 +612,13 @@ mod tests {
         d.vars.insert("ups.status".into(), "OB LB".into());
         assert_eq!(d.level(), Level::LowBattery);
         assert_eq!(d.model(), "u");
+    }
+
+    #[test]
+    fn a_running_process_is_found_by_its_name() {
+        let me = std::fs::read_to_string("/proc/self/comm").unwrap();
+        assert!(process_running(me.trim_end()));
+        assert!(!process_running("no-such-program-of-ups-gui"));
     }
 
     #[test]
