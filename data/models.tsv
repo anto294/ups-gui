@@ -1,0 +1,1823 @@
+# The UPS models ups-gui knows, written by scripts/update-db.py: do not edit by hand.
+# From Network UPS Tools (https://networkupstools.org, GPL-2.0-or-later): the hardware
+# compatibility list and the devices dumps library, whose values users reported.
+# Taken on 2026-12-14; nut-ddl at 73fa48c 2026-12-09.
+# manufacturer	model	driver	level	vendorid	productid	power_va	power_w	battery_v	current_a	firmware	runtime_s	load_pct	charge_pct
+2E	PS1000L	nutdrv_qx	2	0001	0000			24					
+Ablerex	(various)	nutdrv_hashx	1										
+Ablerex	625L	megatec_usb	2					24.0					
+Ablerex	ARES Plus series	nutdrv_qx	2										
+Ablerex	ARES series	nutdrv_qx		ffff	0000			24.0	9.0				
+Ablerex	GRs GRs Plus	nutdrv_qx		ffff	0000			24.0	4.0				
+Ablerex	GRs Plus series	nutdrv_qx	2										
+Ablerex	GRs series	nutdrv_qx	2										
+Ablerex	Hope Office 400/600	blazer_ser	2										
+Ablerex	Mars Convertible 3000 MS3000RT	megatec						96.0					
+Ablerex	MARS MS3000RT	blazer_ser	2					96.0					
+Ablerex	MP series	nutdrv_qx	2										
+Ablerex	MS-RT	blazer_ser	2										
+Ablerex	MSII series	nutdrv_qx	2	ffff	0000			240.0	43.0				
+Ablerex	MSIII series	nutdrv_qx	2	ffff	0000			240.0	25.0				
+Ablerex	VS000361	megatec						12.0					
+Accurat	Flux 850	nutdrv_qx	2										
+ActivePower	1400VA	blazer_ser	2										
+ActivePower	2000VA	blazer_ser	2										
+ActivePower	400VA	blazer_ser	2										
+Advice	PRS850	blazer_usb	2	0665	5161			12.0					
+Advice	PRV700 Pro	blazer_usb	2	0665	5161			12.0					
+Advice	Top V Pro 6-10K	blazer_usb	2	0665	5161			192.0					
+Advice	TopGuard 2000	blazer_ser	2										
+AEC	MiniGuard UPS 700	genericups upstype=21	1										
+AEG Power Solutions	PROTECT B	usbhid-ups	3										
+AEG Power Solutions	PROTECT HOME	blazer_usb	2	0665	5161			12.0					
+AEG Power Solutions	PROTECT NAS	usbhid-ups	3										
+ALLSAI	LV 2K	blazer_usb		0665	5161			72.0					
+APC	(various)	apcupsd-ups	3										
+APC	(various)	snmp-ups	3										
+APC	(various)	snmp-ups privProtocol=AES	3										
+APC	AP9584	usbhid-ups		051d	0000			12.0					
+APC	APC AP9584 Serial-to-USB kit	usbhid-ups	3										
+APC	Back-UPS	genericups upstype=1	1										
+APC	Back-UPS	genericups upstype=2	1										
+APC	Back-UPS	genericups upstype=9	1										
+APC	Back-UPS (USB)	usbhid-ups	3										
+APC	Back-UPS 1200BR (Microsol)	solis	2										
+APC	Back-UPS 500	newhidups						12.0		c1			
+APC	Back-UPS BF 500	newhidups	3					12.0		s3	352	68.0	100
+APC	Back-UPS BK****M2-CH Series (may need tweaks since 2023)	usbhid-ups lbrb_log_delay_sec=N lbrb_log_delay_without_calibrating onlinedischarge_calibration	3										
+APC	Back-UPS BK650M2-CH	usbhid-ups	3	051d	0002		390	12.0			3618	5	100
+APC	Back-UPS BR 800	newhidups						24.0		o2	1935	25.0	100
+APC	Back-UPS BVK****M2 Series (may need tweaks)	usbhid-ups lbrb_log_delay_sec=N lbrb_log_delay_without_calibrating onlinedischarge_calibration	3										
+APC	Back-UPS BVK750M2	_usbhid-ups		051d	0002		410	12.0			823	38	100
+APC	Back-UPS BX****MI Series (may need tweaks since 2023)	usbhid-ups lbrb_log_delay_sec=N lbrb_log_delay_without_calibrating onlinedischarge_calibration	3										
+APC	Back-UPS BX2200MI	usbhid-ups		051d	0002		1200	24.0			3816	5	100
+APC	Back-UPS BZ2200BI-BR (Microsol)	solis	2										
+APC	Back-UPS CS 350	hidups											
+APC	Back-UPS CS 350	usbhid-ups		051d	0002			12.0		q8	1237	49.0	95
+APC	Back-UPS CS 500	usbhid-ups		051d	0002			12.0		c1			
+APC	Back-UPS CS 650	usbhid-ups		051d	0002		400	12.0		v2	1312	27.0	100
+APC	Back-UPS CS 650IE	newhidups				566		12.0		v4	1215	25.0	100
+APC	Back-UPS CS 650IE	usbhid-ups		051d	0002			12.0		v4	1290	25.0	100
+APC	Back-UPS CS USB	usbhid-ups	3										
+APC	Back-UPS ES 525	usbhid-ups		051d	0002		300	12.0		t3			
+APC	Back-UPS ES 550	usbhid-ups		051d	0002			12.0		B2			
+APC	Back-UPS ES 650	newhidups						12.0		w1	2850	20	100
+APC	Back-UPS ES 650G2	usbhid-ups		051d	0002		400	12.0		a2	2079	15	100
+APC	Back-UPS ES 700	usbhid-ups		051d	0002			12.0		D2			
+APC	Back-UPS ES 725	usbhid-ups		051d	0002			12.0		n2	1777	22	100
+APC	Back-UPS ES 750	usbhid-ups		051d	0002		450	12.0		I2			
+APC	Back-UPS ES 850G2	usbhid-ups	3	051d	0002		520	12.0		a2	1572	18	100
+APC	Back-UPS ES-CyberFort 500	newhidups						12.0		d1			
+APC	Back-UPS ES/CyberFort 350	usbhid-ups	3										
+APC	Back-UPS LS 500	newhidups						12.0		b2			
+APC	Back-UPS LS USB	usbhid-ups	3										
+APC	Back-UPS Office	genericups upstype=12	1										
+APC	Back-UPS Pro	apcsmart	1										
+APC	Back-UPS Pro USB	usbhid-ups	3										
+APC	Back-UPS RS 1000	hidups									3285	15	100
+APC	Back-UPS RS 1000MS	usbhid-ups		051d	0002		600	24.0		e6	2076	18	96
+APC	Back-UPS RS 1500	newhidups						24.0		g8			
+APC	Back-UPS RS 1500	usbhid-ups		051d	0002			24.0		g8	1740	70	100
+APC	Back-UPS RS 500	hidups	1										
+APC	Back-UPS RS 500	usbhid-ups	1	051d	0002		300	12.0		j5	1436	29.0	100
+APC	Back-UPS RS 550GI	usbhid-ups		051d	0002		330	12.0		L1			
+APC	Back-UPS RS 800	hidups											
+APC	Back-UPS RS 800	newhidups						24.0		o2	1192	40	100
+APC	Back-UPS RS 800	usbhid-ups		051d	0002			24.0		o4	2460	26.0	100
+APC	Back-UPS RS 900	usbhid-ups		051d	0002			24.0		o2			
+APC	Back-UPS RS USB	usbhid-ups	3										
+APC	Back-UPS XS 1000M	usbhid-ups		051d	0002		600	12.0		d9			
+APC	Back-UPS XS 1000M (Back-UPS Pro 1000, Model BX1000M)	usbhid-ups	3										
+APC	Back-UPS XS 1200	newhidups						1.0		g1			
+APC	Back-UPS XS 1200	usbhid-ups		051d	0002			1.0		g1			
+APC	Back-UPS XS 1500	usbhid-ups		051d	0002			24.0		H5	2692	12	100
+APC	BACK-UPS XS LCD	usbhid-ups	3										
+APC	CS500	usbhid-ups (limited data available)	3										
+APC	Easy UPS On-Line SRV2KI-E	nutdrv_qx	2			2000		48.0	8	P01			
+APC	Matrix-UPS	apcsmart	1										
+APC	Matrix-UPS 3000	apcsmart						048					
+APC	Matrix-UPS 5000	apcsmart								4Kx			
+APC	Silcon 120kW 3-3	snmp-ups									1080.0	088.0	100.0
+APC	Smart-UPS	apcsmart	1										
+APC	Smart-UPS (USB)	apc_modbus	3										
+APC	Smart-UPS (USB)	usbhid-ups	3										
+APC	Smart-UPS 1000	snmp-ups											
+APC	Smart-UPS 1000	usbhid-ups		051d	0002			24.0		7.3	6300	5.2	100
+APC	Smart-UPS 1250	apcsmart						024			3060	019.2	100.0
+APC	Smart-UPS 1500	apcsmart						024					
+APC	Smart-UPS 1500	usbhid-ups		051d	0002			24.0		1.5	2220	32.5	93
+APC	Smart-UPS 1500 (SMT1500I, USB)	apc_modbus	3										
+APC	Smart-UPS 1500 (SMT1500I, USB)	usbhid-ups	3										
+APC	Smart-UPS 1500 XLM	snmp-ups									1380.00	54.00	100.00
+APC	Smart-UPS 1500 XLM	usbhid-ups		051d	0002			24.0		1.5	1920	46.1	100
+APC	Smart-UPS 2200	apcsmart						048					
+APC	Smart-UPS 2200	usbhid-ups		051d	0002			48.0		7.4			
+APC	Smart-UPS 2200 RM XL	snmp-ups									1080.00	34.80	100.00
+APC	Smart-UPS 2200 XL	snmp-ups									11220.0	11.0	100.0
+APC	Smart-UPS 3000	snmp-ups	3								6900.00	5.00	100.00
+APC	Smart-UPS 3000 2U	usbhid-ups		051d	0003			24.0					
+APC	Smart-UPS 3000 RM	apcsmart						048			120	045.2	100.0
+APC	Smart-UPS 500	apcmicrolink	1	051d	0004	500	400				2830	9.75	100
+APC	Smart-UPS 5000 RM	apcsmart						048			1440	047.3	100.0
+APC	Smart-UPS 5000 RM	snmp-ups									1800	22.70	100
+APC	Smart-UPS 5000 RM (SUA5000RMI5U)	snmp-ups	3										
+APC	Smart-UPS 600	apcsmart						024			2040	029.6	100.0
+APC	Smart-UPS 750	apc_modbus		051d	0003	750	500				6420	5.19	100.00
+APC	Smart-UPS 750	newhidups						24.0		4.2	900	53.3	100
+APC	Smart-UPS 750	usbhid-ups		051d	0003			24.0					
+APC	Smart-UPS 750 (SMT750I, USB)	apc_modbus	3										
+APC	Smart-UPS 750 (SMT750I, USB)	usbhid-ups	3										
+APC	Smart-UPS 900 UPS	apcsmart											
+APC	Smart-UPS 900i	apcsmart						024			4440	006.2	100.0
+APC	Smart-UPS C1500	usbhid-ups		051d	0003			24.0					
+APC	Smart-UPS DP 8000 XL	apcsmart											
+APC	Smart-UPS RT 2000 XL	apcsmart											
+APC	Smart-UPS RT 2000 XL	apcsmart-old						048			540	063.0	100.0
+APC	Smart-UPS RT 3000 XL	apcsmart											
+APC	Smart-UPS RT 6000 XL	snmp-ups									3000.00	20.00	100.00
+APC	Smart-UPS RT 8000 RM	apcsmart						192			1500	042.0	100.0
+APC	Smart-UPS RT XL	snmp-ups	3										
+APC	Smart-UPS SC1500	apcsmart						024					
+APC	Smart-UPS SC450 RM	apcsmart						012			960	061.1	100.0
+APC	Smart-UPS SMT/SMX Microlink	apcmicrolink	1										
+APC	Smart-UPS SMT/SMX/SURTD	apcsmart	1										
+APC	Smart-UPS SMT3000RMI2U	usbhid-ups		051d	0003			24.0					
+APC	Smart-UPS SUA 1000	snmp-ups	3										
+APC	Smart-UPS VS650	apcsmart											
+APC	Smart-UPS X 1500	usbhid-ups		051d	0003			48.0					
+APC	Smart-UPS X 1500 (SMX1500I, USB)	apc_modbus	3										
+APC	Smart-UPS X 1500 (SMX1500I, USB)	usbhid-ups	3										
+APC	Smart-UPS X 750	usbhid-ups		051d	0003			48.0					
+APC	Smart-UPS X 750 (SMX750I, USB)	apc_modbus	3										
+APC	Smart-UPS X 750 (SMX750I, USB)	usbhid-ups	3										
+APC	SMC2200BI-BR	usbhid-ups	3	051d	0003			24.0					
+Apollo	1000A	genericups upstype=4	1										
+Apollo	1000F	genericups	1										
+Apollo	850VA	blazer_usb	2	0665	5161			12.0					
+ARES	AR265i	nutdrv_qx port=auto vendorid=0001 productid=0000 protocol=hunnox langid_fix=0x0409 novendor noscanlangid	2										
+ARES	AR630	nutdrv_qx port=auto vendorid=0001 productid=0000 protocol=hunnox langid_fix=0x0409 novendor noscanlangid	2										
+Armac	R/2000I/PSW and PF1 series	nutdrv_qx	2										
+ARTronic	ARTon Millenium 1/2/3/6/10 kVA	blazer_ser	2										
+ARTronic	ARTon Millenium 3.1 10/15/20 kVA	blazer_ser	2										
+ARTronic	ARTon Optimum 1/2/3/6/10 kVA	blazer_ser	2										
+ARTronic	ARTon Platinium 6/10 kVA	blazer_usb	2										
+ARTronic	ARTon Platinium Combo 3.1 10/15/20 kVA	blazer_usb	2										
+ARTronic	ARTon Platinium RT 1/2/3/6/10 kVA	blazer_usb	2										
+ARTronic	ARTon Titanium 3.1 10/15/20 kVA	blazer_ser	2										
+ARTronic	ARTon Titanium 6/10 kVA	blazer_ser	2										
+ARTronic	ARTon Titanium Plus 1/2/3 kVA	blazer_usb	2										
+ASEM SPA	PB1300 UPS	asem	5										
+Asium	P700	blazer_usb	3	0665	5161			12.0					
+ATEK	Defensor 10K Tower / Rack	blazer_usb	2										
+ATEK	Defensor 1K Tower / Rack	blazer_usb	2										
+ATEK	Defensor 2K Tower / Rack	blazer_usb	2										
+ATEK	Defensor 3K Tower / Rack	blazer_usb	2										
+ATEK	Defensor 6K Tower / Rack	blazer_usb	2										
+Atlantis Land	(various)	nutdrv_qx	2										
+Atlantis Land	(various)	nutdrv_qx	2										
+Atlantis Land	A03-0P10002P-RC	nutdrv_hashx	1										
+Atlantis Land	A03-0P1002	nutdrv_hashx	1										
+Atlantis Land	A03-0P1002XLN	nutdrv_hashx	1										
+Atlantis Land	A03-0P1302-RC	nutdrv_hashx	1										
+Atlantis Land	A03-0P1502P	nutdrv_hashx	1										
+Atlantis Land	A03-0P1502P-RC	nutdrv_hashx	1										
+Atlantis Land	A03-0P2002-RC	nutdrv_hashx	1										
+Atlantis Land	A03-0P2002P	nutdrv_hashx	1										
+Atlantis Land	A03-0P2002P-RC	nutdrv_hashx	1										
+Atlantis Land	A03-0P3002P	nutdrv_hashx	1										
+Atlantis Land	A03-0P3002P-RC	nutdrv_hashx	1										
+Atlantis Land	A03-0P3002XLN	nutdrv_hashx	1										
+Atlantis Land	A03-0P6002P-RC	nutdrv_hashx	1										
+Atlantis Land	A03-HP1003	nutdrv_hashx	1										
+Atlantis Land	A03-HP1503	nutdrv_hashx	1										
+Atlantis Land	A03-HP2003	nutdrv_hashx	1										
+Atlantis Land	A03-HP3003P	nutdrv_hashx	1										
+Atlantis Land	A03-HP4003P	nutdrv_hashx	1										
+Atlantis Land	A03-P551	blazer_usb langid_fix=0x0409	2										
+Atlantis Land	A03-P826	blazer_ser	2										
+Atlantis Land	A03-PDU1000-RC	nutdrv_hashx	1										
+Atlantis Land	A03-S1000LE	nutdrv_hashx	1										
+Atlantis Land	A03-S1000P	nutdrv_hashx	1										
+Atlantis Land	A03-S120 (Rev.22.0)	nutdrv_hashx	1										
+Atlantis Land	A03-S1200	nutdrv_hashx	1										
+Atlantis Land	A03-S1501 (Rev.22.0)	nutdrv_hashx	1										
+Atlantis Land	A03-S2001 (Rev.22.0)	nutdrv_hashx	1										
+Atlantis Land	HostPower 851 (A03-HP851)	nutdrv_qx	2										
+Atlantis Land	LinePower 1151 (A03-OP1151)	nutdrv_qx	2										
+Atlantis Land	LinePower 1151 (A03-OP1151)	nutdrv_qx	2										
+Atlantis Land	OnePower 551 A03-P551 v1.2	blazer_usb		ffff	0000			12.0					
+Atlantis Land	OnePower 841+ A03-P841	blazer_usb	2	0665	5161			12.0					
+Aviem Systems	Aviem Power RT 1000-3000VA	blazer_ser	2					24.0					
+Aviem Systems	Aviem Pro 2000VA	blazer_usb	2	0665	5161			24.0					
+Belkin	Active Battery Backup 800VA BU308000ME	megatec_usb						12.0					
+Belkin	Active Battery Backup BU30 series	blazer_usb	2										
+Belkin	F6H375-USB	blazer_usb	2										
+Belkin	F6H375-USB	usbhid-ups	3										
+Belkin	F6S600auUSB	blazer_usb	2	0665	5161			12.0					
+Belkin	Home Office F6H350-SER	genericups upstype=7	1										
+Belkin	Home Office F6H500-SER	genericups upstype=7	1										
+Belkin	Home Office F6H550-USB	megatec_usb						12.0					
+Belkin	Home Office F6H650-SER	genericups upstype=7	1										
+Belkin	Office Series F6C550-AVR	hidups	3										
+Belkin	Office Series F6C550-AVR	newhidups	3			550		12			120	43	100
+Belkin	Regulator Pro	belkin	2										
+Belkin	Regulator Pro F6C625-220V	belkin											
+Belkin	Regulator PRO-USB	usbhid-ups	3	050d	0f51	500		12					
+Belkin	Resource	genericups upstype=4	1										
+Belkin	Small Enterprise F6C1500-TW-RK	belkin	3										
+Belkin	Small Enterprise F6C1500-TW-RK	hidups	3										
+Belkin	Small Enterprise F6C1500-TW-RK	newhidups	3			1500		273			120	19	100
+Belkin	Small Enterprise F6C1500-TW-RK	usbhid-ups	3	050d	0751	1500		24			120	30	100
+Belkin	Universal UPS F6C100-UNV	usbhid-ups	3										
+Belkin	Universal UPS F6C1100-UNV	belkinunv	1										
+Belkin	Universal UPS F6C1100-UNV	blazer_usb	2										
+Belkin	Universal UPS F6C1100-UNV	usbhid-ups	3										
+Belkin	Universal UPS F6C120-UNV	belkinunv	3			1200		24					
+Belkin	Universal UPS F6C1200-UNV	newhidups	2			1200		24			210	33	100
+Belkin	Universal UPS F6C1200-UNV	usbhid-ups	2	050d	0912	1200		24			120	52	100
+Belkin	Universal UPS F6C800-UNV	newhidups	3			800		24					
+Belkin	Universal UPS F6C900-UNV	megatec						24.0					
+Belkin	Universal UPS F6H350deUNV	megatec	2					12.0					
+Belkin	Universal UPS F6H350ukUNV	blazer_ser	2										
+Belkin	Universal UPS F6H500ukUNV	blazer_ser	2										
+Belkin	Universal UPS F6H650ukUNV	megatec	2					12.0					
+Best Power	Axxium Rackmount	blazer_ser or bestups	1										
+Best Power	Fortress (newer)	blazer_ser or bestups	1										
+Best Power	Fortress (older)	bestfortress	1										
+Best Power	Fortress Telecom	blazer_ser or bestups	1										
+Best Power	Fortress/Ferrups	bestfcom	1										
+Best Power	Micro-Ferrups	bestuferrups	1										
+Best Power	Patriot	genericups upstype=6	1										
+Best Power	Patriot Pro	blazer_ser or bestups	1										
+Best Power	Patriot Pro 750	bestups						24					
+Best Power	Patriot Pro II	blazer_ser or bestups	1										
+Best Power	Patriot Pro II 400	bestups						13.6					
+Best Power	Patriot Pro II 400	nutdrv_qx				400					6180	6	100
+Bicker	DC2412-UPS	bicker_ser	3										
+Bicker	DC2412-UPS-LD	bicker_ser	3										
+Bicker	UPSIC-1205	bicker_ser	3										
+Bicker	UPSIC-2403	bicker_ser	3										
+Borri	B400-010-B/B400-020-B/B400-030-B/B400-010-C/B400-020-C/B400-030-C	blazer_usb	2										
+Borri	B400-R010-B/B400-R020-B/B400-R030-B/B400-R010-C/B400-R020-C/B400-R030-C	blazer_usb	2										
+Borri	B500-060-B/B500-100-B/B500-060-C/B500-100-C	blazer_usb	2										
+Borri	B500-R060-B/B500-R100-B	blazer_usb	2										
+Borri	B500EVO-100-B/B500EVO-200-B	blazer_usb	2										
+CABAC	UPS-1700DV2	blazer_usb	2	0001	0000			23.5					
+Chloride	Desk Power 650	blazer_ser	2										
+Cito Power	CPG-SR1000	blazer_ser	2										
+Clary	ST-800	gamatronic	4										
+Compaq	R3000	upscode2				3000.00		48.00	25.00		420	60.6	92.7
+Compaq	R3000 XR	bcmxcp	4										
+Compaq	R3000h	upscode2	4			3000.000		0048.00			600.000	49.778	97.47
+Compaq	R5500 XR	bcmxcp	4										
+Compaq	T1500h	upscode2 use_pre_lf	4										
+Compaq	T700h	bcmxcp				700							
+COVER ENERGY SA	COVER PRM 1K/2K/3K/6K/10K	blazer_usb	2										
+COVER ENERGY SA	COVER PRM 1K/2K/3K/6K/10K EC	blazer_usb	2										
+COVER ENERGY SA	COVER PRM 6K/10K PR	blazer_usb	2										
+CPC	RACK850VA	nutdrv_qx port=auto vendorid=0001 productid=0000 product=MEC0003 protocol=hunnox langid_fix=0x0409 novendor noscanlangid	2										
+Crown	CMU-SP1200IEC	nutdrv_qx port=auto vendorid=0001 productid=0000 protocol=hunnox langid_fix=0x0409 novendor noscanlangid	2										
+Cyber Energy	Models with Serial	nutdrv_hashx	1										
+Cyber Energy	Models with USB	usbhid-ups	3										
+Cyber Power Systems	425HG	megatec_usb						24.0					
+Cyber Power Systems	550SL	genericups upstype=7	1										
+Cyber Power Systems	725SL	genericups upstype=7	1										
+Cyber Power Systems	AE550	usbhid-ups	3										
+Cyber Power Systems	BL1250U	usbhid-ups	3	0764	0501		960	24			6930	7	100
+Cyber Power Systems	BR1000ELCD	usbhid-ups	3	0764	0501		600	12					
+Cyber Power Systems	CP 1500C	usbhid-ups	3										
+Cyber Power Systems	CP1000AVRLCD	usbhid-ups		0764	0501			12			1050	26	100
+Cyber Power Systems	CP1000PFCLCD	usbhid-ups	3	0764	0501		600	24			2790	12	100
+Cyber Power Systems	CP1350AVRLCD	usbhid-ups	3										
+Cyber Power Systems	CP1350EPFCLCD	usbhid-ups	3										
+Cyber Power Systems	CP1350PFCLCD	usbhid-ups	3	0764	0501		810	24			3270	12	100
+Cyber Power Systems	CP1500AVR	usbhid-ups		0764	0501		388	12			4017	6	100
+Cyber Power Systems	CP1500AVRLCD	usbhid-ups	3	0764	0501		388	12			2756	13	100
+Cyber Power Systems	CP1500AVRLCDa	usbhid-ups		0764	0501		900	24			2902	18	100
+Cyber Power Systems	CP1500EPFCLCD	usbhid-ups	3	0764	0501		900	24			2640	19	100
+Cyber Power Systems	CP1500PFCLCD	usbhid-ups	3	0764	0501		900	24			1530	25	100
+Cyber Power Systems	CP1500PFCRM2U	usbhid-ups	3	0764	0601	1500	1000	24			1050	40	100
+Cyber Power Systems	CP550HG	usbhid-ups		0764	0501		330	12					
+Cyber Power Systems	CP550SL RT	usbhid-ups		0764	0501	467		12.0					
+Cyber Power Systems	CP685AVR	usbhid-ups						12.0					
+Cyber Power Systems	CP825AVR-G / LE825G	usbhid-ups	3										
+Cyber Power Systems	CP850PFCLCD	usbhid-ups	3	0764	0501		510	24			5100	5	100
+Cyber Power Systems	CP900AVR	usbhid-ups	3	0764	0501			12			2572	13	93
+Cyber Power Systems	CPJ500	usbhid-ups	3	0764	0501		300	12			2250	24	100
+Cyber Power Systems	CPS1100AVR	powerpanel	1										
+Cyber Power Systems	CPS1200AVR	cpsups	1										
+Cyber Power Systems	CPS1200VA	cpsups				1200							
+Cyber Power Systems	CPS1250AVR	powerpanel	1										
+Cyber Power Systems	CPS1500AVR	cyberpower	1										
+Cyber Power Systems	CPS1500AVR	powerpanel	1										
+Cyber Power Systems	CPS1500AVR-HO	powerpanel	1										
+Cyber Power Systems	CPS320AVR	powerpanel	1										
+Cyber Power Systems	CPS500AVR	powerpanel	1										
+Cyber Power Systems	CPS650AVR	powerpanel	1										
+Cyber Power Systems	CPS685AVR	newhidups	3			552		12.0					
+Cyber Power Systems	CPS700AVR	powerpanel	1										
+Cyber Power Systems	CPS800AVR	powerpanel	1										
+Cyber Power Systems	CPS800AVR	usbhid-ups	3										
+Cyber Power Systems	CPS825VA	powerpanel	1										
+Cyber Power Systems	CPS850AVR	powerpanel	1										
+Cyber Power Systems	CPS900AVR	powerpanel	1										
+Cyber Power Systems	CST135XLU	usbhid-ups		0764	0501		810	24					
+Cyber Power Systems	DX600E	usbhid-ups		0764	0501		360	12			1650	21	100
+Cyber Power Systems	EC350G	usbhid-ups	3	0764	0501		255	12			697	26	68
+Cyber Power Systems	EC750G	usbhid-ups	3	0764	0501		450	12			2475	18	100
+Cyber Power Systems	EC850LCD	usbhid-ups	3	0764	0501		450	12			4316	8	89
+Cyber Power Systems	LE825G	usbhid-ups		0764	0501		450	12			1110	29	100
+Cyber Power Systems	LE850G	usbhid-ups		0764	0501		460	12			2494	13	99
+Cyber Power Systems	OL3000RMXL2U	powerpanel	2										
+Cyber Power Systems	OP1000E	cpsups				1000							
+Cyber Power Systems	OP1000E	powerpanel				1000	0700						
+Cyber Power Systems	OP1250	powerpanel				1250	700	12					
+Cyber Power Systems	OR1500ERM1U	usbhid-ups	3	0764	0601		900	24			9425	8	100
+Cyber Power Systems	OR2200LCDRM2U	usbhid-ups	3										
+Cyber Power Systems	OR500LCDRM1U	usbhid-ups	3	0764	0601		300	12			4080	12	100
+Cyber Power Systems	OR500LCDRM1Ua	usbhid-ups		0764	0601		300	12					
+Cyber Power Systems	OR700LCDRM1U	usbhid-ups	3	0764	0601		400	12					
+Cyber Power Systems	Power99	genericups upstype=7	1										
+Cyber Power Systems	PR1500RT2U	usbhid-ups	3	0764	0601		1500	22			6036	12	100
+Cyber Power Systems	PR2200	cyberpower	1										
+Cyber Power Systems	PR2200LCDRT2U	snmp-ups	3										
+Cyber Power Systems	PR3000E	powerpanel	2										
+Cyber Power Systems	PR6000LCDRTXL5U	usbhid-ups	3	0764	0601		4500	48			1800	46	100
+Cyber Power Systems	RMCARD100	snmp-ups	3										
+Cyber Power Systems	RMCARD201	snmp-ups	3										
+Cyber Power Systems	RMCARD202	snmp-ups	3										
+Cyber Power Systems	RMCARD205	snmp-ups	3										
+Cyber Power Systems	RMCARD301	snmp-ups	3										
+Cyber Power Systems	RT650EI	usbhid-ups	3	0764	0501		400	12			2925	20	100
+Cyber Power Systems	UT2200E	usbhid-ups	3	0764	0501		1320	24			1566	12	85
+Cyber Power Systems	Value 1200ELCD	usbhid-ups		0764	0501		720	24			3012	11	100
+Cyber Power Systems	Value 1500ELCD-RU	usbhid-ups	3	0764	0501		900	24					
+Cyber Power Systems	Value 2200E-GP	usbhid-ups		0764	0501		296	24			3270	14	100
+Cyber Power Systems	Value 400E	usbhid-ups	3										
+Cyber Power Systems	Value 600E	usbhid-ups	3	0764	0501		360	12			588	37	98
+Cyber Power Systems	Value 800E	usbhid-ups	3	0764	0501		480	12			1050	25	100
+Cyber Power Systems	VP1200ELCD	usbhid-ups		0764	0501		720	24			14100	8	100
+Cyber Power Systems	VP1200ELCD (ValueII_1200E)	usbhid-ups	3										
+Dell	EqualLogic FS7500 BPS	usbhid-ups		047c	ffff	500	500				2340	29	100
+Dell	Rack 3750W High Efficiency Online HV	mge-shut	5										
+Dell	Rack 3750W High Efficiency Online HV	usbhid-ups	5										
+Dell	Rack 4200W High Efficiency Online HV	mge-shut	5										
+Dell	Rack 4200W High Efficiency Online HV	usbhid-ups	5										
+Dell	Rack 5600W HV	mge-shut	5										
+Dell	Rack 5600W HV	usbhid-ups	5										
+Dell	Rack/Tower 1000W LV / HV	mge-shut	5										
+Dell	Rack/Tower 1000W LV / HV	usbhid-ups	5										
+Dell	Rack/Tower 1500W LV	mge-shut	5										
+Dell	Rack/Tower 1500W LV	usbhid-ups	5										
+Dell	Rack/Tower 1920W LV / HV	mge-shut	5										
+Dell	Rack/Tower 1920W LV / HV	usbhid-ups	5										
+Dell	Rack/Tower 2300W LV	mge-shut	5										
+Dell	Rack/Tower 2300W LV	usbhid-ups	5										
+Dell	Rack/Tower 2700W LV / HV	mge-shut	5										
+Dell	Rack/Tower 2700W LV / HV	usbhid-ups	5										
+Dell	Short Depth Rack 2700W Online LV / HV	mge-shut	5										
+Dell	Short Depth Rack 2700W Online LV / HV	usbhid-ups	5										
+Dell	Tower 500W LV / HV	mge-shut	5										
+Dell	Tower 500W LV / HV	usbhid-ups	5										
+Dell	UPS RackTower 2700W HV	usbhid-ups		047c	ffff	2700	2700						
+Dell	UPS Tower 1920W HV	snmp-ups								01.04.9007			
+Dell	Various (SNMP mode)	snmp-ups	5										
+Dell	Various (XML/HTTP mode)	netxml-ups (experimental)	5										
+Delta	Delta UPS Amplon R Series	usbhid-ups	4										
+Delta	GES602N	belkin	1										
+DELTA	UPS302R2000B0BA	usbhid-ups		05dd	041b	2000		48			6496	8.0	100.0
+Deltec	PowerRite Pro II	genericups upstype=15	1										
+Deltec	PRM 450/700/1000/1500	upscode2	4										
+DEXP	LCD EURO 1200VA	driver=nutdrv_qx port=auto vendorid=0001 productid=0000 product=MEC0003 langid_fix=0x0409 protocol=hunnox subdriver=hunnox novendor norating noscanlangid default.battery.voltage.high=28.6 default.battery.voltage.low=21.4	2										
+DEXP	MIX 850VA	blazer_usb	2	0001	0000						2400	13	100
+DigiTECH	Computer 650VA	nutdrv_qx port=auto vendorid=0001 productid=0000 protocol=hunnox langid_fix=0x0409 novendor noscanlangid	2										
+Digitus	DN-170014	richcomm_usb	1	0925	1234								
+Digitus	DN-170020	blazer_ser	2										
+Digitus	DN-170040	blazer_usb	2										
+Digitus	DN-170040	nutdrv_qx	2										
+Digitus	DN-170041	blazer_usb	2	0665	5161			36.0					
+Digitus	DN-170041	nutdrv_qx	2	0665	5161	1500		36	6	P01			
+Digitus	DN-170076	nutdrv_qx	2	0001	0000			24.0					
+Dynamix	1000VA USB	blazer_usb		0001	0000			24.0					
+Dynamix	650VA/1000VA	blazer_usb langid_fix=0x0409	2										
+Dynamix	UPS-1000VA	megatec_usb						24.0					
+Dynamix	UPS-650VA	megatec	2					11.5					
+Dynamix	UPS1700D	blazer_ser	2										
+Dynex	975AVR	genericups upstype=7	1										
+Dynex	DX-800U	newhidups	3			636		12.0			399	50.0	66
+Eaton	3S	usbhid-ups	5										
+Eaton	3S 550	usbhid-ups		0463	ffff	550					1087	23	100
+Eaton	5110	bcmxcp_usb				700			1.8				
+Eaton	5E1100iUSB	usbhid-ups	5	0463	ffff	1100					3160	8	100
+Eaton	5E2200	nutdrv_qx	4										
+Eaton	5E2200USB-LA	blazer_usb		06da	0003			24.0					
+Eaton	5E2200USB-LA	nutdrv_qx		06da	0003								
+Eaton	5E650iUSB	usbhid-ups	5										
+Eaton	5E650iUSB-AU	usbhid-ups		0463	ffff	650					2520	14	100
+Eaton	5P	mge-shut	5										
+Eaton	5P	usbhid-ups	5										
+Eaton	5P 650	usbhid-ups		0463	ffff	650	420	12			1575	21	100
+Eaton	5PX	netxml-ups	5			1500	1350	48		Network Management Card/Mosaic 4M 16M 55/JI	1066	33	100
+Eaton	5PX	snmp-ups	5			1500.00	1350.00			Network Management Card V6.00 JI	898.00	30.00	100.00
+Eaton	5PX 2000	usbhid-ups		0463	ffff	2000	1800				1032	30	100
+Eaton	5S	usbhid-ups	5										
+Eaton	5S1500LCD	usbhid-ups		0463	ffff	1500							
+Eaton	5SC	mge-shut	5										
+Eaton	5SC	usbhid-ups	5										
+Eaton	5SC 2200i RT	usbhid-ups		0463	ffff	2200	1980				1631	17	100
+Eaton	5SC 750	usbhid-ups		0463	ffff	750	525						
+Eaton	9135 6000	usbhid-ups		0463	ffff	6000	4200				3264	38	100
+Eaton	9355	snmp-ups				20000.00	18000.00			ConnectUPS Web/SNMP Card V4.32			
+Eaton	9395	snmp-ups	5			450000.00	409000.00			ConnectUPS Web/SNMP Card V4.30			
+Eaton	9395 550KVA	bcmxcp				550000							
+Eaton	93PM	snmp-ups								2.3.5-r64721			
+Eaton	93PS	snmp-ups								2.3.7-rc1			
+Eaton	9E	usbhid-ups	5										
+Eaton	9E2000i	usbhid-ups		0463	ffff	2000	1600	72			3353	17	100
+Eaton	9PX	netxml-ups	5			6000	5400	180		Network Management Card/Mosaic 4M 16M 55/JI	11520	7	100
+Eaton	9PX	snmp-ups	5							JI	9000.00	7.00	100.00
+Eaton	9PX 2000 RT	mge-shut	5	0463	ffff	2000	1800				7795	9	95
+Eaton	9PX Split Phase 6/8/10 kVA	mge-shut	5										
+Eaton	9PX Split Phase 6/8/10 kVA	netxml-ups	5										
+Eaton	9PX Split Phase 6/8/10 kVA	usbhid-ups	5										
+Eaton	9SX	mge-shut	5										
+Eaton	9SX	usbhid-ups	5										
+Eaton	9SX 5000i	usbhid-ups		0463	ffff	5000	4500						
+Eaton	Best Ferrups	snmp-ups	5										
+Eaton	BladeUPS (SNMP)	snmp-ups (experimental)	5										
+Eaton	BladeUPS PXGX UPS	snmp-ups				60000.00	60000.00			1.6.0.3-ups			
+Eaton	ConnectUPS X / BD / E Slot	bcmxcp	5										
+Eaton	ConnectUPS X / BD / E Slot	snmp-ups	5										
+Eaton	E Series DX UPS 1-20 kVA	blazer_ser	5					96.0					
+Eaton	E Series NV UPS 400-2000 VA	blazer_usb	5										
+Eaton	Ellipse 1000	mge-shut				1000					1981	19	100
+Eaton	Ellipse 1000	usbhid-ups		0463	ffff	1000							
+Eaton	Ellipse ASR USBS 600/750/1000/1500 VA	mge-shut	5										
+Eaton	Ellipse ASR USBS 600/750/1000/1500 VA	usbhid-ups	5										
+Eaton	Ellipse ECO 1600	usbhid-ups		0463	ffff	1600							
+Eaton	Ellipse ECO 650/800/1200/1600 VA	usbhid-ups	5										
+Eaton	Ellipse MAX USBS 600/850/1100/1500 VA	mge-shut	5										
+Eaton	Ellipse MAX USBS 600/850/1100/1500 VA	usbhid-ups	5										
+Eaton	Ellipse PRO 650	hidups											
+Eaton	Ellipse PRO 650	usbhid-ups		0463	ffff	650					2840	10	100
+Eaton	Ellipse PRO 650 VA	usbhid-ups	5										
+Eaton	ENV800HA	blazer_usb		0665	5161			12.0					
+Eaton	ePDU EMSV0001	snmp-ups	5										
+Eaton	Evolution 650/850/1150/1550/2000 VA	mge-shut	5										
+Eaton	Evolution 650/850/1150/1550/2000 VA	usbhid-ups	5										
+Eaton	Evolution S 1250/1750/2500/3000 VA	mge-shut	5										
+Eaton	Evolution S 1250/1750/2500/3000 VA	usbhid-ups	5										
+Eaton	EX 1000 RT2U / 1500 RT2U	mge-shut	5										
+Eaton	EX 1000 RT2U / 1500 RT2U	usbhid-ups	5										
+Eaton	EX 2200/3000/3000 XL VA	mge-shut	5										
+Eaton	EX 2200/3000/3000 XL VA	usbhid-ups	5										
+Eaton	EX 700/1000/1500 VA	mge-shut	5										
+Eaton	EX 700/1000/1500 VA	usbhid-ups	5										
+Eaton	EX RT (SNMP)	snmp-ups (experimental)	5										
+Eaton	EX RT (XML/HTTP)	netxml-ups (experimental)	5										
+Eaton	EX RT 1:1 7/11 kVA	mge-shut	5										
+Eaton	EX RT 3:1 5/7/11 kVA	mge-shut	5										
+Eaton	Management Card Contact	genericups upstype=7	5										
+Eaton	MX 5/8/10/15/20 kVA	mge-shut	5										
+Eaton	MX 5/8/10/15/20 kVA	usbhid-ups	5										
+Eaton	NetUPS SE 450/700/1000/1500	upscode2	4										
+Eaton	Nova AVR 625/1250	usbhid-ups	5										
+Eaton	NV 1000H	megatec_usb						12.0					
+Eaton	Powerware 3105	bcmxcp_usb	5			700							
+Eaton	Powerware 5110	bcmxcp_usb				700			1.8				
+Eaton	Powerware 5115 RM 1500i	bcmxcp_usb				1500			6.4				
+Eaton	Powerware 5130	usbhid-ups	5	0463	ffff	3000	2700				775	34	100
+Eaton	Powerware 9120	bcmxcp_usb				700			3.0		720	65.6	100
+Eaton	Powerware 9125	bcmxcp_usb	5										
+Eaton	Powerware 9130	bcmxcp	5			700			3.0		3360	17	100
+Eaton	Powerware 9130	usbhid-ups	5	0463	ffff	1500					5760	14	100
+Eaton	Powerware 9140	bcmxcp or usbhid-ups	5										
+Eaton	Protection Station 500/650/800 VA	usbhid-ups	5										
+Eaton	Protection Station 650	usbhid-ups		0463	ffff	650							
+Eaton	Pulsar ES 700	usbhid-ups		0463	ffff	700							
+Eaton	PW5125 1500i	bcmxcp				1500			6.8		3155	11.7	96
+Eaton	PW9130 1000VA-R 1000i	bcmxcp				1000			4.3		10385	22	100
+Eaton	PW9130 1000VA-T	snmp-ups				1000.00	900.00			ConnectUPS Web/SNMP Card V4.34			
+Eaton	various models (serial mode)	mge-shut or mge-utalk	5										
+Eaton	various models (SNMP mode)	snmp-ups (experimental)	5										
+Eaton	various models (SNMP mode)	snmp-ups (experimental)	5										
+Eaton	various models (SNMP mode)	snmp-ups (experimental)	5										
+Eaton	various models (SNMP mode)	snmp-ups (experimental)	5										
+Eaton	various models (XML/HTTP mode)	netxml-ups (experimental)	5										
+Eaton	various models (XML/HTTP mode)	netxml-ups (experimental)	5										
+Ecoflow	Delta 3 Plus	usbhid-ups	3										
+Ecoflow	River 3 Plus	usbhid-ups	3										
+Effekta	MI/MT/MH	blazer_ser	2										
+Effekta	RM2000MH	blazer_ser	2										
+Electrys	UPS 2500	nutdrv_qx or blazer_ser	2										
+Elsist	Nemo2.0 160	blazer_usb	2										
+Elsist	UPS	safenet											
+Energy Sistem	(various)	blazer_ser	2										
+Energy Technologies	DPK1 1-3	blazer_ser	2					96.0					
+ETA	mini+UPS	genericups upstype=7	1										
+ETA	mini+UPS PRO	etapro	1										
+EUROCASE	EA200N 2000VA	nutdrv_qx	2										
+EVER	625/1000	safenet	1										
+EVER	AP Pro series	everups	1										
+EVER	DUO II Pro series	blazer_usb	2										
+EVER	ECO PRO AVR CDS	usbhid-ups		2e51	0000	1000	650						
+EVER	ECO Pro AVR CDS series	usbhid-ups	4										
+EVER	NET DPC series	everups	1										
+EVER	POWERLINE 11 series	blazer_ser	2										
+EVER	POWERLINE 31 series	blazer_ser	2										
+EVER	POWERLINE RT 1-3kVA series	blazer_ser	2										
+EVER	POWERLINE RT 1-3kVA series	blazer_usb	2										
+EVER	POWERLINE RT 6-10kVA series	blazer_ser	2										
+EVER	POWERLINE RT 6-10kVA series	blazer_usb	2										
+Exide	NetUPS SE	genericups upstype=15	1										
+Exide	NetUPS SE 450/700/1000/1500	upscode2	4										
+Exide	NetUPS SE PRC1500i	upscode2				1500.00		24.00	6.50		2640	6.2	67.1
+Exide	NetUPS SE PRC2400a	upscode2				2400.000		0048.00			1140.000	31.875	96.90
+Exide	NetUPS SE PRM450i	upscode2				450.00		12.00	1.96		2640	9.2	92.7
+Fairstone	L525/L625/L750	safenet	1										
+Fenton Technologies	PowerOn	blazer_ser	5										
+Fenton Technologies	PowerPal	blazer_ser	5										
+Fenton Technologies	PowerPal	safenet	1										
+Fenton Technologies	PowerPal 660	fentonups											
+Fenton Technologies	PowerPal L1400R	fentonups											
+Fenton Technologies	PowerPal P600E	safenet											
+Fenton Technologies	PowerPure	blazer_ser	5										
+Fideltronik	Ares 700 and larger	genericups upstype=6	1										
+Fideltronik	LUPUS 500	nutdrv_qx	2										
+Fideltronik	Other Ares models	genericups upstype=19	1										
+Fideltronik INIGO	Viper 1200	nutdrv_qx	2	0001	0000			24.0					
+Fiskars	9200	upscode2	4										
+Fiskars	PowerRite MAX	upscode2	4										
+Fiskars	PowerServer 10	upscode2	4										
+Fiskars	PowerServer 30	upscode2	4										
+Flight Technic & International (FTUPS)	(various)	nutdrv_qx	2										
+Flight Technic & International (FTUPS)	(various)	nutdrv_qx	2										
+Flight Technic & International (FTUPS)	FT-1000BS	nutdrv_qx	2										
+Flight Technic & International (FTUPS)	FT-1000BS	nutdrv_qx	2										
+Flight Technic & International (FTUPS)	FT-1000BS(T)	nutdrv_qx	2										
+Flight Technic & International (FTUPS)	FT-1000BS(T)	nutdrv_qx	2										
+Flight Technic & International (FTUPS)	Smart On Line UPS 1KVA	nutdrv_qx	2										
+Flight Technic & International (FTUPS)	Smart On Line UPS 1KVA	nutdrv_qx	2										
+Forza Power Technologies	FX-1500LCD	blazer_usb	2	0665	5161			24.0					
+Forza Power Technologies	SL-1001	megatec_usb	2					12.0					
+FSP	Custos9X+ CU-1102TS	nutdrv_qx		0665	5161	2000		48.0	8	P01			
+FSP	EP1000	blazer_usb			5161			24.0			4000	27	100
+FSP	EP650	blazer_usb	2	0665	5161			12.0					
+FSP	Fortron UPS Champ 1000VA Tower	blazer_usb	2	0665	5161			24.0					
+FSP	Fortron UPS Champ 1000VA Tower	nutdrv_qx	2	0665	5161	1000		24.0	4	P01			
+FSP	Fortron UPS Champ 2000VA Tower	blazer_usb	2	0665	5161			48.0					
+FSP	Fortron UPS Champ 3000VA Tower	blazer_usb	2	0665	5161			72.0					
+Gama Sonic	UPS650VP	megatec						11.5					
+Gamatronic	All models with alarm interface	genericups upstype=22	5										
+Gamatronic	G-SmartCompact 2000	blazer_ser	2										
+Gamatronic	MP110/210	gamatronic	5										
+Gamatronic	MS	gamatronic	5										
+Gamatronic	MS-T	gamatronic	5										
+Gamatronic	SmartCompact UPS	fentonups											
+Gamatronic	µPS3/1	gamatronic	5										
+GE Digital Energy	EP Series	blazer_usb	2										
+GE Digital Energy	EP6000R	blazer_ser						240.0					
+GE Digital Energy	EP6000R	blazer_usb		14f0	00c9			240.0					
+GE Digital Energy	GT Series 1000/1500/2000/3000 VA Rack/Tower	blazer_ser	2										
+Geek Squad	GS1285U	newhidups	3			337		12.0			4251	6.0	100
+Gemini	UPS625/UPS1000	safenet	1										
+GoldenMate	1000VA/800W LiFePO4 (USB ID 06da:ffff)	usbhid-ups	2										
+GoldenMate	UPS 1000VA Pro (USB ID 075d:0300)	usbhid-ups	2										
+Grafenthal	PR-3000-HS	snmp-ups	3							3.2.DX520.c			
+Greencell	2000VA	nutdrv_qx	2										
+Greencell	Micropower 600	blazer_usb	2	0001	0000			12.0					
+Greencell	PowerProof 2000	nutdrv_qx	2	0001	0000	2000	1200	24	8.0				
+Gtec	AP160N-1K / AP160LCD-1K-KS / AP160N-2K / AP160LCD-2K-KS / AP160N-3K / AP160LCD-3K-KS / AP160N-6K-PDU / AP160N-10K-PDU	blazer_ser	2										
+Gtec	AP160N-1K / AP160LCD-1K-KS / AP160N-2K / AP160LCD-2K-KS / AP160N-3K / AP160LCD-3K-KS / AP160N-6K-PDU / AP160N-10K-PDU	blazer_usb	2										
+Gtec	ZP120N	nutdrv_qx with subdriver=gtec protocol=gtec	3										
+Gtec	ZP120N-10K-31-00 / ZP120N-10K-31-07 / ZP120N-10K-31-09 / ZP120N-10K-31-99 / ZP120N-20K	blazer_ser	2										
+Gtec	ZP120N-10K-31-00 / ZP120N-10K-31-07 / ZP120N-10K-31-09 / ZP120N-10K-31-99 / ZP120N-20K	blazer_usb	2										
+Gtec	ZP120N-1K / ZP120N-1KS / ZP120N-2K / ZP120N-2KS / ZP120N-3K / ZP120N-3KS	blazer_usb	2										
+Gtec	ZP120N-6K / ZP120N-6KS / ZP120N-10K-11 / ZP120N-10KS-11	blazer_usb	2										
+Guardian	IGA1500LCD	nutdrv_qx		0001	0000						1200	10	100
+Guardian	LCD 1500 AP (IGA1500LCD)	nutdrv_qx	2										
+Hikvision	DS-UPS2000	nutdrv_qx	2		5161			24.0					
+HP	PowerTrust 2997A	apcsmart	1										
+HP	R12000-3UPS	snmp-ups									4620.00	25.00	94.00
+HP	R1500 G2	bcmxcp	3			1500			6.4		1476	29.3	95
+HP	R1500 G2 INTL	usbhid-ups	3										
+HP	R1500 G3 INT	usbhid-ups		03f0	1fe0	1500		36.0			3541	11	100
+HP	R3000 XR	bcmxcp	4			2900			24.0				
+HP	R5000	bcmxcp				5000			21.7		536	73.1	99.0
+HP	R5000 / R7000	mge-shut	3										
+HP	R5000 / R7000	usbhid-ups	3										
+HP	R5500 XR	bcmxcp	4			5000					1153	45.6	99.3
+HP	R5500 XR	snmp-ups	4										
+HP	RT2200	hidups											
+HP	RT2200 G2	usbhid-ups	3	03f0	1f0a	2200		48.0					
+HP	RT3000	usbhid-ups	3	03f0	1fe5	3300	3000						
+HP	RT3000 G2	snmp-ups									7440.00	19.00	99.00
+HP	T1000 G3	bcmxcp	3										
+HP	T1000 G3	usbhid-ups	3										
+HP	T1000 INTL	usbhid-ups	3	03f0	1f08	1000		24.0					
+HP	T1500 G3	bcmxcp	3										
+HP	T1500 G3	usbhid-ups	3										
+HP	T1500 INTL	usbhid-ups	3	03f0	1f09	1500		36.0					
+HP	T500 / T750	bcmxcp_usb	3										
+HP	T750	usbhid-ups		03f0	1f06	750		24.0					
+HP	T750 G2	bcmxcp	3										
+HP	T750 G2	usbhid-ups	3										
+HP	T750 INTL	usbhid-ups	3										
+HP	Various (SNMP mode)	snmp-ups	4										
+Huawei	UPS2000-G and UPS2000-A series	huawei-ups2000	3										
+Huawei	UPS2000-G-3KRTS	huawei-ups2000				3000				P1.0-D1.0	5502	10.0	100.0
+Huawei	UPS5000-E	snmp-ups	4										
+Hunnox	HNX-850	nutdrv_qx port=auto vendorid=0001 productid=0000 protocol=hunnox langid_fix=0x0409 novendor noscanlangid	2										
+IBM	1440VA-1000W Rack HV UPS	snmp-ups								Network Management Card V6.00 01.05.0001			
+IBM	6000i	bcmxcp				6000			26.1				
+IBM	Various	mge-shut	5										
+IBM	Various	usbhid-ups	5										
+iDowell	iBox	usbhid-ups		075d	0300	257					650	33	100
+iDowell	iBox UPS	usbhid-ups	3										
+INELT	Monolith 1000LT	blazer_ser	2										
+INELT	Monolith 3000RT	blazer_ser	2					48.0					
+INELT	Monolith E1000LT-12V	nutdrv-qx		0665	5161	1000		12.0	4	P01			
+Inform	GUARD	powercom	1										
+Inform	Guard S 1500AP	blazer_ser	2										
+Inform	Informer Compact 1000-2000-3000 VA	blazer_ser	2										
+Inform	Informer Compact 1000VA	megatec						24.0					
+Inform	Informer Compact 3000VA	blazer_ser						48.0					
+Inform	Sinus SS 210	blazer_ser	2					36.0			1379	45	100
+Infosec	(various)	nutdrv_hashx	1										
+Infosec	500XP	blazer_ser	2										
+Infosec	iPEL 1000	blazer_ser	2										
+Infosec	iPEL 350	blazer_ser	2										
+Infosec	iPEL 500	blazer_ser	2										
+Infosec	iPEL 750	blazer_ser	2										
+Infosec	X2, X3, X4, E2, E3, E4	blazer_usb	2										
+Infosec	XP 1000	blazer_ser	2										
+Infosec	XP 500	blazer_usb	2										
+Infosec	XP Pro 1000	megatec						24.0					
+INVERTER	Atlantic Star T3	megatec						96.0					
+ION	F11	usbhid-ups pollonly	3										
+IPAR	Mini Energy ME 800	megatec_usb	2	ffff	0000			12.0					
+Ippon	(various)	blazer_ser	2										
+Ippon	(various)	blazer_usb	2										
+Ippon	2049878 UPS Ippon Na+ TA 1000 (white)	blazer_ser	2										
+Ippon	2049879 UPS Ippon Na+ TA 2000 (white)	blazer_ser	2										
+Ippon	2049880 UPS Ippon Na+ TA 3000 (white)	blazer_ser	2										
+Ippon	2049881 UPS Ippon Na+ TA 6K (white)	blazer_ser	2										
+Ippon	2049882 UPS Ippon Na+ TA 10K (white)	blazer_ser	2										
+Ippon	2049883 UPS Ippon Na+ RTA 1000 (white)	blazer_ser	2										
+Ippon	2049884 UPS Ippon Na+ RTA 2000 (white)	blazer_ser	2										
+Ippon	2049885 UPS Ippon Na+ RTA 3000 (white)	blazer_ser	2										
+Ippon	2049886 UPS Ippon Na+ RTA 6K (white)	blazer_ser	2										
+Ippon	2049888 UPS Ippon Na+ RTA 10K (white)	blazer_ser	2										
+Ippon	2049895 Battery for UPS Ippon NA+ TA 6/10K	blazer_ser	2										
+Ippon	2049897 Battery for UPS Ippon NA+ RTA 6/10K	blazer_ser	2										
+Ippon	2049899 Battery for UPS Ippon NA+ RTA 3000	blazer_ser	2										
+Ippon	2055083 UPS Ippon Na+ TAE 1000 (white)	blazer_ser	2										
+Ippon	2055084 UPS Ippon Na+ TAE 2000 (white)	blazer_ser	2										
+Ippon	2055085 UPS Ippon Na+ TAE 3000 (white)	blazer_ser	2										
+Ippon	2058874 Battery for UPS Ippon NA+ RTA 2000	blazer_ser	2										
+Ippon	Ampere 1000/1500/2000/3000 bl	usbhid-ups	2										
+Ippon	Back Basic 850 Euro	blazer_usb	2	0665	5161			12.0					
+Ippon	Back Comfo Pro 600/800	blazer_ser	2										
+Ippon	Back Comfo Pro 600/800	blazer_usb (experimental)	2										
+Ippon	Back Comfo Pro II 650-850-1050	blazer_usb	2	0665	5161			12.0					
+Ippon	Back Power Pro 400/500/600/700/800	blazer_ser	2										
+Ippon	Back Power Pro 400/500/600/700/800	blazer_usb (experimental)	2										
+Ippon	Back Power Pro 600	blazer_usb		0665	5161			12.0					
+Ippon	Back Power Pro II 500/600/800	usbhid-ups	2										
+Ippon	Back Power Pro II Euro 650/850	usbhid-ups	2										
+Ippon	INNOVA RT 1K/1.5K/2K/3K	blazer_usb	2										
+Ippon	Innova RT 3/1 10K/10K compact/20K	nutdrv_qx	2										
+Ippon	Innova RTB 1000/1500/2000/3000	usbhid-ups	2										
+Ippon	Innova TAE 1000	nutdrv_qx (battery_voltage_reports_one_pack override.battery.packs=12)	2										
+Ippon	Innova TB 1000/2000/3000	usbhid-ups	2										
+Ippon	Innova TBE 1000/2000/3000	usbhid-ups	2										
+Ippon	Kirpich 650/850/1050	usbhid-ups	2										
+Ippon	Na+ Frosty 1050	blazer_usb	2										
+Ippon	Na+ Frosty 1500	blazer_usb	2										
+Ippon	Na+ Frosty 2000	blazer_usb	2										
+Ippon	Na+ Frosty 650	blazer_ser	2										
+Ippon	Na+ Frosty 850	blazer_usb	2										
+Ippon	Na+ II RTA 1000	blazer_ser	2										
+Ippon	Na+ II RTA 10k	blazer_ser	2										
+Ippon	Na+ II RTA 2000	blazer_ser	2										
+Ippon	Na+ II RTA 3000	blazer_ser	2										
+Ippon	Na+ II RTA 6k	blazer_ser	2										
+Ippon	Na+ II TA 1000	blazer_ser	2										
+Ippon	Na+ II TA 10K	blazer_ser	2										
+Ippon	Na+ II TA 2000	blazer_ser	2										
+Ippon	Na+ II TA 3000	blazer_ser	2										
+Ippon	Na+ II TA 6K	blazer_ser	2										
+Ippon	Na+ II TAE 1000	blazer_ser	2										
+Ippon	Na+ II TAE 2000	blazer_ser	2										
+Ippon	Na+ II TAE 3000	blazer_ser	2										
+Ippon	Pacific 1000/2000/3000	usbhid-ups	2										
+Ippon	Smart Power Pro 1000/1400/2000	blazer_ser	2										
+Ippon	Smart Power Pro 1000/1400/2000	blazer_usb (experimental)	2										
+Ippon	Smart Power Pro II 1200	usbhid-ups		06da	ffff						4520	5	100
+Ippon	Smart Power Pro II 1200/1600/2200	usbhid-ups	2										
+Ippon	Smart Power Pro II Euro 1200/1600/2200	usbhid-ups	2										
+Ippon	Smart Winner 750/1000/1500/2000/3000	blazer_ser	2										
+Ippon	Smart Winner 750/1000/1500/2000/3000	blazer_usb (experimental)	2										
+Jageson Technology	Jasuny USPS	genericups upstype=4	1										
+JAWAN	JW-UPSLC02	blazer_usb	2	0665	5161			12.0					
+Kanji	800 VA	nutdrv_atcl_usb	1	0001	0000								
+Kebo	1200D 'D Series'	megatec	2					24.0					
+Kebo	UPS-1000D	blazer_usb		0001	0000			24.0					
+Kebo	UPS-1000D (UPS-1000VA)	blazer_usb langid_fix=0x4095 subdriver=krauler	2										
+Kebo	UPS-650VA	megatec_usb	2					12.0					
+KOLFF	BLACK NOVA 1K/1.5K/2K/3K/6K/10K RACK	blazer_usb	2										
+KOLFF	BLACK NOVA 1K/1.5K/2K/3K/6K/10K XL RACK	blazer_usb	2										
+KOLFF	BLACK NOVA 1K/2K/3K/6K/10K/20K TOWER	blazer_usb	2										
+KOLFF	BLACK NOVA 1K/2K/3K/6K/10K/20K XL TOWER	blazer_usb	2										
+Konig	CMP1200	blazer_ser						23.5					
+Krauler	UP-D1200VA	blazer_usb	2										
+Krauler	UP-M500VA	blazer_usb	2										
+Lacerda	New Orion 800VA	blazer_usb	2										
+LDLC	UPS-1200D	blazer_usb langid_fix=0x4095	2										
+Legrand	Daker DK	nutdrv_qx	2										
+Legrand	Daker DK	nutdrv_qx	2										
+Legrand	Daker DK Plus	nutdrv_qx	2										
+Legrand	Daker DK Plus	nutdrv_qx	2										
+Legrand	Keor Line RT	nutdrv_qx	2										
+Legrand	Keor Line RT	nutdrv_qx	2										
+Legrand	Keor LP	nutdrv_qx	2										
+Legrand	Keor Multiplug	blazer_usb	2	0665	5161			12.0					
+Legrand	Keor Multiplug	nutdrv_qx	2	0665	5161			12.0		PMV			
+Legrand	Keor PDU	usbhid-ups	3										
+Legrand	Keor PDU 800	usbhid-ups		1cb0	0038		480	12			1620	32	100
+Legrand	Keor S	nutdrv_qx	2										
+Legrand	Keor S	nutdrv_qx	2										
+Legrand	Keor SP	usbhid-ups	3										
+Legrand	Keor SPX	nutdrv_qx	2										
+Legrand	Megaline 10000 /2	metasys	4										
+Legrand	Megaline 1250	metasys	4										
+Legrand	Megaline 2500	metasys	4										
+Legrand	Megaline 3750	metasys	4										
+Legrand	Megaline 5000	metasys	4										
+Legrand	Megaline 5000 /2	metasys	4										
+Legrand	Megaline 6250 /2	metasys	4										
+Legrand	Megaline 7500 /2	metasys	4										
+Legrand	Megaline 8750 /2	metasys	4										
+Legrand	Niky	nutdrv_qx	2										
+Legrand	Niky	nutdrv_qx	2										
+Legrand	Niky S	nutdrv_qx	2										
+Legrand	Niky S	nutdrv_qx	2										
+Legrand	WHAD 1000	metasys	4										
+Legrand	WHAD 1250	metasys	4										
+Legrand	WHAD 1500	metasys	4										
+Legrand	WHAD 2000	metasys	4										
+Legrand	WHAD 2500	metasys	4										
+Legrand	WHAD 800	metasys	4										
+Legrand	WHAD CAB 1250	metasys	4										
+Legrand	WHAD CAB 2500	metasys	4										
+Legrand	WHAD HE 1000	metasys	4										
+Legrand	WHAD HE 1500	metasys	4										
+Legrand	WHAD HE 800	metasys	4										
+Lestar	MD-800E	blazer_ser	2										
+Lexis	X-Power Tigra 1kVA	blazer_ser	2					36.0					
+Liebert	GXE 1-3kVA	liebert-gxe (experimental)	4										
+Liebert	GXT2-1000RT230	liebert-esp2				1000		55.2			9480	16	100
+Liebert	GXT2-1500RT120	snmp-ups								5.000.0			
+Liebert	GXT2-3000RT230	liebert-esp2	1			3000		828.0			660	57	90
+Liebert	GXT3	liebert											
+Liebert	GXT3	usbhid-ups		10af	0008			72.0					
+Liebert	GXT4-1500RT120	usbhid-ups	3	10af	0000			48					
+Liebert	GXT5 (Vertiv, 10af:1000)	usbhid-ups	3										
+Liebert	ITON 600VA	blazer_ser	2										
+Liebert	NXe 20kVA	liebert-esp2				20000							
+Liebert	PowerSure Personal XT	usbhid-ups	3	06da	ffff			12			600	25	100
+Liebert	PowerSure PSA	usbhid-ups	3										
+Liebert	PowerSure PSA 500	hidups	3										
+Liebert	PowerSure PSA 500	liebert	3										
+Liebert	PowerSure PSA 500	usbhid-ups	3	10af	0001			12.0					
+Liebert	PowerSure PSA 500MT3-230U	usbhid-ups	3	10af	0001			12.0					
+Liebert	PowerSure PSA 650	usbhid-ups		10af	0001	650		12			1552	27	100
+Liebert	PowerSure PSI 1440	usbhid-ups	3										
+Liebert	PSA	usbhid-ups		10af	0001			12.0					
+Liebert	PSA 1500	usbhid-ups		10af	0001			24.000000					
+Liebert	PSA1500	blazer_usb		ffff	0000			24.0					
+Liebert	PSI5	usbhid-ups		10af	0002			24			12600	6	100
+Liebert	PSI5-750MT120 (with IS-UNITY-DP SNMP card)	snmp-ups	3										
+Liebert	PSI5-800RT120	usbhid-ups	3										
+Liebert	PSP	usbhid-ups		10af	0001			12.0					
+Liebert	UPStation GXT2	liebert	5										
+Lyonn	CTB-1200	blazer_usb	2	0665	5161			24.0					
+Lyonn	CTB-800V	nutdrv_qx	2										
+Masterguard	(various)	masterguard	1										
+MasterPower	MF-UPS650VA	usbhid-ups	3										
+Maxxtro	UPS 600 VA	blazer_ser	2										
+Mean Well	NTU Series	meanwell_ntu	2										
+Mecer	ME-1000-WTU	blazer_usb	2	0665	5161			36.0					
+Mecer	ME-1000-WTU	nutdrv_qx	2	0665	5161	1000		36.0	4	P01			
+Mecer	ME-2000	blazer_ser	2										
+Meta System	ally HF 1000	metasys	4										
+Meta System	ally HF 1250	metasys	4										
+Meta System	ally HF 1600	metasys	4										
+Meta System	ally HF 2000	metasys	4										
+Meta System	ally HF 2500	metasys	4										
+Meta System	ally HF 800	metasys	4										
+Meta System	DHEA 1000	metasys	4										
+Meta System	DHEA 1500	metasys	4										
+Meta System	ECO 305	metasys	4										
+Meta System	ECO 308	metasys	4										
+Meta System	ECO 311	metasys	4										
+Meta System	ECO 511	metasys	4										
+Meta System	ECO 516	metasys	4										
+Meta System	ECO 519	metasys	4										
+Meta System	ECO 522	metasys	4										
+Meta System	ECO Network 1000	metasys	4										
+Meta System	ECO Network 1050	metasys	4										
+Meta System	ECO Network 1500	metasys	4										
+Meta System	ECO Network 1800	metasys	4										
+Meta System	ECO Network 2000	metasys	4										
+Meta System	ECO Network 2100	metasys	4										
+Meta System	ECO Network 2500	metasys	4										
+Meta System	ECO Network 3000	metasys	4										
+Meta System	ECO Network 750	metasys	4										
+Meta System	HF Line	metasys	4										
+Meta System	HF Line /2	metasys	4										
+Meta System	HF Millennium 810	metasys	4										
+Meta System	HF Millennium 820	metasys	4										
+Meta System	HF TOP Line 910	metasys	4										
+Meta System	HF TOP Line 920	metasys	4										
+Meta System	HF TOP Line 930	metasys	4										
+Meta System	HF TOP Line 940	metasys	4										
+Meta System	HF TOP Line 950	metasys	4										
+Meta System	HF TOP Line 960	metasys	4										
+Meta System	HF TOP Line 970	metasys	4										
+Meta System	HF TOP Line 980	metasys	4										
+Meta System	Megaline 10000	metasys	4										
+Meta System	Megaline 1250	metasys	4										
+Meta System	Megaline 2500	metasys	4										
+Meta System	Megaline 3750	metasys	4										
+Meta System	Megaline 5000	metasys	4										
+Meta System	Megaline 6250	metasys	4										
+Meta System	Megaline 7500	metasys	4										
+Meta System	Megaline 8750	metasys	4										
+MGE Office Protection Systems	Comet EX RT (SNMP)	snmp-ups (experimental)	5										
+MGE Office Protection Systems	Comet EX RT (XML/HTTP)	netxml-ups (experimental)	5										
+MGE Office Protection Systems	Comet EX RT 1:1 7/11 kVA	mge-shut	5										
+MGE Office Protection Systems	Comet EX RT 3:1 5/7/11 kVA	mge-shut	5										
+MGE Office Protection Systems	Ellipse ASR USBS 600/750/1000/1500 VA	mge-shut	5										
+MGE Office Protection Systems	Ellipse ASR USBS 600/750/1000/1500 VA	usbhid-ups	5										
+MGE Office Protection Systems	Ellipse MAX USBS 600/850/1100/1500 VA	mge-shut	5										
+MGE Office Protection Systems	Ellipse MAX USBS 600/850/1100/1500 VA	usbhid-ups	5										
+MGE Office Protection Systems	Evolution 650/850/1150/1550/2000 VA	mge-shut	5										
+MGE Office Protection Systems	Evolution 650/850/1150/1550/2000 VA	usbhid-ups	5										
+MGE Office Protection Systems	Evolution S 1250/1750/2500/3000 VA	mge-shut	5										
+MGE Office Protection Systems	Evolution S 1250/1750/2500/3000 VA	usbhid-ups	5										
+MGE Office Protection Systems	Protection Center 500/675 VA	usbhid-ups	5										
+MGE Office Protection Systems	Protection Station 500/650/800 VA	usbhid-ups	5										
+MGE Office Protection Systems	Pulsar 700/1000/1500 VA	mge-shut	5										
+MGE Office Protection Systems	Pulsar 700/1000/1500 VA	usbhid-ups	5										
+MGE Office Protection Systems	Pulsar M 2200/3000 VA	mge-shut	5										
+MGE Office Protection Systems	Pulsar M 2200/3000 VA	usbhid-ups	5										
+MGE Office Protection Systems	Pulsar MX 5/8/10/15/20 kVA	mge-shut	5										
+MGE Office Protection Systems	Pulsar MX 5/8/10/15/20 kVA	usbhid-ups	5										
+MGE Office Protection Systems	various models (SNMP mode)	snmp-ups (experimental)	5										
+MGE Office Protection Systems	various models (SNMP mode)	snmp-ups (experimental)	5										
+MGE Office Protection Systems	various models (XML/HTTP mode)	netxml-ups (experimental)	5										
+MGE Office Protection Systems	various models (XML/HTTP mode)	netxml-ups (experimental)	5										
+MGE UPS SYSTEMS	Comet / Galaxy (Serial)	mge-shut	5										
+MGE UPS SYSTEMS	Comet / Galaxy (Serial)	mge-utalk	5										
+MGE UPS SYSTEMS	Comet / Galaxy (USB)	usbhid-ups	5										
+MGE UPS SYSTEMS	Comet EX RT	mge-shut	5										
+MGE UPS SYSTEMS	Comet EX RT	usbhid-ups	5										
+MGE UPS SYSTEMS	Comet EX RT 3:1	mge-shut	5										
+MGE UPS SYSTEMS	Comet EX RT 3:1	usbhid-ups	5										
+MGE UPS SYSTEMS	Comet EXtreme	mge-utalk	5										
+MGE UPS SYSTEMS	Comet S31	mge-utalk											
+MGE UPS SYSTEMS	Ellipse 1000	newhidups				1000					1421	22	91
+MGE UPS SYSTEMS	Ellipse 1200 USBS	mge-shut				1200					01715	12	100
+MGE UPS SYSTEMS	Ellipse 1500 USB	usbhid-ups		0463	ffff	1500							
+MGE UPS SYSTEMS	Ellipse 750 USBS	mge-shut				750					1331	8	100
+MGE UPS SYSTEMS	Ellipse 800	mge-shut				800							
+MGE UPS SYSTEMS	Ellipse 800 USBS	mge-shut				800					01406	26	82
+MGE UPS SYSTEMS	Ellipse MAX 1100	mge-shut	5										
+MGE UPS SYSTEMS	Ellipse MAX 1100	usbhid-ups	5										
+MGE UPS SYSTEMS	Ellipse MAX 1500	mge-shut	5										
+MGE UPS SYSTEMS	Ellipse MAX 1500	usbhid-ups	5										
+MGE UPS SYSTEMS	Ellipse MAX 600	mge-shut	5										
+MGE UPS SYSTEMS	Ellipse MAX 600	usbhid-ups	5										
+MGE UPS SYSTEMS	Ellipse MAX 850	mge-shut	5										
+MGE UPS SYSTEMS	Ellipse MAX 850	usbhid-ups	5										
+MGE UPS SYSTEMS	Ellipse Office 1000	mge-shut	5										
+MGE UPS SYSTEMS	Ellipse Office 1000	usbhid-ups	5										
+MGE UPS SYSTEMS	Ellipse Office 1500	mge-shut	5										
+MGE UPS SYSTEMS	Ellipse Office 1500	usbhid-ups	5										
+MGE UPS SYSTEMS	Ellipse Office 600	mge-shut	5										
+MGE UPS SYSTEMS	Ellipse Office 600	usbhid-ups	5										
+MGE UPS SYSTEMS	Ellipse Office 750	mge-shut	5										
+MGE UPS SYSTEMS	Ellipse Office 750	usbhid-ups	5										
+MGE UPS SYSTEMS	Evolution 1150	mge-shut	5										
+MGE UPS SYSTEMS	Evolution 1150	usbhid-ups	5										
+MGE UPS SYSTEMS	Evolution 1550	mge-shut	5										
+MGE UPS SYSTEMS	Evolution 1550	usbhid-ups	5										
+MGE UPS SYSTEMS	Evolution 2000	mge-shut	5										
+MGE UPS SYSTEMS	Evolution 2000	usbhid-ups	5										
+MGE UPS SYSTEMS	Evolution 650	mge-shut	5			650					1200	20	100
+MGE UPS SYSTEMS	Evolution 650	newhidups	5			650					1200	21	100
+MGE UPS SYSTEMS	Evolution 850	newhidups	5			850					1312	17	59
+MGE UPS SYSTEMS	Evolution 850	usbhid-ups	5	0463	ffff	850					2775	15	100
+MGE UPS SYSTEMS	Evolution S 1250	mge-shut	5										
+MGE UPS SYSTEMS	Evolution S 1250	usbhid-ups	5										
+MGE UPS SYSTEMS	Evolution S 1750	mge-shut	5										
+MGE UPS SYSTEMS	Evolution S 1750	usbhid-ups	5										
+MGE UPS SYSTEMS	Evolution S 2500	mge-shut	5										
+MGE UPS SYSTEMS	Evolution S 2500	usbhid-ups	5										
+MGE UPS SYSTEMS	Evolution S 3000	mge-shut	5										
+MGE UPS SYSTEMS	Evolution S 3000	usbhid-ups	5										
+MGE UPS SYSTEMS	NOVA AVR 1100 Serial	mge-shut	5										
+MGE UPS SYSTEMS	Nova AVR 1100 USB	newhidups	5			1100					1000	39	100
+MGE UPS SYSTEMS	NOVA AVR 600 Serial	mge-shut	5										
+MGE UPS SYSTEMS	NOVA AVR 600 USB	usbhid-ups	5										
+MGE UPS SYSTEMS	Protection Center 420	usbhid-ups	5										
+MGE UPS SYSTEMS	Protection Center 500	usbhid-ups	5										
+MGE UPS SYSTEMS	Protection Center 675	usbhid-ups	5	0463	ffff	670					2281	12	100
+MGE UPS SYSTEMS	Pulsar (SNMP mode)	snmp-ups (experimental)	5										
+MGE UPS SYSTEMS	Pulsar (SNMP)	snmp-ups (experimental)	5										
+MGE UPS SYSTEMS	Pulsar (XML/HTTP mode)	netxml-ups (experimental)	5										
+MGE UPS SYSTEMS	Pulsar / Comet / Galaxy (SNMP)	snmp-ups (experimental)	5										
+MGE UPS SYSTEMS	Pulsar / Comet / Galaxy (SNMP)	snmp-ups (experimental)	5										
+MGE UPS SYSTEMS	Pulsar 1000	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar 1000	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar 1000 RT2U	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar 1000 RT2U	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar 1500	mge-shut	5	0463	ffff	1500	1350				3000	9	100
+MGE UPS SYSTEMS	Pulsar 1500	usbhid-ups	5	0463	ffff	1500	1350				1962	19	100
+MGE UPS SYSTEMS	Pulsar 1500 RT2U	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar 1500 RT2U	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar 700	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar 700	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar Ellipse Premium 800	mge-shut				800					456	40	100
+MGE UPS SYSTEMS	Pulsar Ellipse Premium 800	newmge-shut		0463	ffff	800					456	42	100
+MGE UPS SYSTEMS	Pulsar Ellipse Premium S	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar Ellipse Premium USB	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar Ellipse Premium USBS	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar Ellipse Premium USBS	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar Ellipse S	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar Ellipse USB	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar Ellipse USBS	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar Ellipse USBS	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar ES+	mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar Esprit	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar ESV	mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar ESV+	mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar Evolution	mge-shut or mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar Evolution	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar Evolution 2200	mge-utalk						072.0			01480	034.0	100.0
+MGE UPS SYSTEMS	Pulsar Evolution 3000	mge-shut				3000					5400	10	100
+MGE UPS SYSTEMS	Pulsar Evolution 3000	mge-utalk						072.0			00876	049.0	100.0
+MGE UPS SYSTEMS	Pulsar Evolution 3000	usbhid-ups		0463	ffff	3000	2000		13.04		5400	10	100
+MGE UPS SYSTEMS	Pulsar Evolution 500	usbhid-ups		0463	ffff	500	350		4.16		2575	14	100
+MGE UPS SYSTEMS	Pulsar Evolution 800	mge-shut				800					02025	21	100
+MGE UPS SYSTEMS	Pulsar Evolution 800 Tower UPS	mge-shut				800					02175	20	100
+MGE UPS SYSTEMS	Pulsar EX	mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar EXL	mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar EXtreme	mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar EXtreme 1000C	mge-shut				1000					03979	10	82
+MGE UPS SYSTEMS	Pulsar EXtreme 1500C	mge-shut				1500					05760	26	78
+MGE UPS SYSTEMS	Pulsar EXtreme 700C	mge-utalk						024.0			00768	052.0	100.0
+MGE UPS SYSTEMS	Pulsar EXtreme C	mge-shut or mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar EXtreme C / EX RT	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar M 2200	newhidups	5			2200					1923	16	100
+MGE UPS SYSTEMS	Pulsar M 3000	newhidups	5			3000					1764	67	100
+MGE UPS SYSTEMS	Pulsar M 3000	usbhid-ups	5	0463	ffff	3000	2700						
+MGE UPS SYSTEMS	Pulsar M 3000 XL	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar M 3000 XL	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar MX 4000 RT	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar MX 4000 RT	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar MX 5000 RT	mge-shut	5										
+MGE UPS SYSTEMS	Pulsar MX 5000 RT	usbhid-ups	5										
+MGE UPS SYSTEMS	Pulsar PSX	mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar SV	mge-utalk	5										
+MGE UPS SYSTEMS	Pulsar SX	mge-utalk	5										
+MGE UPS SYSTEMS	UM-Link (SNMP)	snmp-ups (experimental)	5										
+MGE UPS SYSTEMS	various models (SNMP mode)	snmp-ups (experimental)	5										
+MGE UPS SYSTEMS	various models (XML/HTTP mode)	netxml-ups (experimental)	5										
+MicroDowell	B-Box BP 1000	powerpanel	1			1000	700	12					
+MicroDowell	B-Box BP 50	cpsups				500							
+MicroDowell	B-Box BP 50	powerpanel				500	330	12					
+MicroDowell	B-Box LP 500	genericups	1										
+MicroDowell	B.Box BP  500	powerpanel	1										
+MicroDowell	B.Box BP  750	powerpanel	1										
+MicroDowell	B.Box BP 1500	powerpanel	1										
+MicroDowell	Enterprise B.8	usbhid-ups	2										
+MicroDowell	Enterprise B10	microdowell	5										
+MicroDowell	Enterprise B8	microdowell	5										
+MicroDowell	Enterprise HiBox ST	microdowell	5										
+MicroDowell	Enterprise N11	microdowell	5										
+MicroDowell	Enterprise N15	microdowell	5										
+MicroDowell	Enterprise N20	microdowell	5										
+MicroDowell	Enterprise N22	microdowell	5										
+MicroDowell	Enterprise N30	microdowell	5										
+MicroDowell	Enterprise N40	microdowell	5										
+MicroDowell	Enterprise N50	microdowell	5										
+MicroDowell	Enterprise N60	microdowell	5										
+MicroDowell	Enterprise N8	microdowell	5										
+Microline	C-Lion Innova Combo 10K/20K (3/1)	blazer_usb	2										
+Microline	C-Lion Innova RT 2K/3K	blazer_usb	2										
+Microline	C-Lion Innova RT 6K/10K (Parallel)	blazer_usb	2										
+Microline	C-Lion Innova Tower 6K/10K	blazer_usb	2										
+Micropower	LCD 1000	blazer_usb	2	0001	0000			24.0					
+Microsol	Rhino 10.0	rhino	5										
+Microsol	Rhino 20.0	rhino	5										
+Microsol	Rhino 6.0	rhino	5										
+Microsol	Rhino 7.5	rhino	5										
+Microsol	Solis 1.0	solis	4										
+Microsol	Solis 1.5	solis	4										
+Microsol	Solis 2.0	solis	4										
+Microsol	Solis 3.0	solis	4										
+Microtek	GI3KL 3000VA Online	nutdrv_qx (USB ID 0665:5161)	2										
+Mini-Box.Com	OPEN-UPS	usbhid-ups		04d8	d004								
+Mini-Box.Com	OpenUPS2	usbhid-ups		04d8	d005								
+Minibox	openUPS Intelligent UPS	usbhid-ups	5										
+Minuteman	Entrust ETR1500LCD	usbhid-ups	3										
+Must	EP2000Pro	must_ep2000pro	4										
+Mustek	PowerMust	blazer_usb	2	0665	5161			12.0					
+Mustek	PowerMust	megatec_usb	2					12.0					
+Mustek	Powermust 1000VA USB	blazer_usb		0665	5161			24.0					
+Mustek	Powermust 1000VA USB	megatec						24.0					
+Mustek	PowerMust 1060	blazer_usb		0665	5161								
+Mustek	PowerMust 3000 NetGuard RM	megatec						96.0					
+Mustek	PowerMust 424 / 636 / 848	blazer_usb	2										
+Mustek	PowerMust 600VA USB	megatec						12.0					
+Mustek	PowerMust 848	megatec_usb						12.0					
+Mustek	Powermust Office 650	blazer_usb	2										
+Mustek	PowerMust USV 2000VA	mustek											
+Mustek	Various	blazer_ser	2										
+Mustek	Yukai PowerMust	blazer_usb	2										
+N-Power	MEV-3000LT	blazer_ser						96.0					
+N-Power	MV-1000LT	megatec						36.0					
+NetVision	U4BC02CB00NY100	snmp-ups	3										
+Neus	400va / 600va	blazer_ser	2										
+Nexxtech	6118507 650VA	blazer_usb		0001	0000			12.0					
+NHS Sistemas de Energia	Expert C Online 10000	gamatronic	5										
+NHS Sistemas de Energia	Expert C Online 6000	gamatronic	5										
+NHS Sistemas de Energia	Expert C Online 8000	gamatronic	5			08000							
+NHS Sistemas de Energia	Expert S Online 10000	gamatronic	5										
+NHS Sistemas de Energia	Expert S Online 10000	gamatronic	5										
+NHS Sistemas de Energia	Expert S Online 6000	gamatronic	5										
+NHS Sistemas de Energia	Expert S Online 8000	gamatronic	5										
+NHS Sistemas de Energia	Laser Senoidal 5000VA	gamatronic	5										
+NHS Sistemas Eletronicos LTDA	COMPACT PLUS 2	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	COMPACT PLUS II MAX 1400VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	COMPACT PLUS RACK 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	COMPACT PLUS SENOIDAL 1000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	COMPACT PLUS SENOIDAL 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	COMPACT PLUS SENOIDAL 700VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	EXPERT ONLINE 10000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	EXPERT ONLINE 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER 2600VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER 2600VA 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER 2600VA ISOLADOR 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER 3300VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER 3300VA 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER EXT 3300VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ON-LINE	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 10000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 12000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 3000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 3750VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 3750VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 4000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 5000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 5000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 5000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 6000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 6000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 7500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE 8000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE BIFASICO 10000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE BIFASICO 4000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE BIFASICO 5000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE BIFASICO 6000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER ONLINE BIFASICO 7500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER PRIME ONLINE 2200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER PRIME SENOIDAL 3200VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER PRIME SENOIDAL ISOLADOR 2000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER SENOIDAL 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER SENOIDAL 2600VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER SENOIDAL 3000VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER SENOIDAL 3300VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER SENOIDAL 3500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER SENOIDAL 3500VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER SENOIDAL 4200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER SENOIDAL 4200VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	LASER SENOIDAL 5000VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	MINI 2	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	MINI SENOIDAL 500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS AUTONOMY PDV 4T	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS AUTONOMY PDV 8T	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS COMPACT PLUS	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS COMPACT PLUS 1200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS COMPACT PLUS 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS COMPACT PLUS EXTENDIDO 1500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS COMPACT PLUS RACK	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS COMPACT PLUS RACK 1200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS COMPACT PLUS SENOIDAL	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS LASER 2600VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS LASER 2600VA ISOLADOR	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS LASER 3300VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS LASER ON-LINE	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS LASER SENOIDAL	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS MINI 120	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS MINI BIVOLT	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS MINI EXT	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS MINI MAX	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS MINI ST	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS PDV 1400VA S 8T GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS PDV 1400VA S GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS PDV RACK 1500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS PREMIUM 1500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS PREMIUM 2200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS PREMIUM PDV	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS PREMIUM PDV SENOIDAL	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS PREMIUM SENOIDAL	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	NHS UNKNOWN	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PDV 600	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PDV ONLINE 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PDV SENOIDAL 1000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PDV SENOIDAL 1500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PDV SENOIDAL ISOLADOR 1000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PDV SENOIDAL ISOLADOR 1500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PDV SENOIDAL ISOLADOR 1500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PDV SENOIDAL ISOLADOR 700VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM 1500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM 1500VA 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM 2200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM 2200VA 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM ONLINE 1200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM ONLINE 1500VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM ONLINE 2000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM ONLINE 2000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM ONLINE 2000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM ONLINE 3000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM PDV 1200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM PDV 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM PDV 3000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM PDV MAX 2200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM PDV SENOIDAL 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM RACK ONLINE 2200VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM RACK ONLINE 3000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM SENOIDAL 2000VA	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM SENOIDAL 2003	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM SENOIDAL 2200VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM SENOIDAL 2200VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM SENOIDAL 2400VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM SENOIDAL 2400VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	PREMIUM SENOIDAL 3000VA GII	nhs_ser	2										
+NHS Sistemas Eletronicos LTDA	QUAD_COM 80A	nhs_ser	2										
+Nitram	Elite 2002	genericups upstype=16	1										
+Nitram	Elite 2005	powerpanel	1										
+Nitram	Elite 500	genericups upstype=8	1										
+nJoy	Aten PRO 3000	snmp-ups	3										
+nJoy	Keen-600	blazer_ser	2										
+nJoy	Keen-600	nutdrv_qx	2										
+Novex	NUPS-650	blazer_usb	1	0001	0000			11.5					
+NUMERIC	2000 Plus	blazer_ser						36.0					
+NUMERIC	2000 Plus	megatec						36.0					
+NUMERIC	3000 SW	blazer_ser	2					72.0					
+NUMERIC	Digital 800 Plus	blazer_usb	2	0665	5161			12.0					
+NUT	all supported NUT devices, through remote upsd	dummy-ups	5										
+NUT	Simulated devices	dummy-ups	5										
+OMRON	BL100T	nutdrv_qx port=auto vendorid=0590 productid=00cd protocol=omron subdriver=omron	4										
+OMRON	BL50T	nutdrv_qx port=auto vendorid=0590 productid=00cb protocol=omron subdriver=omron	4										
+OMRON	BL75T	nutdrv_qx port=auto vendorid=0590 productid=00cc protocol=omron subdriver=omron	4										
+OMRON	BN100S	nutdrv_qx port=auto vendorid=0590 productid=0070 protocol=omron subdriver=omron	4										
+OMRON	BN100T	nutdrv_qx port=auto vendorid=0590 productid=00b6 protocol=omron subdriver=omron	4										
+OMRON	BN150R	nutdrv_qx port=auto vendorid=0590 productid=00ae protocol=omron subdriver=omron	4										
+OMRON	BN150S	nutdrv_qx port=auto vendorid=0590 productid=0071 protocol=omron subdriver=omron	4										
+OMRON	BN150T	nutdrv_qx port=auto vendorid=0590 productid=00b7 protocol=omron subdriver=omron	4										
+OMRON	BN220S	nutdrv_qx port=auto vendorid=0590 productid=0072 protocol=omron subdriver=omron	4										
+OMRON	BN220T	nutdrv_qx port=auto vendorid=0590 productid=00b8 protocol=omron subdriver=omron	4										
+OMRON	BN300R	nutdrv_qx port=auto vendorid=0590 productid=00af protocol=omron subdriver=omron	4										
+OMRON	BN300S	nutdrv_qx port=auto vendorid=0590 productid=0073 protocol=omron subdriver=omron	4										
+OMRON	BN300T	nutdrv_qx port=auto vendorid=0590 productid=00b9 protocol=omron subdriver=omron	4										
+OMRON	BN50S	nutdrv_qx port=auto vendorid=0590 productid=006e protocol=omron subdriver=omron	4										
+OMRON	BN50T	nutdrv_qx port=auto vendorid=0590 productid=00b4 protocol=omron subdriver=omron	4										
+OMRON	BN75R	nutdrv_qx port=auto vendorid=0590 productid=00ad protocol=omron subdriver=omron	4										
+OMRON	BN75S	nutdrv_qx port=auto vendorid=0590 productid=006f protocol=omron subdriver=omron	4										
+OMRON	BN75T	nutdrv_qx port=auto vendorid=0590 productid=00b5 protocol=omron subdriver=omron	4										
+OMRON	BU1002SW	nutdrv_qx port=auto vendorid=0590 productid=006b protocol=omron subdriver=omron	4										
+OMRON	BU100RW	nutdrv_qx port=auto vendorid=0590 productid=0075 protocol=omron subdriver=omron	4										
+OMRON	BU150R	nutdrv_qx port=auto vendorid=0590 productid=00c7 protocol=omron subdriver=omron	4										
+OMRON	BU200RW	nutdrv_qx port=auto vendorid=0590 productid=0076 protocol=omron subdriver=omron	4										
+OMRON	BU3002SW	nutdrv_qx port=auto vendorid=0590 productid=006c protocol=omron subdriver=omron	4										
+OMRON	BU300RW	nutdrv_qx port=auto vendorid=0590 productid=0077 protocol=omron subdriver=omron	4										
+OMRON	BU50T	nutdrv_qx port=auto vendorid=0590 productid=00c5 protocol=omron subdriver=omron	4										
+OMRON	BU75RW	nutdrv_qx port=auto vendorid=0590 productid=0083 protocol=omron subdriver=omron	4										
+OMRON	BU75T	nutdrv_qx port=auto vendorid=0590 productid=00c6 protocol=omron subdriver=omron	4										
+OMRON	BW100T	nutdrv_qx port=auto vendorid=0590 productid=00d1 protocol=omron subdriver=omron	4										
+OMRON	BW100TW	nutdrv_qx port=auto vendorid=0590 productid=00d3 protocol=omron subdriver=omron	4										
+OMRON	BW120T	nutdrv_qx port=auto vendorid=0590 productid=00d2 protocol=omron subdriver=omron	4										
+OMRON	BW40T	nutdrv_qx port=auto vendorid=0590 productid=00cf protocol=omron subdriver=omron	4										
+OMRON	BW55T	nutdrv_qx	4	0590	00d0	550	340	24		1.04	1860	23	100.0
+OMRON	BX35F	nutdrv_qx port=auto vendorid=0590 productid=0058 protocol=omron subdriver=omron	4										
+OMRON	BX50F	nutdrv_qx port=auto vendorid=0590 productid=0057 protocol=omron subdriver=omron	4										
+OMRON	BY120S	nutdrv_qx port=auto vendorid=0590 productid=00a3 protocol=omron subdriver=omron	4										
+OMRON	BY35S	nutdrv_qx port=auto vendorid=0590 productid=0080 protocol=omron subdriver=omron	4										
+OMRON	BY50FW	nutdrv_qx port=auto vendorid=0590 productid=0065 protocol=omron subdriver=omron	4										
+OMRON	BY50S	nutdrv_qx	4	0590	0081	500	300	12		1.08			
+OMRON	BY75SW	nutdrv_qx port=auto vendorid=0590 productid=0066 protocol=omron subdriver=omron	4										
+OMRON	BY80S	nutdrv_qx port=auto vendorid=0590 productid=00a1 protocol=omron subdriver=omron	4										
+OMRON	BZ35LT2	nutdrv_qx port=auto vendorid=0590 productid=0086 protocol=omron subdriver=omron	4										
+OMRON	BZ35T	nutdrv_qx port=auto vendorid=0590 productid=0050 protocol=omron subdriver=omron	4										
+OMRON	BZ50LT	nutdrv_qx port=auto vendorid=0590 productid=004f protocol=omron subdriver=omron	4										
+OMRON	BZ50LT2	nutdrv_qx port=auto vendorid=0590 productid=0087 protocol=omron subdriver=omron	4										
+OMRON	BZ50T	nutdrv_qx port=auto vendorid=0590 productid=004b protocol=omron subdriver=omron	4										
+Oneac	EG Series	oneac	1										
+Oneac	ON1000	oneac	1										
+Oneac	ON1000XAU	oneac	1										
+Oneac	ON1000XIU	oneac	1										
+Oneac	ON1300	oneac	1										
+Oneac	ON1500	oneac	1										
+Oneac	ON1500XAU	oneac	1										
+Oneac	ON1500XIU	oneac	1										
+Oneac	ON2000	oneac	1										
+Oneac	ON2000XAU	oneac	1										
+Oneac	ON2000XIU	oneac	1										
+Oneac	ON400	oneac	1										
+Oneac	ON600	oneac	1										
+Oneac	ON700	oneac	1										
+Oneac	ON700XAU	oneac	1										
+Oneac	ON700XIU	oneac	1										
+Oneac	ON900	oneac	1										
+Online	P-Series	genericups upstype=14	1										
+Online	Xanto S3000R	fentonups											
+Online	Xanto S3000R	megatec											
+Online	Xanto S700	nutdrv_qx	2					24.00					
+Online	Yunto YQ450	blazer_usb	2	06da	0002								
+Online	Yunto YQ450	megatec_usb	2										
+Online	Zinto A	blazer_usb	2										
+Online	Zinto A 1000	blazer_usb		06da	0601			24.0					
+Online	Zinto D	optiups	1										
+OnLite	AQUA	blazer_ser	2										
+Opti-UPS	Power Series	blazer_usb	1										
+Opti-UPS	Power Series	optiups	1										
+Opti-UPS	PowerES	optiups	1										
+OptiUPS	PS-1440RM	optiups											
+OptiUPS	PS1500E	blazer_usb		0665	5161			24.0					
+OptiUPS	VS 575C	powercom	1										
+Orvaldi Power Protection	750 / 900SP	blazer_usb	2										
+Orvaldi Power Protection	750SP	blazer_usb		0665	5161			12.0					
+Orvaldi Power Protection	various	blazer_ser	2										
+Phasak	400VA / 600VA	blazer_ser	2										
+Phasak	9465 or P6N	nutdrv_qx	2										
+Phoenix Technologies	PH1200UPSB	bestups						12					
+PhoenixContact	QUINT-UPS/24DC	phoenixcontact_modbus	4										
+PiJuice	PiJuice HAT	pijuice	5										
+PiJuice	PiJuice Zero pHAT	pijuice	5										
+Plexus	1000VA Pro	blazer_usb	2										
+Plexus	500VA	megatec_usb	2					11.5					
+Plexus	800 VA	nutdrv_atcl_usb	1										
+Plexus	UPS 1000V	megatec_usb						23.5					
+Power Shield	Centurion 2000	blazer_usb		0665	5161			72.0					
+Power Shield	Centurion RT 1000VA	snmp-ups				1000	900	36	4	1.1.8.C	4380	15	100
+Power Shield	Defender 1200VA	blazer_usb	2	0665	5161			24.0					
+Powercom	(various)	powercom (requires 'usbserial' kernel module)	4										
+Powercom	(various)	usbhid-ups (experimental)	5										
+Powercom	Advice Partner/King Pr750	powercom	4										
+Powercom	Black Knight BNT-1000AP	powercom											
+Powercom	Black Knight PRO	powercom	4										
+Powercom	Black Knight PRO	usbhid-ups (experimental)	5										
+Powercom	BNT-1500AP	powercom											
+Powercom	BNT-xxxAP	usbhid-ups (experimental)	5										
+Powercom	BNT-xxxAP	usbhid-ups (experimental)	3										
+Powercom	Imperial	powercom	4										
+Powercom	Imperial	usbhid-ups (experimental)	5										
+Powercom	Imperial IMD-825AP LCD	usbhid-ups		0d9f	0004								
+Powercom	Imperial IMP-525AP	usbhid-ups		0d9f	00a2								
+Powercom	KIN-1500AP	powercom											
+Powercom	KIN-1500AP RM	powercom											
+Powercom	KIN-2200AP	powercom											
+Powercom	Raptor 2000	usbhid-ups	3	0d9f	0004						592	11	74
+Powercom	RPT-600AP	usbhid-ups	3	0d9f	0004								
+Powercom	Smart KING Pro (all Smart series)	powercom	4										
+Powercom	Smart KING Pro (all Smart series)	usbhid-ups (experimental)	5										
+Powercom	SMK	blazer_ser	4										
+Powercom	SXL	blazer_ser	4										
+Powercom	SXL-1000A-LCD	blazer_ser						24.0					
+Powercom	SXL-1000A-LCD	megatec											
+Powercom	Trust 425/625	powercom	4										
+Powercom	ULT	blazer_ser	4										
+Powercom	Vanguard	usbhid-ups	5	0d9f	0004						800	29	100
+Powercom	Vanguard VGN VGD-20K31	blazer_ser						271.1					
+Powercom	WOW	powercom (requires 'usbserial' kernel module)	4										
+Powercom	WOW	usbhid-ups (experimental)	5										
+Powercom	WOW-500U	usbhid-ups		0d9f	00a4						2304	20	100
+Powercom	WOW-850U	usbhid-ups		0d9f	00a4						2816	6	100
+Powercool	1200VA	nutdrv_qx port=auto vendorid=0001 productid=0000 product=MEC0003 protocol=hunnox subdriver=hunnox langid_fix=0x0409 novendor norating noscanlangid	2										
+Powercool	1500VA	nutdrv_qx	2	0001	0000								
+Powercool	2000VA	nutdrv_qx	2	0001	0000			36.0					
+Powercool	350VA to 1600VA	nutdrv_atcl_usb	1										
+Powercool	650VA	nutdrv_qx	2	0001	0000								
+POWEREX	VI 1000 LED	blazer_usb	2	0665	5161			24.0					
+PowerGuard	PG-600	blazer_ser	2										
+PowerKinetics	9001	genericups upstype=17	1										
+PowerKinetics	BlackOut Buster	blazer_ser	2										
+PowerMan	BackPro	genericups upstype=4	1										
+PowerMan	RealSmart 1000	fentonups	2										
+PowerMan	RealSmart 1000	megatec	2					24.0					
+PowerMan	RealSmart 800	blazer_ser	2										
+Powermatic	Cleanline L-1000C	nutdrv_qx	2	0665	5161			12.0	1.0	PM-V			
+PowerShield	Centurion RT 1000VA (PSCERT1000)	snmp-ups mibs=voltronic	4										
+PowerShield	PSDR800	nutdrv_qx protocol=voltronic-qs	2										
+PowerTech	Comp1000	genericups upstype=3	1										
+PowerTech	SMK-800	fentonups	2										
+PowerTech	SMK-800	megatec	2					24.0					
+Powervar	GTS Series	powervar-cu	5										
+Powervar	UPM Series	powervar-cs	5										
+Powervar	UPM Series	powervar-cu	5										
+Powervar	UPM Series	usbhid-ups	5										
+PowerWalker	(various)	nutdrv_hashx	1										
+PowerWalker	Basic VI 1000 SB	usbhid-ups	3	0764	0601		600	24			3120	9	100
+PowerWalker	Line-Interactive VI 1000	masterguard	2										
+PowerWalker	Line-Interactive VI 1000	megatec	2					12.0					
+PowerWalker	Line-Interactive VI 1000	mustek	2										
+PowerWalker	Line-Interactive VI 1000RT/1500RT/2000RT/3000RT LCD	blazer_usb	2										
+PowerWalker	Line-Interactive VI 1400	blazer_usb	2	0665	5161			24.0					
+PowerWalker	Line-Interactive VI 1400	megatec	2					12.0					
+PowerWalker	Line-Interactive VI 1500 LCD	blazer_usb		0665	5161			24.0					
+PowerWalker	Line-Interactive VI 2000	blazer_usb	2										
+PowerWalker	Line-Interactive VI 2000 LCD	blazer_usb		0665	5161			24.0					
+PowerWalker	Line-Interactive VI 400/800	blazer_ser	2										
+PowerWalker	Line-Interactive VI 600	megatec_usb	2					12.0					
+PowerWalker	Line-Interactive VI 600	mustek	2										
+PowerWalker	Line-Interactive VI 600	powermust	2					12.0					
+PowerWalker	Line-Interactive VI 600 SCL	blazer_usb		0665	5161			12.0					
+PowerWalker	Line-Interactive VI 600 SE	blazer_usb	2										
+PowerWalker	Line-Interactive VI 800 SE	blazer_usb	2										
+PowerWalker	Line-Interactive VI 850 LCD	blazer_usb	2	0665	5161			12.0					
+PowerWalker	Online VFI 1000 LCD	blazer_usb		0665	5161			36.0					
+PowerWalker	Online VFI 1000RT/1500RT/2000RT/3000RT/6000RT/10000RT LCD	blazer_usb	2										
+PowerWalker	Online VFI 1500 LCD	blazer_usb		0665	5161			36.0					
+PowerWalker	PR1500LCDRT2U	usbhid-ups	3										
+PowerWalker	VFI 1000 CG PF1	nutdrv_qx	2	0665	5161	1000		36.0	4	P01			
+PowerWalker	VFI 2000 CRM LCD	nutdrv_qx		0665	5161	2000		48.0	8	P01	1920	22	98
+PowerWalker	VFI 2000 TGS	usbhid-ups	3										
+PowerWalker	VI 1200 SH	usbhid-ups	3	06da	ffff						4482	11	100
+PowerWalker	VI 1200 SHL	usbhid-ups	3	06da	ffff						5245	8	100
+PowerWalker	VI 1500 CSW IEC	nutdrv_qx		0665	5161			24.0	6.0	PM-H			
+PowerWalker	VI 2200 SH	usbhid-ups	3	06da	ffff								
+PowerWalker	VI 2200 SHL	usbhid-ups	3	06da	ffff						2073	14	100
+PowerWalker	VI 3000 SCL	blazer_usb	2	0665	5161			24.0					
+PowerWalker	VI 650 SH	usbhid-ups	3	06da	ffff						2418	16	100
+PowerWalker	VI 650 SHL	usbhid-ups		06da	ffff								
+PowerWalker	VI 650/850 SHL	usbhid-ups	3										
+PowerWalker	VI 750T HID	usbhid-ups	3	06da	ffff			12			2585	10	87
+Powerware	(various)	snmp-ups (experimental)	5										
+Powerware	3105 500VA	bcmxcp_usb				500							
+Powerware	3110	genericups upstype=7	4										
+Powerware	3115	genericups upstype=11	4										
+Powerware	5110 700va	bcmxcp_usb				700							
+Powerware	5115	bcmxcp_usb				500					2334	10.2	100
+Powerware	5115 750VA	bcmxcp				750					1693	24.0	95
+Powerware	5115A	bcmxcp_usb				1000							
+Powerware	5119 RM	genericups upstype=20	4										
+Powerware	5119 RM	upscode2	5										
+Powerware	5119, 5125	genericups upstype=15	4										
+Powerware	9110	upscode2	5										
+Powerware	9120	upscode2	5										
+Powerware	9150	upscode2	5										
+Powerware	9305	upscode2	5										
+Powerware	9355	bcmxcp				8000	2400.0						
+Powerware	BladeUPS (SNMP)	snmp-ups (experimental)	5										
+Powerware	Prestige 1000VA	bcmxcp				1000							
+Powerware	Profile	snmp-ups								ConnectUPS Web/SNMP Card V4.20			
+Powerware	PW3105	bcmxcp_usb	5			500							
+Powerware	PW5110	bcmxcp_usb	5			500			2.5				
+Powerware	PW5115	bcmxcp	5			500			2.27		1693	20.4	93
+Powerware	PW5125	bcmxcp	5			1500			13.6		2760	13.7	95
+Powerware	PW9120	bcmxcp_usb	5			1500			6.8		2610	22.9	100
+Powerware	PW9120	snmp-ups	5							ConnectUPS Web/SNMP Card V4.26			
+Powerware	PW9125	snmp-ups	5							ConnectUPS Web/SNMP Card V3.16	2640.0	018.0	090.0
+Powerware	PW9315	bcmxcp	5										
+Powerwell	PM525A/-625A/-800A/-1000A/-1250A	safenet	1										
+Proline	PCStar Pro	blazer_ser						12.0					
+Ragtech	Easy 1200 M2	ragtech (experimental)	1										
+Ragtech	Easy 1200 TI	ragtech (experimental)	1										
+Ragtech	Easy 1300 M2	ragtech (experimental)	1										
+Ragtech	Easy 1300 TI	ragtech (experimental)	1										
+Ragtech	Easy 1400 M2	ragtech (experimental)	1										
+Ragtech	Easy 1400 TI	ragtech (experimental)	1										
+Ragtech	Easy 1600 M2	ragtech (experimental)	1										
+Ragtech	Easy 1600 TI	ragtech (experimental)	1										
+Ragtech	Easy 1800 M2	ragtech (experimental)	1										
+Ragtech	Easy 1800 TI	ragtech (experimental)	1										
+Ragtech	Easy 2000 M2	ragtech (experimental)	1										
+Ragtech	Easy 2000 TI	ragtech (experimental)	1										
+Ragtech	Easy 2200 M2	ragtech (experimental)	1										
+Ragtech	Easy 2200 TI	ragtech (experimental)	1										
+Ragtech	Easy 600 M2	ragtech (experimental)	1										
+Ragtech	Easy 600 TI	ragtech (experimental)	1										
+Ragtech	Easy 700 M2	ragtech (experimental)	1										
+Ragtech	Easy 700 TI	ragtech (experimental)	1										
+Ragtech	Easy 900 M2	ragtech (experimental)	1										
+Ragtech	Easy 900 TI	ragtech (experimental)	1										
+Ragtech	Easy Way 1200 M1	ragtech (experimental)	1										
+Ragtech	Easy Way 1200 M2	ragtech (experimental)	1										
+Ragtech	Easy Way 1200 TI	ragtech (experimental)	1										
+Ragtech	Easy Way 1300 M1	ragtech (experimental)	1										
+Ragtech	Easy Way 1300 M2	ragtech (experimental)	1										
+Ragtech	Easy Way 1300 TI	ragtech (experimental)	1										
+Ragtech	Easy Way 1400 M1	ragtech (experimental)	1										
+Ragtech	Easy Way 1400 M2	ragtech (experimental)	1										
+Ragtech	Easy Way 1400 TI	ragtech (experimental)	1										
+Ragtech	Easy Way 1600 M1	ragtech (experimental)	1										
+Ragtech	Easy Way 1600 M2	ragtech (experimental)	1										
+Ragtech	Easy Way 1600 TI	ragtech (experimental)	1										
+Ragtech	Easy Way 500 M1	ragtech (experimental)	1										
+Ragtech	Easy Way 500 M2	ragtech (experimental)	1										
+Ragtech	Easy Way 500 TI	ragtech (experimental)	1										
+Ragtech	Easy Way 600 M1	ragtech (experimental)	1										
+Ragtech	Easy Way 600 M2	ragtech (experimental)	1										
+Ragtech	Easy Way 600 TI	ragtech (experimental)	1										
+Ragtech	Easy Way 700 M1	ragtech (experimental)	1										
+Ragtech	Easy Way 700 M2	ragtech (experimental)	1										
+Ragtech	Easy Way 700 TI	ragtech (experimental)	1										
+Ragtech	New Easy Pro 3200VA (20NEP4061, CbU/Ti)	ragtech (experimental)	1										
+REDi	Blazer 400VA / 600VA / 800VA	blazer_ser	2										
+REDi	Blazer 600VA BLAZER600c	blazer_ser						12.0					
+Repotec	RPF525/625/800/1000	safenet	1										
+Repotec	RPT-162A	genericups upstype=13	1										
+Repotec	RPT-800A	genericups upstype=13	1										
+Riello	(various)	snmp-ups	3										
+Riello	(various)	snmp-ups	3										
+Riello	(various)	snmp-ups	3										
+Riello	(various)	snmp-ups	3										
+Riello	(various)	snmp-ups	3										
+Riello	DVD 1500/2200/3000	riello_ser	5										
+Riello	DVD 1500/2200/3000	riello_usb	5										
+Riello	DVR 500/800/1100	riello_ser	5										
+Riello	DVR 500/800/1100	riello_usb	5										
+Riello	DVT 500/800/1100/1500/2000	riello_ser	5										
+Riello	DVT 500/800/1100/1500/2000	riello_usb	5										
+Riello	IDG 400/600/800/1200/1600	riello_usb	4										
+Riello	iDialog 800 IDG 800	riello_usb		04b4	5500	800	480	12					
+Riello	IPG 600	riello_usb		04b4	5500	600	360	12					
+Riello	IPG 600/800	riello_usb	4										
+Riello	MCM	riello_ser	5										
+Riello	MCT	riello_ser	5										
+Riello	MCT	riello_ser	5										
+Riello	MHE	riello_ser	5										
+Riello	MHT	riello_ser	5										
+Riello	MPM	riello_ser	5										
+Riello	MPT	riello_ser	5										
+Riello	MPT60	riello_ser					48000				1020	90	99
+Riello	MST	riello_ser	5										
+Riello	NDG 800/1000/1500/2000	riello_ser	5										
+Riello	NDG 800/1000/1500/2000	riello_usb	5										
+Riello	NPW 600/800/1000/1500/2000	riello_usb	5										
+Riello	NXE	riello_ser	5										
+Riello	S3M	riello_ser	5										
+Riello	S3M	riello_usb	5										
+Riello	S3T	riello_ser	5										
+Riello	S3T	riello_usb	5										
+Riello	SDH 1000/1500/2200/3000	riello_ser	5										
+Riello	SDH 1000/1500/2200/3000	riello_usb	5										
+Riello	SDL 3300/4000/5000/6000/6500/8000/10000	riello_ser	5										
+Riello	SDL 3300/4000/5000/6000/6500/8000/10000	riello_usb	5										
+Riello	SDU 4000/5000/6000/8000/10000	riello_ser	5										
+Riello	SDU 4000/5000/6000/8000/10000	riello_usb	5										
+Riello	Sentinel Dual SDH 1000-7	snmp-ups	3										
+Riello	Sentinel Pro 1000 UOD1-XL	riello_ser				1000	800	36					
+Riello	Sentinel SDL 6000-7	snmp-ups	3							NetMan 100 plus			
+Riello	SEP 700/1000/1500/2200/3000	riello_ser	5										
+Riello	SEP 700/1000/1500/2200/3000	riello_usb	5										
+Riello	SPT	riello_ser	5										
+Riello	SPT	riello_usb	5										
+Riello	SPW	riello_ser	5										
+Riello	SPW	riello_usb	5										
+Riello	STW 5000/6000/8000/10000	riello_ser	5										
+Riello	STW 5000/6000/8000/10000	riello_usb	5										
+Riello	VSD 1100/1500/2200/3000	riello_ser	5										
+Riello	VSD 1100/1500/2200/3000	riello_usb	5										
+Riello	VSD3000	riello_usb		04b4	5500		2700	72			7020	10	100
+Riello	VSR 800/1100	riello_ser	5										
+Riello	VSR 800/1100	riello_usb	5										
+Riello	VST 800/1100/1500/2000	riello_ser	5										
+Riello	VST 800/1100/1500/2000	riello_usb	5										
+Riello	VST800	riello_ser					640	24					
+Riello	WPG 400/600/800	riello_usb	5										
+Right Power Technology	(various)	nutdrv_hashx	1										
+Rocketfish	RF-1000VA / RF-1025VA	usbhid-ups	3										
+Rocketfish	RF-1025VA	usbhid-ups		0764	0501			12			3600	10	100
+Rucelf	Rucelf UPOII-3000-96-EL	blazer_ser	2										
+Rucelf	UPOII-3000-96-EL	blazer_ser						96.0					
+Salicru	(various)	nutdrv_hashx	1										
+Salicru	SLC 1500 TWIN PRO3	usbhid_ups	3	2e66	0201	1500	1500						
+Salicru	SLC TWIN PRO2	usbhid-ups (experimental)	3										
+Salicru	SLC TWIN RT3	usbhid-ups (experimental)	3										
+Salicru	SLC TWINPRO3	usbhid-ups (experimental)	3										
+Salicru	SPS 3000 ADV RT2	usbhid-ups (experimental)	3										
+Salicru	SPS 500 ONE	nutdrv_qx (USB ID 0665:5161)	2										
+Salicru	SPS 650/850 HOME	usbhid-ups (experimental)	3										
+Salicru	SPS 850 ADV T	usbhid_ups	3	2e66	0302		595	24			4500	11	100
+Salicru	SPS Home 850	usbhid_ups		2e66	0300		490	12			1440	18	100
+Salicru	SPS ONE 2000VA	nutdrv_qx	2	0665	5161			24.0		PMV			
+Salicru	SPS One 700VA	blazer_usb	2	0665	5161			12.0					
+Salicru	SPS ONE 900VA	nutdrv_qx	2										
+Santak	Castle C*K	nutdrv_qx	2										
+Santak	Castle C1K	blazer_ser											
+Santak	Castle C1K	nutdrv_qx									2293	13	100
+Santak	MT*-PRO	blazer_ser	2										
+Siemens	SITOP UPS500	nutdrv_siemens_sitop (experimental)	4										
+Siemens	SITOP UPS500	nutdrv_siemens_sitop (experimental, untested)	4										
+SKE	SK600	nutdrv_qx port=auto vendorid=0001 productid=0000 bus=003	2										
+SMS	Premium 1500 VA PRM1500BiBiW	sms_ser						24					
+SMS (Brazil)	Manager III	blazer_ser	2										
+SNR	SNR-UPS-LID-1000-XPS	nutdrv_qx	2										
+SNR	SNR-UPS-LID-1200	nutdrv_qx	2										
+SNR	SNR-UPS-LID-1500	nutdrv_qx	2										
+SNR	SNR-UPS-LID-2000	nutdrv_qx	2										
+SNR	SNR-UPS-LID-2000-XPS	nutdrv_qx	2										
+SNR	SNR-UPS-LID-3000-XPS	nutdrv_qx	2										
+SNR	SNR-UPS-LID-600	nutdrv_qx	2										
+SNR	SNR-UPS-LID-600-LED-C13	nutdrv_qx	2										
+SNR	SNR-UPS-LID-600-LED-C13-PRO	nutdrv_qx	2										
+SNR	SNR-UPS-LID-600-XPS	nutdrv_qx	2										
+SNR	SNR-UPS-LID-800	nutdrv_qx	2										
+SNR	SNR-UPS-LID-800-LED-С13	nutdrv_qx	2										
+Socomec Sicon	Egys	powercom	1										
+Socomec Sicon	MASTERYS 3/3 SYSTEM 60 kVA	snmp-ups (experimental)	3										
+Socomec Sicon	Masterys MC 330	snmp-ups								2.02			
+Socomec Sicon	Netvision	snmp-ups (experimental)	3										
+Socomec Sicon	NETYS RT 1-1	snmp-ups	3							2.0h			
+Socomec Sicon	NeTYS-PE 600VA	blazer_ser	2										
+SOLA	305	genericups upstype=7	1										
+SOLA	325	blazer_ser or bestups	1										
+SOLA	330	blazer_ser	4										
+SOLA	520	blazer_ser or bestups	1										
+SOLA	610	bestups	1										
+SOLA	620	blazer_ser or bestups	1										
+SOLA/BASIC Mexico	various	isbmex	1										
+Soltec	Winmate 525/625/800/1000	safenet	1										
+Soyntec	Sekury A600	blazer_usb		0665	5161			12.0					
+Soyntec	Sekury C 500	blazer_ser	2										
+Soyntec	Sekury C 800	blazer_ser	2										
+SquareOne Power	QP1000	blazer_ser	2										
+StarPower	PCF-800VA	richcomm_usb	1	0925	1234								
+SuperPower	HP360, Hope-550	blazer_ser	2										
+SVC	V-1000F	nutdrv_qx port=auto vendorid=0925 productid=1234 protocol=megatec subdriver=richcomm-svc	1										
+SVC	VP-1250-LCD 1250VA	nutdrv_qx	2										
+SVEN	Power Pro+ 625	megatec_usb						12.0					
+SVEN	Power Pro+ series	blazer_usb (USB ID 05b8:0000)	2										
+SVEN	Power Pro+ series	blazer_usb (USB ID ffff:0000)	2										
+SVEN	Power Pro+ series	richcomm_usb (USB ID 0925:1234)	1										
+SVEN	Power Smart RM 2000	blazer_usb (USB ID 05b8:0000)	2										
+Sweex	(various)	blazer_ser	2										
+Sweex	1000	richcomm_usb	1										
+Sweex	1000VA UPS	genericups											
+Sweex	1000VA UPS	megatec						12.0					
+Sweex	1000VA UPS	mustek											
+Sweex	500/1000	genericups upstype=7	1										
+Sweex	500/1000	safenet	1										
+Sweex	INTELLIGENT UPS 1500VA P220	blazer_usb	2	0665	5161			24.0					
+Syndome	Atom LCD-1000	usbhid-ups	3										
+Syndome	Era 500VA	blazer_usb	2	0665	5161			12.0			1000	39	100
+Sysgration	UPGUARDS Pro1400	megatec						24.0					
+Sysgration	UPGUARDS Pro650	blazer_ser	2										
+Talegent	EBP2K-RT/EBP3K-RT/EBP6K/10K-RT	blazer_ser	2										
+Talegent	EBP6K-UP/EBP10K-UP	blazer_ser	2										
+Talegent	RT01S-36HV-Na	blazer_ser	2										
+Talegent	RT02S-72HV-Na	blazer_ser	2										
+Talegent	RT03S-96HV-Na	blazer_ser	2										
+Talegent	RT06H-192HVEBP6K/10K-RTPDU	blazer_ser	2										
+Talegent	RT10H-240HVEBP6K/10K-RTPDU	blazer_ser	2										
+Talegent	Vitality 1KS	blazer_ser						36.0					
+Talegent	Vitality 1KS/2KS/3KS/6KS/10KS	blazer_ser	2										
+Techly	1000VA	nutdrv_qx (very little data available with subdriver/protocol=hunnox)	2										
+Tecnoware	Easy Power 1200	blazer_ser	2										
+Tecnoware	UPS ERA LCD 0.65	blazer_usb langid_fix=0x409	2										
+Tecnoware	UPS ERA PLUS 1100	blazer_usb	2	0665	5161			12.0					
+Tecnoware	UPS ERA PLUS 2000	blazer_usb	2										
+Tescom	LEO Plus LCD 1500A	blazer_usb langid_fix=0x4095 subdriver=krauler	2										
+Texas Instruments	INA219	hwmon_ina219	5										
+Tripp Lite	(various)	genericups upstype=5	1										
+Tripp Lite	1500 LCD	usbhid-ups	3										
+Tripp Lite	AVR550U	usbhid-ups	3										
+Tripp Lite	AVR700U	usbhid-ups	3										
+Tripp Lite	AVR750U	usbhid-ups	3	09ae	1007	750		12.0					
+Tripp Lite	AVR900U	usbhid-ups	3	09ae	2010	900		12.0					
+Tripp Lite	AVR900UTAA	usbhid-ups	3										
+Tripp Lite	AVRX550U	usbhid-ups	3										
+Tripp Lite	AVRX550UD	usbhid-ups	3										
+Tripp Lite	AVRX750U	usbhid-ups	3										
+Tripp Lite	AVRX750UD	usbhid-ups	3										
+Tripp Lite	AVRX750UF	usbhid-ups	3										
+Tripp Lite	BC600SINE	usbhid-ups	3										
+Tripp Lite	BCPERS450	usbhid-ups	3	09ae	2010	450		12.0					
+Tripp Lite	BCPRO600	usbhid-ups	3										
+Tripp Lite	ECO350UPS	usbhid-ups	3	09ae	1008	350		12.0					
+Tripp Lite	ECO550UPS	usbhid-ups	3	09ae	1008	550		12.0					
+Tripp Lite	ECO650LCD	usbhid-ups	3										
+Tripp Lite	ECO750UPS	usbhid-ups	3										
+Tripp Lite	ECO850LCD	usbhid-ups	3	09ae	2011	850		12.0					
+Tripp Lite	G1010USB	usbhid-ups		09ae	2010	1000		12.0					
+Tripp Lite	HT850UPS	usbhid-ups	3										
+Tripp Lite	HTR05-1U	usbhid-ups	3										
+Tripp Lite	HTR10-2U	usbhid-ups	3										
+Tripp Lite	INTERNET350U	usbhid-ups	3										
+Tripp Lite	INTERNET550U	usbhid-ups	3										
+Tripp Lite	INTERNET600U	usbhid-ups	3										
+Tripp Lite	INTERNET750U	usbhid-ups	3										
+Tripp Lite	INTERNET900U	usbhid-ups	3										
+Tripp Lite	INTERNETOFFICE500	usbhid-ups	3										
+Tripp Lite	INTERNETOFFICE700	tripplite_usb	1										
+Tripp Lite	INTERNETOFFICE700	usbhid-ups	3										
+Tripp Lite	OMNI1000LCD	newhidups	3			1000		12.0					
+Tripp Lite	OMNI1000LCD	usbhid-ups	3	09ae	2005	1000		12.0					
+Tripp Lite	OMNI650LCD	newhidups	3			650		12.0					
+Tripp Lite	OMNI750ISO	tripplite_usb		09ae	0001	750		36		protocol 2001			
+Tripp Lite	OMNI900LCD	newhidups	3			900		12.0					
+Tripp Lite	OMNIPLUS1000LCD	usbhid-ups		09ae	2007	1000		12.0					
+Tripp Lite	OMNISMART1050	tripplite_usb				1050		18		protocol 2001			
+Tripp Lite	OMNISMART300PNP	usbhid-ups	3										
+Tripp Lite	OMNISMART500	tripplite_usb	3	09ae	0001	500		12		protocol 2001			
+Tripp Lite	OMNISMART700	usbhid-ups	3										
+Tripp Lite	OMNIVS1000	newhidups	3			1000		12.0					
+Tripp Lite	OMNIVS1000	tripplite_usb	3	09ae	0001	1000		12		protocol 1001			
+Tripp Lite	OMNIVS1000	usbhid-ups	3	09ae	1007	1000		12.0					
+Tripp Lite	OMNIVS1500	tripplite_usb				1500		24		protocol 2001			
+Tripp Lite	OMNIVS1500XL	tripplite_usb	1	09ae	0001	1500		24		protocol 2001			
+Tripp Lite	OMNIVS800	usbhid-ups	3										
+Tripp Lite	OMNIVSINT800	tripplite_usb	2	09ae	0001	800		12		protocol 1001			
+Tripp Lite	POS500	usbhid-ups	3										
+Tripp Lite	SM2200RMDVTAA	usbhid-ups	3										
+Tripp Lite	SMART1000LCD	newhidups	3			1000		12.0					
+Tripp Lite	SMART1000LCD	usbhid-ups	3	09ae	2007	1000		12.0					
+Tripp Lite	SMART1000RM2U	tripplite_usb	3	09ae	0001	1000		24		protocol 3003			
+Tripp Lite	SMART1000RMXL2U	usbhid-ups	3										
+Tripp Lite	SMART1050SLT	usbhid-ups	3										
+Tripp Lite	SMART1050SLTAA	usbhid-ups	3										
+Tripp Lite	SMART1200LCD	newhidups	3			1200		24.0					
+Tripp Lite	SMART1300LCDT	usbhid-ups		09ae	3016	1300		24.0			2951	14	100
+Tripp Lite	SMART1500CRMXL	usbhid-ups	3										
+Tripp Lite	SMART1500LCD	usbhid-ups	3										
+Tripp Lite	SMART1500LCDT	usbhid-ups		09ae	3016	1500		24.0					
+Tripp Lite	SMART1500LCDXL	usbhid-ups	3										
+Tripp Lite	SMART1500RM2U	tripplite_usb	1										
+Tripp Lite	SMART1500RM2U	usbhid-ups	3										
+Tripp Lite	SMART1500RM2UN	usbhid-ups	3										
+Tripp Lite	SMART1500RMXL2U	snmp-ups								Tripp Lite 3.0.37 (GAPI 2.0)			
+Tripp Lite	SMART1500RMXL2U	tripplite_usb				1500		36					
+Tripp Lite	SMART1500RMXL2UA	usbhid-ups	3										
+Tripp Lite	SMART1500RMXLN	usbhid-ups	3										
+Tripp Lite	SMART1500SLT	usbhid-ups	3	09ae	3012	1500		36.0					
+Tripp Lite	SMART2200CRMXL	usbhid-ups	3										
+Tripp Lite	SMART2200RM2U	usbhid-ups	3										
+Tripp Lite	SMART2200RM2UN	usbhid-ups	3										
+Tripp Lite	SMART2200RMXL2U	tripplite_usb	3			2200		12					
+Tripp Lite	SMART2200RMXL2U	usbhid-ups	3	09ae	3012	2200		48.0					
+Tripp Lite	SMART2200RMXL2UP	usbhid-ups	3										
+Tripp Lite	SMART2200RMXLN	usbhid-ups	3										
+Tripp Lite	SMART2200SLT	usbhid-ups	3										
+Tripp Lite	SMART2200SLTAA	usbhid-ups	3										
+Tripp Lite	SMART2500XLHG	usbhid-ups	3										
+Tripp Lite	SMART2600RM2U	usbhid-ups	3										
+Tripp Lite	SMART3000CRMXL	usbhid-ups	3										
+Tripp Lite	SMART3000RM2U	snmp-ups	3							12.03.0024			
+Tripp Lite	SMART3000RM2U	tripplite_usb	3	09ae	0001	3000		48		protocol 3003			
+Tripp Lite	SMART3000RM2UN	usbhid-ups	3										
+Tripp Lite	SMART3000RMOD2U	usbhid-ups	3										
+Tripp Lite	SMART3000RMXL2U	usbhid-ups	3										
+Tripp Lite	SMART3000RMXLN	usbhid-ups	3										
+Tripp Lite	SMART3000SLT	usbhid-ups	3										
+Tripp Lite	SMART500RT1U	tripplite_usb	3	09ae	0001	500		12		protocol 3005			
+Tripp Lite	Smart550USB	usbhid-ups	3	09ae	2010	550		12.0					
+Tripp Lite	SMART550USBWD	usbhid-ups	3										
+Tripp Lite	SMART700USB	tripplite_usb	1										
+Tripp Lite	SMART750RMXL2U	usbhid-ups	3										
+Tripp Lite	SMART750SLT	usbhid-ups	3	09ae	3010	750		24.0					
+Tripp Lite	SMART750USB	usbhid-ups	3										
+Tripp Lite	SMART750XLA	usbhid-ups	3										
+Tripp Lite	SmartOnline	tripplitesu	1										
+Tripp Lite	SmartUPS	tripplite	1										
+Tripp Lite	SMC15002URM	usbhid-ups	3	09ae	3015	1500		36.0			2582	24	100
+Tripp Lite	SMX1000LCD	usbhid-ups	3										
+Tripp Lite	SMX1000RT2U	usbhid-ups	3										
+Tripp Lite	SMX1050SLT	usbhid-ups	3										
+Tripp Lite	SMX1200XLHG	tripplite_usb, may need upsid=65535	2										
+Tripp Lite	SMX1500LCD	usbhid-ups	3										
+Tripp Lite	SMX1500SLT	usbhid-ups	3										
+Tripp Lite	SMX1500XLRT2U	tripplite_usb	3			1500		36		protocol 3003			
+Tripp Lite	SMX2200XLRT2U	usbhid-ups	3										
+Tripp Lite	SMX3000RT2UTAA	usbhid-ups	3										
+Tripp Lite	SMX3000XLRT2U	usbhid-ups	3										
+Tripp Lite	SMX3000XLRT2UA	usbhid-ups	3										
+Tripp Lite	SMX500RT1U	tripplite_usb	3	09ae	0001	500		12		protocol 3005			
+Tripp Lite	SMX750SLT	usbhid-ups	3										
+Tripp Lite	SU1000RTXL2UA	usbhid-ups	3	09ae	4004	1000		24.0			1582	36	100
+Tripp Lite	SU1000RTXLCD2U	usbhid-ups	3										
+Tripp Lite	SU1000XLA	usbhid-ups	3	09ae	4004	1000		24.0			3016	16	100
+Tripp Lite	SU1000XLCD	usbhid-ups	3										
+Tripp Lite	SU10KRT3-1X	snmp-ups											
+Tripp Lite	SU1500RTXL2UA	tripplitesu						48					
+Tripp Lite	SU1500RTXL2UA	usbhid-ups		09ae	4004	1500		48.0			2072	23	100
+Tripp Lite	SU1500RTXL2UA (SmartOnline)	usbhid-ups	3										
+Tripp Lite	SU1500RTXLCD2U	usbhid-ups	3	09ae	4004	1500		48.0					
+Tripp Lite	SU1500XL	usbhid-ups	3										
+Tripp Lite	SU1500XLCD	usbhid-ups	3										
+Tripp Lite	SU2200RTXL2Ua	snmp-ups	3							12.06.0064			
+Tripp Lite	SU2200RTXLCD2U	usbhid-ups	3										
+Tripp Lite	SU2200XL	snmp-ups								12.03.0024			
+Tripp Lite	SU2200XLA	usbhid-ups	3	09ae	4004								
+Tripp Lite	SU2200XLCD	usbhid-ups	3										
+Tripp Lite	SU3000RTXL2U	usbhid-ups	3										
+Tripp Lite	SU3000RTXL3U	usbhid-ups	3										
+Tripp Lite	SU3000RTXLCD3U	usbhid-ups	3										
+Tripp Lite	SU3000RTXR3U	usbhid-ups	3										
+Tripp Lite	SU3000RTXR3UHW	usbhid-ups	3										
+Tripp Lite	SU3000XL	usbhid-ups	3										
+Tripp Lite	SU3000XLCD	usbhid-ups	3										
+Tripp Lite	SU6000RT4U	usbhid-ups		09ae	4002	6000		192.0			2839	23	100
+Tripp Lite	SU750RTXL2U	usbhid-ups	3										
+Tripp Lite	SU750RTXLCD2U	usbhid-ups	3										
+Tripp Lite	SU750XL	usbhid-ups	3										
+Tripp Lite	SUINT1000RTXL2UA	usbhid-ups	3										
+Tripp Lite	SUINT1500RTXL2UA	tripplitesu	3										
+Tripp Lite	SUINT1500RTXL2UA	usbhid-ups	3										
+Tripp Lite	SUINT2200RTXL2UA	usbhid-ups	3										
+Tripp Lite	SUINT3000RTXL2U	usbhid-ups	3										
+Tripp Lite	UPS	usbhid-ups		09ae	2012	900		12.0					
+Tripp Lite	UPS Agent	snmp-ups								11105200-1.44.00	10500	6	100
+Trust	UPS 1000 Management PW-4105	powermust	2					24.0					
+Trust	UPS 1200VA Management PW-4120M	blazer_ser	2										
+Trust	UPS 1300VA Management PW-4130M	blazer_ser	2										
+TS Shara	(various)	nutdrv_qx	4										
+TS Shara	Universal UPS Senoidal 3200VA	nutdrv_qx						24.0					
+TS Shara	XPro UPS Senoidal 1500VA	nutdrv_qx						24.00					
+Tuncmatik	DG1200VA	blazer_usb		0001	0000			23.5					
+Tuncmatik	DG1200VA	megatec_usb						23.5					
+Tuncmatik	Newtech Pro 1KVA	blazer_ser						36.0					
+Tuncmatik	Newtech Pro 1KVA	blazer_usb		0665	5161			36.0					
+Tuncmatik	Newtech Pro 1KVA	megatec						36.0					
+Tuncmatik	UPS	megatec											
+UGREEN	US2000	usbhid-ups	1										
+Ultra	ULT33046 2000 VA 1200 W Backup UPS with AVR B000GC98H8	powercom											
+UltraMax	1000SC	nutdrv_qx	2	0665	5161			24.0			3000	13	100
+UNITEK	Alpha 1000is	blazer_ser	2										
+UNITEK	Alpha 1200Sx	blazer_usb	2	0f03	0001			24.0					
+UNITEK	Alpha 1250xD	megatec_usb	2					23.5					
+UNITEK	Alpha 2600	blazer_ser	2										
+UNITEK	Alpha 500	blazer_ser	2										
+UNITEK	Alpha 500 iC	fentonups	2										
+UNITEK	Alpha 500 ipE	blazer_ser	2										
+UNITEK	Alpha 500 iSx	megatec_usb						12.0					
+UNITEK	Alpha650ipE	blazer_usb	2										
+UNITEK	Alpha650ipF	blazer_usb	2	0f03	0001			12.0					
+UPSonic	CXR1000	blazer_ser	2										
+UPSonic	DS-800	megatec_usb	2					12.0					
+UPSonic	IRT-3K-2U	nutdrv_qx	2	ffff	0000			72.0					
+UPSonic	IRT1000	blazer_usb		ffff	0000								
+UPSonic	IRT1000	snmp-ups								2.45.DP520.WEST			
+UPSonic	LAN Saver 600	genericups upstype=0	1										
+UPSonic	Power Guardian	genericups upstype=7	1										
+UPSonic	PrOffice 650	blazer_usb	2										
+V7	UPS1RM2U1500-1E	blazer_usb	2					48.0					
+Various	(various serial)	blazer_ser	2										
+Various	(Various serial)	blazer_ser	2										
+Various	(Various serial)	nutdrv_qx	2										
+Various	(various USB)	blazer_usb	2										
+Various	(Various USB)	blazer_usb	2										
+Various	(Various USB)	blazer_usb langid_fix=0x409	2										
+Various	(Various USB)	nutdrv_qx	2										
+Various	(Various USB)	nutdrv_qx	2										
+Various	(Various USB)	nutdrv_qx	2										
+Various	(Various USB)	nutdrv_qx	2										
+Various	(various)	blazer_ser or bestups	2										
+Various	(various)	gamatronic	4										
+Various	(various)	genericups upstype=21	1										
+Various	(various)	genericups upstype=4	1										
+Various	(various)	safenet	1										
+Various	(various)	snmp-ups (experimental)	3										
+Various	Various Innova 3/1 T	blazer_ser or blazer_usb	2										
+Various	Various Innova RT	blazer_ser or blazer_usb	2										
+Various	Various Innova T	blazer_ser or blazer_usb	2										
+Victron/IMV	(various)	victronups	1										
+Victron/IMV	Lite	genericups upstype=10	1										
+Viewsonic	PowerES	optiups	1										
+Visench	C1K	nutdrv_qx	1										
+Vivaldi	EA200 LED	richcomm_usb	1										
+VOLT Polska	RackUPS 1200VA/720W 2x7Ah	nutdrv_qx	2										
+Voltronic Power	(various)	nutdrv_qx	2										
+Voltronic Power	(various)	nutdrv_qx	2										
+Voltronic Power	Apex 1KVA	nutdrv_qx	2										
+Voltronic Power	Apex 1KVA	nutdrv_qx	2										
+Voltronic Power	Frigate TX 1KVA	nutdrv_qx	2										
+Voltronic Power	Frigate TX 1KVA	nutdrv_qx	2										
+Voltronic Power	Galleon 1KVA	nutdrv_qx	2										
+Voltronic Power	Galleon 1KVA	nutdrv_qx	2										
+Voltronic Power	Galleon X9-RT LCD-1-3K	blazer_usb	2										
+Voltronic Power	Galleon X9-RT LCD-1-3K	nutdrv_qx	2										
+Voltronic Power	Imperial 1KVA	nutdrv_qx	2										
+Voltronic Power	Imperial 1KVA	nutdrv_qx	2										
+Voltronic Power	Prosine 800	nutdrv_qx	2										
+Voltronic Power	Prosine 800	nutdrv_qx	2										
+Voltronic Power	Vesta LED 850VA	nutdrv_qx	2										
+WinPower	CPM-800	blazer_ser	2										
+XPCC	XVRT-1000	powercom											
+Zigor	Danubio 2000	blazer_usb		0001	0000			36.0					
+Zigor	Ebro 650	blazer_usb		0001	0000			12.0					
