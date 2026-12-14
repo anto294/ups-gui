@@ -72,13 +72,18 @@ Kirigami.ApplicationWindow {
         onActivated: Qt.quit()
     }
 
-    Component.onCompleted: {
+    // Opens the page asked for on the command line.
+    function openStartPage() {
         if (startPage === "details") {
             pageStack.layers.push(detailsPage);
         } else if (startPage === "settings") {
             pageStack.layers.push(settingsPage);
         }
     }
+
+    // Not at once: Kirigami installs the translations of its own texts at the first turn of the
+    // event loop, and a page made before that would keep them in English.
+    Component.onCompleted: Qt.callLater(openStartPage)
 
     pageStack.initialPage: overviewPage
     pageStack.columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
@@ -96,6 +101,7 @@ Kirigami.ApplicationWindow {
                 Kirigami.Action {
                     icon.name: "view-list-details"
                     text: monitor.t("window.details")
+                    visible: monitor.advanced
                     enabled: monitor.phase === "ok"
                     onTriggered: root.pageStack.layers.push(detailsPage)
                 },
@@ -108,7 +114,7 @@ Kirigami.ApplicationWindow {
             ]
 
             footer: QQC2.ToolBar {
-                visible: monitor.phase === "ok"
+                visible: monitor.advanced && monitor.phase === "ok"
                 position: QQC2.ToolBar.Footer
 
                 contentItem: QQC2.Label {
@@ -168,9 +174,9 @@ Kirigami.ApplicationWindow {
 
                         QQC2.Label {
                             Layout.fillWidth: true
-                            text: monitor.model
+                            text: monitor.note
                             opacity: 0.7
-                            elide: Text.ElideRight
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }
@@ -185,7 +191,7 @@ Kirigami.ApplicationWindow {
                     visible: monitor.phase === "ok"
 
                     RowLayout {
-                        Kirigami.FormData.label: monitor.t("value.charge") + ":"
+                        Kirigami.FormData.label: monitor.t(monitor.advanced ? "value.charge" : "easy.charge") + ":"
                         visible: monitor.charge >= 0
 
                         QQC2.ProgressBar {
@@ -344,6 +350,8 @@ Kirigami.ApplicationWindow {
             property string chosenModel: monitor.setting("model")
             // The UPS chosen; empty for the first one the server lists.
             property string chosenUps: monitor.setting("ups")
+            // The interface chosen: the advanced one, or the easy one.
+            property bool advanced: monitor.setting("advanced") === "true"
             // Why the last save failed.
             property string failure: ""
 
@@ -370,7 +378,7 @@ Kirigami.ApplicationWindow {
             }
 
             function save() {
-                failure = monitor.save(remote ? host.text : "localhost", port.value, chosenUps, interval.value, notify.checked, autostart.checked, iconStyles[iconStyle.currentIndex], chosenModel);
+                failure = monitor.save(remote ? host.text : "localhost", port.value, chosenUps, interval.value, notify.checked, autostart.checked, iconStyles[iconStyle.currentIndex], chosenModel, advanced);
                 if (failure === "") {
                     root.pageStack.layers.pop();
                 }
@@ -410,6 +418,29 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
 
                     ColumnLayout {
+                        Kirigami.FormData.label: monitor.t("settings.interface")
+                        Kirigami.FormData.buddyFor: easy
+
+                        QQC2.RadioButton {
+                            id: easy
+
+                            text: monitor.t("settings.easy")
+                            checked: !settings.advanced
+                            onToggled: settings.advanced = !checked
+                        }
+
+                        QQC2.RadioButton {
+                            text: monitor.t("settings.advanced")
+                            checked: settings.advanced
+                            onToggled: settings.advanced = checked
+                        }
+                    }
+
+                    Kirigami.Separator {
+                        Kirigami.FormData.isSection: true
+                    }
+
+                    ColumnLayout {
                         Kirigami.FormData.label: monitor.t("settings.mode")
                         Kirigami.FormData.buddyFor: standalone
 
@@ -441,6 +472,7 @@ Kirigami.ApplicationWindow {
                         id: port
 
                         Kirigami.FormData.label: monitor.t("settings.port")
+                        visible: settings.advanced
                         from: 1
                         to: 65535
                         editable: true
@@ -452,6 +484,7 @@ Kirigami.ApplicationWindow {
 
                     QQC2.ComboBox {
                         Kirigami.FormData.label: monitor.t("settings.ups")
+                        visible: settings.advanced
                         Layout.fillWidth: true
                         model: [monitor.t("settings.first")].concat(settings.upses)
                         currentIndex: settings.upses.indexOf(settings.chosenUps) + 1
@@ -460,10 +493,12 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.Separator {
                         Kirigami.FormData.isSection: true
+                        visible: settings.advanced
                     }
 
                     QQC2.ComboBox {
                         Kirigami.FormData.label: monitor.t("settings.model")
+                        visible: settings.advanced
                         Layout.fillWidth: true
                         model: [monitor.autoModel === "" ? monitor.t("settings.model_auto") : root.fill(monitor.t("settings.model_auto_found"), [monitor.autoModel])].concat(settings.models)
                         currentIndex: settings.models.indexOf(settings.chosenModel) + 1
@@ -474,6 +509,7 @@ Kirigami.ApplicationWindow {
                         id: modelSearch
 
                         Layout.fillWidth: true
+                        visible: settings.advanced
                         placeholderText: monitor.t("settings.model_search")
                     }
 
@@ -485,6 +521,7 @@ Kirigami.ApplicationWindow {
                         id: interval
 
                         Kirigami.FormData.label: monitor.t("settings.interval")
+                        visible: settings.advanced
                         from: 1
                         to: 300
                         editable: true
@@ -497,6 +534,7 @@ Kirigami.ApplicationWindow {
                         id: iconStyle
 
                         Kirigami.FormData.label: monitor.t("settings.icon")
+                        visible: settings.advanced
                         Layout.fillWidth: true
                         model: [monitor.t("settings.icon_auto"), monitor.t("settings.icon_light"), monitor.t("settings.icon_dark"), monitor.t("settings.icon_contrast")]
                         Component.onCompleted: currentIndex = Math.max(0, settings.iconStyles.indexOf(monitor.setting("icon")))

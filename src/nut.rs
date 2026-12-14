@@ -192,8 +192,31 @@ impl UpsData {
         Some(duration_text(((100.0 - charge) / 100.0 * full).round() as u64))
     }
 
-    /// The lines of the icon's panel: only the values the UPS gives.
-    pub fn detail_lines(&self) -> Vec<String> {
+    /// The state in plain words, for the easy interface: a title and a sentence that says what
+    /// it means. A state with none of the flags known keeps the words upsd has for it.
+    pub fn plain_state(&self) -> (String, String) {
+        let (title, note) = match self.level() {
+            Level::Online if self.has_flag("CHRG") => (t("easy.online"), t("easy.online_charging_note")),
+            Level::Online => (t("easy.online"), t("easy.online_note")),
+            Level::OnBattery => (t("easy.battery"), t("easy.battery_note")),
+            Level::LowBattery => (t("easy.low"), t("easy.low_note")),
+            Level::Unknown => return (t("easy.unknown").to_string(), self.status_text()),
+        };
+        (title.to_string(), note.to_string())
+    }
+
+    /// The lines of the icon's panel, for the values the UPS gives: all of them in the advanced
+    /// interface, the charge and the time on battery in the easy one.
+    pub fn detail_lines(&self, advanced: bool) -> Vec<String> {
+        if !advanced {
+            return [
+                self.charge_percent().map(|c| format!("{}: {c} %", t("easy.charge"))),
+                self.runtime_text().map(|text| format!("{}: {text}", t("easy.runtime"))),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+        }
         let number = |key: &str, label: &'static str, unit: &str, digits: usize| {
             self.number(key).map(|v| format!("{}: {v:.digits$} {unit}", t(label)))
         };
@@ -526,7 +549,7 @@ mod tests {
         assert_eq!(d.charge_time_text().as_deref(), Some("1 h 30 min"));
         d.vars.insert("ups.load".into(), "11".into());
         assert_eq!(
-            d.detail_lines(),
+            d.detail_lines(true),
             ["Battery charge: 75 %", "Full charge in: 1 h 30 min", "Load: 11 %"]
         );
         // On battery nothing recharges, and at a full charge there is nothing to estimate.
@@ -546,7 +569,23 @@ mod tests {
         d.add("battery.runtime", "1800".into());
         assert_eq!(d.load_power_text().as_deref(), Some("≈ 152 VA"));
         assert_eq!(d.runtime_text().as_deref(), Some("≈ 30 min"));
-        assert_eq!(d.detail_lines(), ["Estimated runtime: ≈ 30 min", "Load: 11 % (≈ 152 VA)"]);
+        assert_eq!(d.detail_lines(true), ["Estimated runtime: ≈ 30 min", "Load: 11 % (≈ 152 VA)"]);
+        // The easy interface: the essentials, in plain words.
+        d.vars.insert("ups.status".into(), "OB DISCHRG".into());
+        d.vars.insert("battery.charge".into(), "64".into());
+        assert_eq!(d.detail_lines(false), ["Battery: 64 %", "Time on battery: ≈ 30 min"]);
+        assert_eq!(
+            d.plain_state(),
+            (
+                "The power is out".to_string(),
+                "The UPS is running your devices on its battery.".to_string()
+            )
+        );
+        d.vars.insert("ups.status".into(), "BYPASS".into());
+        assert_eq!(
+            d.plain_state(),
+            ("The state of the UPS is not clear".to_string(), "Bypass".to_string())
+        );
         // A power the UPS measures is shown as it is.
         d.vars.insert("ups.realpower".into(), "140".into());
         assert_eq!(d.load_power_text().as_deref(), Some("140 W"));

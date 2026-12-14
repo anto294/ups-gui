@@ -86,6 +86,9 @@ check = "Controlla che upsd sia attivo e le impostazioni di connessione."
 no_data = "Nessun dato disponibile."
 
 [settings]
+interface = "Interfaccia:"
+easy = "Semplice: l'essenziale, in parole chiare"
+advanced = "Avanzata: tutti i valori e tutte le impostazioni"
 mode = "Modalità:"
 standalone = "Standalone: NUT su questo computer"
 client = "Client: server NUT in rete"
@@ -113,3 +116,15 @@ save_failed = "Salvataggio non riuscito: {0}"
 [details]
 database = "Modello nel database di NUT: {0}"
 estimated = "≈ non riportato dall'UPS: dal database di NUT, o calcolato"
+
+[easy]
+online = "Tutto a posto"
+online_note = "L'UPS è alimentato dalla rete ed è pronto a intervenire."
+online_charging_note = "L'UPS è alimentato dalla rete e la batteria si sta ricaricando."
+battery = "Manca la corrente"
+battery_note = "L'UPS sta alimentando i dispositivi con la batteria."
+low = "Batteria quasi scarica"
+low_note = "Salva il lavoro e spegni subito."
+unknown = "Lo stato dell'UPS non è chiaro"
+charge = "Batteria"
+runtime = "Autonomia a batteria"

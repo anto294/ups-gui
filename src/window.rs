@@ -55,7 +55,10 @@ pub mod qobject {
         #[qproperty(QString, status)]
         #[qproperty(QString, level)]
         #[qproperty(bool, charging)]
-        #[qproperty(QString, model)]
+        // What stands under the state: the model, or in the easy interface what the state means.
+        #[qproperty(QString, note)]
+        // Whether the interface is the advanced one.
+        #[qproperty(bool, advanced)]
         // Percentages; -1 when the UPS does not give them.
         #[qproperty(i32, charge)]
         #[qproperty(i32, load)]
@@ -82,7 +85,7 @@ pub mod qobject {
         #[qinvokable]
         fn t(self: &Monitor, key: &QString) -> QString;
 
-        /// A saved setting as text: host, port, ups, interval, notify, icon, model, autostart, local.
+        /// A saved setting as text: host, port, ups, interval, notify, icon, model, advanced, autostart, local.
         #[qinvokable]
         fn setting(self: &Monitor, name: &QString) -> QString;
 
@@ -102,6 +105,7 @@ pub mod qobject {
             autostart: bool,
             icon: &QString,
             model: &QString,
+            advanced: bool,
         ) -> QString;
     }
 
@@ -120,7 +124,8 @@ pub struct MonitorRust {
     status: QString,
     level: QString,
     charging: bool,
-    model: QString,
+    note: QString,
+    advanced: bool,
     charge: i32,
     load: i32,
     load_power: QString,
@@ -152,7 +157,8 @@ struct View {
     status: String,
     level: &'static str,
     charging: bool,
-    model: String,
+    note: String,
+    advanced: bool,
     charge: i32,
     load: i32,
     load_power: String,
@@ -171,11 +177,12 @@ struct View {
 // ---------------------------
 impl View {
     /// The view of a reading, or of its failure.
-    fn new(result: Result<Reading, String>, host: &str) -> Self {
+    fn new(result: Result<Reading, String>, cfg: &Config) -> Self {
         let reading = match result {
             Ok(reading) => reading,
             Err(error) => {
                 return Self {
+                    advanced: cfg.advanced,
                     error: Some(error),
                     level: "unknown",
                     charge: -1,
@@ -188,7 +195,11 @@ impl View {
         let percent = |key: &str| data.number(key).map_or(-1, |v| v.round().clamp(0.0, 100.0) as i32);
         Self {
             error: None,
-            status: data.status_text(),
+            status: if cfg.advanced {
+                data.status_text()
+            } else {
+                data.plain_state().0
+            },
             level: match data.level() {
                 Level::Online => "online",
                 Level::OnBattery => "battery",
@@ -196,11 +207,13 @@ impl View {
                 Level::Unknown => "unknown",
             },
             charging: data.has_flag("CHRG"),
-            model: data.model(),
+            note: if cfg.advanced { data.model() } else { data.plain_state().1 },
+            advanced: cfg.advanced,
             charge: percent("battery.charge"),
-            load: percent("ups.load"),
+            // The easy interface has the charge and the time on battery, and no more.
+            load: if cfg.advanced { percent("ups.load") } else { -1 },
             load_power: data.load_power_text().unwrap_or_default(),
-            rows: rows(data),
+            rows: rows(data, cfg.advanced),
             vars: data
                 .vars
                 .iter()
@@ -215,7 +228,7 @@ impl View {
                 .collect(),
             database: data.database.clone().unwrap_or_default(),
             estimated: !data.estimated.is_empty(),
-            source: format!("{}@{host}", data.name),
+            source: format!("{}@{}", data.name, cfg.host),
             auto_model: db::resolve(data, "").map(db::Model::name).unwrap_or_default(),
             candidates: db::candidates(data).into_iter().map(db::Model::name).collect(),
             available: Some(reading.available),
@@ -226,9 +239,16 @@ impl View {
 // ---------------------------
 //   rows
 // ---------------------------
-/// The values of the overview below the two bars: the name of each and its text, for those the
-/// UPS gives.
-fn rows(data: &UpsData) -> Vec<(String, String)> {
+/// The values of the overview below the bars: the name of each and its text, for those the UPS
+/// gives. The easy interface has one, the time on battery.
+fn rows(data: &UpsData, advanced: bool) -> Vec<(String, String)> {
+    if !advanced {
+        return data
+            .runtime_text()
+            .map(|text| (t("easy.runtime").to_string(), text))
+            .into_iter()
+            .collect();
+    }
     let number = |keys: &[&str], unit: &str| keys.iter().find_map(|key| data.number(key)).map(|v| format!("{v:.1} {unit}"));
     [
         ("value.runtime", data.runtime_text()),
@@ -268,6 +288,7 @@ impl cxx_qt::Initialize for qobject::Monitor {
         let saved = Config::load();
         let (apply, changes) = mpsc::channel::<Config>();
         self.as_mut().set_phase(QString::from("connecting"));
+        self.as_mut().set_advanced(saved.advanced);
         self.as_mut().set_charge(-1);
         self.as_mut().set_load(-1);
         {
@@ -284,7 +305,7 @@ impl cxx_qt::Initialize for qobject::Monitor {
                 db::complete(&mut reading.data, &cfg.model);
             }
             // The models table is searched here, once per reading, and never while drawing.
-            let view = View::new(result, &cfg.host);
+            let view = View::new(result, &cfg);
             // The window is gone when its thread no longer takes the reading.
             if qt_thread.queue(move |monitor| monitor.show(view)).is_err() {
                 break;
@@ -305,6 +326,7 @@ impl qobject::Monitor {
     /// Puts a reading into the properties. A property that did not change is not signalled, so
     /// the interface redraws only what moved.
     fn show(mut self: Pin<&mut Self>, view: View) {
+        self.as_mut().set_advanced(view.advanced);
         if let Some(error) = view.error {
             self.as_mut().set_error(QString::from(&error));
             self.as_mut().set_phase(QString::from("error"));
@@ -313,7 +335,7 @@ impl qobject::Monitor {
         self.as_mut().set_status(QString::from(&view.status));
         self.as_mut().set_level(QString::from(view.level));
         self.as_mut().set_charging(view.charging);
-        self.as_mut().set_model(QString::from(&view.model));
+        self.as_mut().set_note(QString::from(&view.note));
         self.as_mut().set_charge(view.charge);
         self.as_mut().set_load(view.load);
         self.as_mut().set_load_power(QString::from(&view.load_power));
@@ -352,6 +374,7 @@ impl qobject::Monitor {
             "model" => saved.model.clone(),
             "autostart" => config::autostart_enabled().to_string(),
             "local" => saved.is_local().to_string(),
+            "advanced" => saved.advanced.to_string(),
             _ => String::new(),
         };
         QString::from(&text)
@@ -378,6 +401,7 @@ impl qobject::Monitor {
         autostart: bool,
         icon: &QString,
         model: &QString,
+        advanced: bool,
     ) -> QString {
         let host = host.to_string().trim().to_string();
         let cfg = Config {
@@ -392,6 +416,7 @@ impl qobject::Monitor {
             notify,
             icon: IconStyle::from_name(&icon.to_string()),
             model: model.to_string(),
+            advanced,
         };
         if let Err(e) = cfg.save().and_then(|()| config::set_autostart(autostart)) {
             return QString::from(&i18n::tf("settings.save_failed", &[&e]));
@@ -445,7 +470,11 @@ mod tests {
                 data,
                 available: vec!["u".into()],
             }),
-            "nas",
+            &Config {
+                host: "nas".into(),
+                advanced: true,
+                ..Config::default()
+            },
         );
         assert_eq!((view.level, view.charging, view.charge, view.load), ("online", true, 87, -1));
         assert_eq!(view.source, "u@nas");
@@ -458,8 +487,30 @@ mod tests {
         );
         assert!(view.estimated);
         assert!(view.vars.contains(&("battery.runtime".to_string(), "≈ 600".to_string())));
+        assert_eq!((view.status.as_str(), view.note.as_str()), ("On line, charging", "u"));
 
-        let failed = View::new(Err("no answer".into()), "nas");
+        // The easy interface: the state in plain words, the charge and the time on battery.
+        let mut data = UpsData::default();
+        for (key, value) in [
+            ("ups.status", "OB"),
+            ("battery.charge", "60"),
+            ("ups.load", "20"),
+            ("battery.runtime", "900"),
+        ] {
+            data.vars.insert(key.into(), value.into());
+        }
+        let easy = View::new(
+            Ok(Reading {
+                data,
+                available: Vec::new(),
+            }),
+            &Config::default(),
+        );
+        assert_eq!(easy.status, "The power is out");
+        assert_eq!((easy.charge, easy.load), (60, -1));
+        assert_eq!(easy.rows, [("Time on battery".to_string(), "15 min".to_string())]);
+
+        let failed = View::new(Err("no answer".into()), &Config::default());
         assert_eq!(failed.error.as_deref(), Some("no answer"));
     }
 }

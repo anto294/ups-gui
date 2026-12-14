@@ -10,6 +10,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A click on the icon opens a panel the desktop draws: model, state, charge, estimated runtime, time to a full charge, load and voltages.
 - Notifications when mains power is lost or restored, when the battery is almost empty, and when communication with the UPS is lost or restored.
 - A Kirigami window, in the style of the desktop on KDE Plasma, with an overview, every NUT variable with a search, and the settings.
+- An easy interface, the default, with the essentials in plain words, and an advanced one with every value and every setting.
 - Two modes: standalone, with NUT on this computer, or client of a NUT server on the network.
 - A built-in table of 1818 UPS models from Network UPS Tools. It names a UPS that does not name itself, gives its nominal power, so that the load is shown in W or VA, and estimates the runtime of a UPS that reports none. What the UPS did not report is marked with ≈.
 - The estimated time to a full charge, when the driver knows the time of a full recharge (`chargetime` in `ups.conf`).

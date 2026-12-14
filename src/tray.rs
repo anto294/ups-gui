@@ -31,6 +31,8 @@ struct UpsTray {
     state: Option<Result<UpsData, String>>,
     /// The look of the icon, by the settings and the desktop theme.
     style: icon::Style,
+    /// Whether the interface is the advanced one; the easy one says less, in plain words.
+    advanced: bool,
 }
 
 // ---------------------------
@@ -83,7 +85,8 @@ impl ksni::Tray for UpsTray {
 
     fn tool_tip(&self) -> ksni::ToolTip {
         let (title, description) = match &self.state {
-            Some(Ok(d)) => (d.model(), plain(&d.summary())),
+            Some(Ok(d)) if self.advanced => (d.model(), plain(&d.summary())),
+            Some(Ok(d)) => (d.plain_state().0, plain(&d.detail_lines(false).join(" · "))),
             Some(Err(e)) => (t("tray.unreachable").to_string(), plain(e)),
             None => (t("app.name").to_string(), self.summary()),
         };
@@ -106,8 +109,12 @@ impl ksni::Tray for UpsTray {
         };
         let mut items = match &self.state {
             Some(Ok(d)) => {
-                let mut items = vec![line(d.model()), line(d.status_text()), ksni::MenuItem::Separator];
-                items.extend(d.detail_lines().into_iter().map(line));
+                let mut items = if self.advanced {
+                    vec![line(d.model()), line(d.status_text()), ksni::MenuItem::Separator]
+                } else {
+                    vec![line(d.plain_state().0), ksni::MenuItem::Separator]
+                };
+                items.extend(d.detail_lines(self.advanced).into_iter().map(line));
                 items
             }
             _ => vec![line(self.summary())],
@@ -262,6 +269,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let handle = UpsTray {
         state: None,
         style: icon::Style::Contrast,
+        advanced: false,
     }
     .assume_sni_available(true)
     .spawn()
@@ -272,7 +280,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
 
     let mut notifier = Notifier::new();
     let scheme = Scheme::new();
-    let mut shown: Option<(Result<UpsData, String>, icon::Style)> = None;
+    let mut shown: Option<(Result<UpsData, String>, icon::Style, bool)> = None;
     loop {
         // Read again at each turn: the window, another process, may have changed them.
         let cfg = Config::load();
@@ -289,12 +297,13 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         }
         // The desktop reads the icon, the tooltip and the menu again at each update: only a
         // reading or a style that differs from the one shown is worth one.
-        let next = (result, style);
+        let next = (result, style, cfg.advanced);
         if shown.as_ref() != Some(&next) {
-            let (state, style) = next.clone();
+            let (state, style, advanced) = next.clone();
             let updated = handle.update(|tray| {
                 tray.state = Some(state);
                 tray.style = style;
+                tray.advanced = advanced;
             });
             if updated.is_none() {
                 return Err("the tray icon's service ended".into());

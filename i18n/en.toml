@@ -87,6 +87,9 @@ check = "Check that upsd is running, and the connection settings."
 no_data = "No data available."
 
 [settings]
+interface = "Interface:"
+easy = "Easy: the essentials, in plain words"
+advanced = "Advanced: every value and every setting"
 mode = "Mode:"
 standalone = "Standalone: NUT on this computer"
 client = "Client: a NUT server on the network"
@@ -114,3 +117,15 @@ save_failed = "Saving failed: {0}"
 [details]
 database = "Model in the NUT database: {0}"
 estimated = "≈ not reported by the UPS: from the NUT database, or computed"
+
+[easy]
+online = "Everything is fine"
+online_note = "The UPS is on mains power and ready to take over."
+online_charging_note = "The UPS is on mains power and its battery is charging."
+battery = "The power is out"
+battery_note = "The UPS is running your devices on its battery."
+low = "The battery is almost empty"
+low_note = "Save your work and shut down now."
+unknown = "The state of the UPS is not clear"
+charge = "Battery"
+runtime = "Time on battery"

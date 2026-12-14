@@ -34,6 +34,9 @@ pub struct Config {
     pub icon: IconStyle,
     /// The model of the UPS, by its name in the models table; empty to let the table tell it.
     pub model: String,
+    /// The advanced interface, with every value and every setting; false for the easy one, which
+    /// shows the essentials in plain words.
+    pub advanced: bool,
 }
 
 // ---------------------------
@@ -90,6 +93,7 @@ impl Default for Config {
             notify: true,
             icon: IconStyle::Auto,
             model: String::new(),
+            advanced: false,
         }
     }
 }
