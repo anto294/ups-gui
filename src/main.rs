@@ -22,7 +22,7 @@ const OPTIONS: [&str; 6] = ["--hidden", "--window", "-h", "--help", "-V", "--ver
 const PAGE_OPTION: &str = "--page=";
 
 /// The pages of the window; the overview is the first, and the one under the others.
-const PAGES: [&str; 3] = ["overview", "details", "settings"];
+const PAGES: [&str; 4] = ["overview", "details", "settings", "about"];
 
 /// The lock of the resident process: one per session.
 const TRAY_LOCK: &str = "ups-gui-tray.lock";

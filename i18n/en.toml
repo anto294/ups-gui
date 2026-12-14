@@ -11,7 +11,7 @@ Usage: ups-gui [OPTIONS]
 
   --hidden     start the tray icon only, without opening the window
   --window     open the window only (what the tray icon runs)
-  --page=PAGE  open the window on a page: overview, details or settings
+  --page=PAGE  open the window on a page: overview, details, settings or about
   -h, --help   show this help
   -V, --version"""
 
@@ -81,6 +81,7 @@ search = "Search…"
 overview = "Overview"
 details = "Details"
 settings = "Settings"
+about = "About {0}"
 updated_now = "{0}@{1} · updated now"
 updated_ago = "{0}@{1} · updated {2} s ago"
 check = "Check that upsd is running, and the connection settings."
@@ -117,6 +118,12 @@ save_failed = "Saving failed: {0}"
 [details]
 database = "Model in the NUT database: {0}"
 estimated = "≈ not reported by the UPS: from the NUT database, or computed"
+
+[about]
+description = "Monitors a UPS managed by Network UPS Tools: an icon in the system tray, notifications, and this window."
+author = "Author"
+nut = "The table of UPS models"
+tux = "Tux, the Linux mascot in the icon"
 
 [easy]
 online = "Everything is fine"

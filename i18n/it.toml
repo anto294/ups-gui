@@ -10,7 +10,7 @@ Uso: ups-gui [OPZIONI]
 
   --hidden     avvia solo l'icona di sistema, senza aprire la finestra
   --window     apre solo la finestra (quello che avvia l'icona di sistema)
-  --page=PAGE  apre la finestra su una pagina: overview, details o settings
+  --page=PAGE  apre la finestra su una pagina: overview, details, settings o about
   -h, --help   mostra questo aiuto
   -V, --version"""
 
@@ -80,6 +80,7 @@ search = "Cerca…"
 overview = "Panoramica"
 details = "Dettagli"
 settings = "Impostazioni"
+about = "Informazioni su {0}"
 updated_now = "{0}@{1} · aggiornato ora"
 updated_ago = "{0}@{1} · aggiornato {2} s fa"
 check = "Controlla che upsd sia attivo e le impostazioni di connessione."
@@ -116,6 +117,12 @@ save_failed = "Salvataggio non riuscito: {0}"
 [details]
 database = "Modello nel database di NUT: {0}"
 estimated = "≈ non riportato dall'UPS: dal database di NUT, o calcolato"
+
+[about]
+description = "Controlla un UPS gestito da Network UPS Tools: un'icona nell'area di notifica, le notifiche e questa finestra."
+author = "Autore"
+nut = "La tabella dei modelli di UPS"
+tux = "Tux, la mascotte di Linux nell'icona"
 
 [easy]
 online = "Tutto a posto"

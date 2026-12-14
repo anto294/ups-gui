@@ -28,6 +28,9 @@ use crate::nut::{self, Level, Reading, UpsData};
 /// How many models a search of the models table offers.
 const SEARCH_RESULTS: usize = 40;
 
+/// The license of ups-gui, shown from the page about the application.
+const LICENSE: &str = include_str!("../LICENSE");
+
 #[cxx_qt::bridge]
 pub mod qobject {
     unsafe extern "C++" {
@@ -92,6 +95,10 @@ pub mod qobject {
         /// The models of the table whose name has every word given.
         #[qinvokable]
         fn search(self: &Monitor, words: &QString) -> QStringList;
+
+        /// The text of the license, for the page about the application.
+        #[qinvokable]
+        fn license(self: &Monitor) -> QString;
 
         /// Saves the settings; the answer is empty, or why saving failed.
         #[qinvokable]
@@ -387,6 +394,11 @@ impl qobject::Monitor {
             .map(db::Model::name)
             .collect();
         list(&found)
+    }
+
+    /// The text of the license, for the page about the application.
+    fn license(&self) -> QString {
+        QString::from(LICENSE)
     }
 
     /// Saves the settings and hands them to the reading thread; the answer is empty, or why

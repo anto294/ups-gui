@@ -11,7 +11,7 @@ import upsgui
 Kirigami.ApplicationWindow {
     id: root
 
-    // The page to open on: "details", "settings", or the overview for anything else.
+    // The page to open on: "details", "settings", "about", or the overview for anything else.
     property string startPage: ""
 
     title: monitor.t("app.name")
@@ -78,6 +78,8 @@ Kirigami.ApplicationWindow {
             pageStack.layers.push(detailsPage);
         } else if (startPage === "settings") {
             pageStack.layers.push(settingsPage);
+        } else if (startPage === "about") {
+            pageStack.layers.push(aboutPage);
         }
     }
 
@@ -110,6 +112,13 @@ Kirigami.ApplicationWindow {
                     text: monitor.t("window.settings")
                     shortcut: StandardKey.Preferences
                     onTriggered: root.pageStack.layers.push(settingsPage)
+                },
+                Kirigami.Action {
+                    icon.name: "help-about"
+                    text: root.fill(monitor.t("window.about"), [monitor.t("app.name")])
+                    // In the menu of the page, where the desktop's applications keep it.
+                    displayHint: Kirigami.DisplayHint.AlwaysHide
+                    onTriggered: root.pageStack.layers.push(aboutPage)
                 }
             ]
 
@@ -330,6 +339,56 @@ Kirigami.ApplicationWindow {
                     }
                 }
             }
+        }
+    }
+
+    // ---------------------------
+    //   About
+    // ---------------------------
+    Component {
+        id: aboutPage
+
+        Kirigami.AboutPage {
+            title: root.fill(monitor.t("window.about"), [monitor.t("app.name")])
+
+            // The shape of KDE's KAboutData, which the page of Kirigami reads.
+            aboutData: ({
+                    "displayName": monitor.t("app.name"),
+                    "productName": "",
+                    "componentName": "ups-gui",
+                    "desktopFileName": "ups-gui",
+                    "shortDescription": monitor.t("about.description"),
+                    "homepage": "",
+                    "bugAddress": "",
+                    "version": Qt.application.version,
+                    "otherText": "",
+                    "copyrightStatement": "© 2026 anto294",
+                    "authors": [
+                        {
+                            "name": "anto294",
+                            "task": monitor.t("about.author")
+                        }
+                    ],
+                    "credits": [
+                        {
+                            "name": "Network UPS Tools",
+                            "task": monitor.t("about.nut"),
+                            "webAddress": "https://networkupstools.org"
+                        },
+                        {
+                            "name": "Larry Ewing",
+                            "task": monitor.t("about.tux")
+                        }
+                    ],
+                    "translators": [],
+                    "licenses": [
+                        {
+                            "name": "GNU General Public License v3.0 or later",
+                            "text": monitor.license(),
+                            "spdx": "GPL-3.0-or-later"
+                        }
+                    ]
+                })
         }
     }
 

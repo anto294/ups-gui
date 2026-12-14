@@ -13,7 +13,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 - **Tray icon.** A battery whose fill is the charge and whose colour is the state: green on line, orange on battery, red when the battery is almost empty, grey and barred when the UPS cannot be reached. It comes in a light, a dark and a contrast style, chosen by the desktop theme or in the settings.
 - **Panel.** A click on the icon opens a menu the desktop draws in its own theme: model, state, charge, estimated runtime, time to a full charge, load, voltages.
 - **Notifications.** Mains power lost, battery almost empty, mains power restored, communication with the UPS lost and restored.
-- **Window.** An overview, the list of every NUT variable with a search, and the settings. It is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop.
+- **Window.** An overview, the list of every NUT variable with a search, the settings, and a page about the application. It is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop.
 - **Easy and advanced.** The easy interface, the default, shows the essentials in plain words: whether the power is there, the battery, and how long it lasts. The advanced one has every value and every setting.
 - **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
 - **Models table.** 1818 UPS models from NUT's hardware compatibility list and devices dumps library are built in. A UPS that does not report its own name is told by what it does report (USB ids, driver, firmware family, nominal current and battery voltage). The table also gives the nominal power, so the load is shown in W or VA, and an estimate of the runtime for a UPS that reports none. Every value the UPS did not report itself is marked with ≈.
@@ -45,7 +45,7 @@ install -Dm644 data/ups-gui.svg ~/.local/share/icons/hicolor/scalable/apps/ups-g
 ups-gui            the tray icon, and the window
 ups-gui --hidden   the tray icon only (what the start at login runs)
 ups-gui --window   the window only
-ups-gui --page=settings   the window on a page: overview, details or settings
+ups-gui --page=settings   the window on a page: overview, details, settings or about
 ```
 
 One tray icon runs per session; starting ups-gui again opens the window.
