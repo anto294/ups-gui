@@ -1,7 +1,7 @@
 # ups-gui: one core with no toolkit in it, the tray icon, and one window per family of desktops.
 [workspace]
 resolver = "2"
-members = ["core", "tray", "kde"]
+members = ["core", "tray", "kde", "gnome"]
 
 [workspace.package]
 version = "0.1.0"

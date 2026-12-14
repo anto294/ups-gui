@@ -24,6 +24,7 @@ deps)
         lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
         qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls \
         qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates \
+        libgtk-4-dev libadwaita-1-dev \
         && { command -v cargo >/dev/null || [ -x "$HOME/.cargo/bin/cargo" ] || curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }'
     ;;
 dummy)

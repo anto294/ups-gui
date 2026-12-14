@@ -478,7 +478,7 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
 
                     ColumnLayout {
-                        Kirigami.FormData.label: monitor.t("settings.interface")
+                        Kirigami.FormData.label: monitor.t("settings.interface") + ":"
                         Kirigami.FormData.buddyFor: easy
 
                         QQC2.RadioButton {
@@ -489,10 +489,30 @@ Kirigami.ApplicationWindow {
                             onToggled: settings.advanced = !checked
                         }
 
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            leftPadding: easy.indicator.width + easy.spacing
+                            text: monitor.t("settings.easy_note")
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.7
+                            wrapMode: Text.WordWrap
+                        }
+
                         QQC2.RadioButton {
+                            id: advancedChoice
+
                             text: monitor.t("settings.advanced")
                             checked: settings.advanced
                             onToggled: settings.advanced = checked
+                        }
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            leftPadding: advancedChoice.indicator.width + advancedChoice.spacing
+                            text: monitor.t("settings.advanced_note")
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.7
+                            wrapMode: Text.WordWrap
                         }
                     }
 
@@ -501,7 +521,7 @@ Kirigami.ApplicationWindow {
                     }
 
                     ColumnLayout {
-                        Kirigami.FormData.label: monitor.t("settings.mode")
+                        Kirigami.FormData.label: monitor.t("settings.mode") + ":"
                         Kirigami.FormData.buddyFor: standalone
 
                         QQC2.RadioButton {
@@ -512,17 +532,37 @@ Kirigami.ApplicationWindow {
                             onToggled: settings.remote = !checked
                         }
 
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            leftPadding: standalone.indicator.width + standalone.spacing
+                            text: monitor.t("settings.standalone_note")
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.7
+                            wrapMode: Text.WordWrap
+                        }
+
                         QQC2.RadioButton {
+                            id: client
+
                             text: monitor.t("settings.client")
                             checked: settings.remote
                             onToggled: settings.remote = checked
+                        }
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            leftPadding: client.indicator.width + client.spacing
+                            text: monitor.t("settings.client_note")
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.7
+                            wrapMode: Text.WordWrap
                         }
                     }
 
                     QQC2.TextField {
                         id: host
 
-                        Kirigami.FormData.label: monitor.t("settings.server")
+                        Kirigami.FormData.label: monitor.t("settings.server") + ":"
                         enabled: settings.remote
                         text: monitor.setting("local") === "true" ? "" : monitor.setting("host")
                         placeholderText: settings.remote ? monitor.t("settings.server_hint") : "localhost"
@@ -531,7 +571,7 @@ Kirigami.ApplicationWindow {
                     QQC2.SpinBox {
                         id: port
 
-                        Kirigami.FormData.label: monitor.t("settings.port")
+                        Kirigami.FormData.label: monitor.t("settings.port") + ":"
                         visible: settings.advanced
                         from: 1
                         to: 65535
@@ -543,7 +583,7 @@ Kirigami.ApplicationWindow {
                     }
 
                     QQC2.ComboBox {
-                        Kirigami.FormData.label: monitor.t("settings.ups")
+                        Kirigami.FormData.label: monitor.t("settings.ups") + ":"
                         visible: settings.advanced
                         Layout.fillWidth: true
                         model: [monitor.t("settings.first")].concat(settings.upses)
@@ -557,7 +597,7 @@ Kirigami.ApplicationWindow {
                     }
 
                     QQC2.ComboBox {
-                        Kirigami.FormData.label: monitor.t("settings.model")
+                        Kirigami.FormData.label: monitor.t("settings.model") + ":"
                         visible: settings.advanced
                         Layout.fillWidth: true
                         model: [monitor.autoModel === "" ? monitor.t("settings.model_auto") : root.fill(monitor.t("settings.model_auto_found"), [monitor.autoModel])].concat(settings.models)
@@ -580,7 +620,7 @@ Kirigami.ApplicationWindow {
                     QQC2.SpinBox {
                         id: interval
 
-                        Kirigami.FormData.label: monitor.t("settings.interval")
+                        Kirigami.FormData.label: monitor.t("settings.interval") + ":"
                         visible: settings.advanced
                         from: 1
                         to: 300
@@ -593,7 +633,7 @@ Kirigami.ApplicationWindow {
                     QQC2.ComboBox {
                         id: iconStyle
 
-                        Kirigami.FormData.label: monitor.t("settings.icon")
+                        Kirigami.FormData.label: monitor.t("settings.icon") + ":"
                         visible: settings.advanced
                         Layout.fillWidth: true
                         model: [monitor.t("settings.icon_auto"), monitor.t("settings.icon_light"), monitor.t("settings.icon_dark"), monitor.t("settings.icon_contrast")]

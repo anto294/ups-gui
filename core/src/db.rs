@@ -235,6 +235,16 @@ pub fn search(words: &str, limit: usize) -> Vec<&'static Model> {
 }
 
 // ---------------------------
+//   names
+// ---------------------------
+/// The name of every model of the table, each once, in the order of the table.
+pub fn names() -> Vec<String> {
+    let mut names: Vec<String> = MODELS.iter().map(Model::name).collect();
+    names.dedup();
+    names
+}
+
+// ---------------------------
 //   resolve
 // ---------------------------
 /// The model of a UPS: the one chosen in the settings by name, or with no choice the best
