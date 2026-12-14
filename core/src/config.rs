@@ -252,18 +252,22 @@ fn exec_quoted(path: &str) -> Option<String> {
 // ---------------------------
 //   lock
 // ---------------------------
+/// Where the files that last as long as the session are kept: its locks and its sockets.
+pub fn runtime_dir() -> PathBuf {
+    match std::env::var_os("XDG_RUNTIME_DIR") {
+        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+        _ => std::env::temp_dir(),
+    }
+}
+
 /// An exclusive lock for the session; None when another process holds it.
 /// The lock lasts as long as the File returned.
 pub fn lock(name: &str) -> Option<File> {
-    let dir = match std::env::var_os("XDG_RUNTIME_DIR") {
-        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-        _ => std::env::temp_dir(),
-    };
     let file = OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(dir.join(name))
+        .open(runtime_dir().join(name))
         .ok()?;
     // SAFETY: flock on a valid descriptor that `file` owns.
     #[allow(unsafe_code)]

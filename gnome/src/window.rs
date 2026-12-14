@@ -15,6 +15,7 @@ use futures_util::StreamExt;
 use gtk::{gio, glib};
 use ups_gui_core::config::{self, Config, IconStyle, APP_ID, LOCAL_HOST};
 use ups_gui_core::i18n::{t, tf};
+use ups_gui_core::launch::Requests;
 use ups_gui_core::nut::Level;
 use ups_gui_core::view::{self, View};
 use ups_gui_core::{db, AUTHOR, COPYRIGHT, HOMEPAGE, VERSION};
@@ -427,8 +428,9 @@ impl Ui {
                     self.pages.push_by_tag("details");
                 }
             }
-            "settings" => settings(self).present(Some(&self.window)),
-            "about" => about().present(Some(&self.window)),
+            // One dialog at a time: a second request leaves the one that is open.
+            "settings" if self.window.visible_dialog().is_none() => settings(self).present(Some(&self.window)),
+            "about" if self.window.visible_dialog().is_none() => about().present(Some(&self.window)),
             _ => {}
         }
     }
@@ -826,8 +828,9 @@ fn screenshot(window: &adw::ApplicationWindow, file: &str) -> Result<(), String>
 // ---------------------------
 //   activate
 // ---------------------------
-/// Builds the window, starts the reading thread and opens the page asked for.
-fn activate(app: &adw::Application, page: &str) {
+/// Builds the window, starts the reading thread and opens the page asked for. The requests of
+/// later starts bring the window forward.
+fn activate(app: &adw::Application, page: &str, requests: Option<Requests>) {
     let saved = Config::load();
     let (apply, changes) = mpsc::channel::<Config>();
     let ui = Ui::new(app, saved.clone(), apply);
@@ -846,6 +849,22 @@ fn activate(app: &adw::Application, page: &str) {
             showing.show(view);
         }
     });
+
+    // A later start of ups-gui: the window comes forward, where the desktop lets a window do so
+    // by itself, or asks for attention, and opens the page asked for.
+    if let Some(requests) = requests {
+        let (asked, mut pages) = futures_channel::mpsc::unbounded::<String>();
+        requests.serve(move |page| {
+            let _ = asked.unbounded_send(page);
+        });
+        let coming = Rc::clone(&ui);
+        glib::spawn_future_local(async move {
+            while let Some(page) = pages.next().await {
+                coming.window.present();
+                coming.open(&page);
+            }
+        });
+    }
 
     // Counts the seconds since the last reading, for the line at the foot of the overview.
     let ageing = Rc::clone(&ui);
@@ -885,7 +904,7 @@ fn activate(app: &adw::Application, page: &str) {
 //   run
 // ---------------------------
 /// Shows the window, on the page named (empty for the overview), until it is closed.
-pub fn run(page: &str) -> Result<(), String> {
+pub fn run(page: &str, requests: Option<Requests>) -> Result<(), String> {
     glib::set_application_name(t("app.name"));
     // One window per session is kept by the lock every window of ups-gui shares: GTK need not
     // keep its own count, which would not see the window of another toolkit.
@@ -894,7 +913,9 @@ pub fn run(page: &str) -> Result<(), String> {
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     let page = page.to_string();
-    app.connect_activate(move |app| activate(app, &page));
+    // GTK may activate more than once; the requests are for the first window.
+    let requests = RefCell::new(requests);
+    app.connect_activate(move |app| activate(app, &page, requests.take()));
     // The command line was read already: GTK gets none of it.
     let code = app.run_with_args::<&str>(&[]);
     if code == glib::ExitCode::SUCCESS {

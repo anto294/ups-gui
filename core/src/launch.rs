@@ -1,8 +1,14 @@
 //! How the parts of ups-gui start one another: the tray icon is one program, and each window
 //! another, one per family of desktops, so that none carries the toolkit of the other.
 
+use std::fs;
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::thread;
+use std::time::Duration;
 
 use crate::config;
 use crate::i18n::{t, tf};
@@ -27,6 +33,15 @@ pub const PAGES: [&str; 4] = ["overview", "details", "settings", "about"];
 
 /// The lock of the window: one per session, whichever window it is.
 const WINDOW_LOCK: &str = "ups-gui-window.lock";
+
+/// The socket the window listens on: a later start asks it there to come forward.
+const WINDOW_SOCKET: &str = "ups-gui-window.sock";
+
+/// The longest request the window reads: the name of a page.
+const MAX_REQUEST: u64 = 64;
+
+/// How long the window waits for a request to be written, once a connection is made.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 // ---------------------------
 //   windows_for
@@ -93,11 +108,69 @@ pub fn page_of(arg: &str) -> Option<&str> {
 }
 
 // ---------------------------
+//   Requests
+// ---------------------------
+/// What the window is asked by later starts of ups-gui: to come forward, on a page. The window
+/// that holds the lock listens; a start that finds the lock taken asks, and ends.
+pub struct Requests {
+    /// The socket, in the folder of the session.
+    listener: UnixListener,
+}
+
+// ---------------------------
+//   Requests impl
+// ---------------------------
+impl Requests {
+    /// Starts listening at a path. The window holds the lock: a socket left there is of a
+    /// window that is gone, and is replaced.
+    fn bind(path: &Path) -> io::Result<Self> {
+        match fs::remove_file(path) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        let listener = UnixListener::bind(path)?;
+        // The user's own: the folder of the session is, but its stand-in, the temporary one, is not.
+        fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+        Ok(Self { listener })
+    }
+
+    /// Hands each page asked for to `show`, from a thread of its own, for as long as the
+    /// program runs. An empty page asks only for the window to come forward.
+    pub fn serve(self, show: impl Fn(String) + Send + 'static) {
+        thread::spawn(move || {
+            for stream in self.listener.incoming().flatten() {
+                if let Some(page) = read_request(&stream) {
+                    show(page);
+                }
+            }
+        });
+    }
+}
+
+/// The page one connection asks for; None for anything that is not a page, or the empty line.
+fn read_request(stream: &UnixStream) -> Option<String> {
+    stream.set_read_timeout(Some(REQUEST_TIMEOUT)).ok()?;
+    let mut line = String::new();
+    BufReader::new(stream.take(MAX_REQUEST)).read_line(&mut line).ok()?;
+    let page = line.trim();
+    (page.is_empty() || PAGES.contains(&page)).then(|| page.to_string())
+}
+
+/// Asks the window listening at a path to come forward on a page; false when none answers.
+fn ask(path: &Path, page: &str) -> bool {
+    UnixStream::connect(path)
+        .and_then(|mut stream| stream.write_all(format!("{page}\n").as_bytes()))
+        .is_ok()
+}
+
+// ---------------------------
 //   window_main
 // ---------------------------
-/// The main of a window program. It reads the command line, keeps the window to one per session,
-/// and calls `run` with the page to open on, which returns when the window is closed.
-pub fn window_main(program: &str, run: impl FnOnce(&str) -> Result<(), String>) -> ExitCode {
+/// The main of a window program. It reads the command line and keeps the window to one per
+/// session: with one open already, it asks that one to come forward and ends. Otherwise it calls
+/// `run` with the page to open on and with the requests of later starts, when they can be
+/// listened for; `run` returns when the window is closed.
+pub fn window_main(program: &str, run: impl FnOnce(&str, Option<Requests>) -> Result<(), String>) -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |short: &str, long: &str| args.iter().any(|a| a == short || a == long);
     if has("-h", "--help") {
@@ -118,11 +191,14 @@ pub fn window_main(program: &str, run: impl FnOnce(&str) -> Result<(), String>) 
     }
     let page = args.iter().find_map(|a| page_of(a)).unwrap_or_default();
 
+    let socket = config::runtime_dir().join(WINDOW_SOCKET);
     let Some(_lock) = config::lock(WINDOW_LOCK) else {
-        eprintln!("{program}: {}", t("app.window_open"));
+        if !ask(&socket, page) {
+            eprintln!("{program}: {}", t("app.window_open"));
+        }
         return ExitCode::SUCCESS;
     };
-    match run(page) {
+    match run(page, Requests::bind(&socket).ok()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("{program}: {e}");
@@ -157,6 +233,27 @@ mod tests {
         assert_eq!(find(GNOME_WINDOW, &dirs), None);
         std::fs::write(first.join(KDE_WINDOW), "").unwrap();
         assert_eq!(find(KDE_WINDOW, &dirs), Some(first.join(KDE_WINDOW)));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_later_start_asks_the_window_for_a_page() {
+        let base = std::env::temp_dir().join(format!("ups-gui-requests-test-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let socket = base.join("window.sock");
+        // No window listens yet.
+        assert!(!ask(&socket, "settings"));
+        // A socket left by a window that is gone does not stand in the way.
+        std::fs::write(&socket, "").unwrap();
+        let (seen, pages) = std::sync::mpsc::channel();
+        Requests::bind(&socket).unwrap().serve(move |page| seen.send(page).unwrap());
+        assert!(ask(&socket, "settings"));
+        assert!(ask(&socket, "nowhere"));
+        assert!(ask(&socket, ""));
+        let wait = Duration::from_secs(5);
+        assert_eq!(pages.recv_timeout(wait).as_deref(), Ok("settings"));
+        // What is not a page is dropped: the next one is the empty request, to come forward.
+        assert_eq!(pages.recv_timeout(wait).as_deref(), Ok(""));
         std::fs::remove_dir_all(&base).unwrap();
     }
 

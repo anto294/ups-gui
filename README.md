@@ -51,7 +51,7 @@ ups-gui --window   the window only
 ups-gui --page=settings   the window on a page: overview, details, settings or about
 ```
 
-One tray icon runs per session; starting ups-gui again opens the window. The window is the one of the desktop in use, when both are installed: that of KDE on KDE Plasma and LXQt, that of GNOME elsewhere. `ups-gui-kde` and `ups-gui-gnome` start one whatever the desktop.
+One tray icon runs per session; starting ups-gui again opens the window. One window too: asked for again, the one that is open comes forward, or asks for attention on a desktop that lets no window come forward by itself. The window is the one of the desktop in use, when both are installed: that of KDE on KDE Plasma and LXQt, that of GNOME elsewhere. `ups-gui-kde` and `ups-gui-gnome` start one whatever the desktop.
 
 The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 

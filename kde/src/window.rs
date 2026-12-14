@@ -14,6 +14,7 @@
 
 use std::pin::Pin;
 use std::sync::mpsc::{self, Sender};
+use std::sync::Mutex;
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -21,6 +22,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QString, QStringList};
 use ups_gui_core::config::{self, Config, IconStyle};
 use ups_gui_core::i18n::{self, t};
+use ups_gui_core::launch::Requests;
 use ups_gui_core::nut::Level;
 use ups_gui_core::view::{self, View};
 
@@ -111,9 +113,19 @@ pub mod qobject {
         ) -> QString;
     }
 
+    unsafe extern "RustQt" {
+        /// A later start of ups-gui asks the window to come forward, on a page when it names one.
+        #[qsignal]
+        #[cxx_name = "showRequested"]
+        fn show_requested(self: Pin<&mut Monitor>, page: QString);
+    }
+
     impl cxx_qt::Threading for Monitor {}
     impl cxx_qt::Initialize for Monitor {}
 }
+
+/// The requests of later starts, from `run` to the QObject that serves them.
+static REQUESTS: Mutex<Option<Requests>> = Mutex::new(None);
 
 // ---------------------------
 //   MonitorRust
@@ -196,6 +208,15 @@ impl cxx_qt::Initialize for qobject::Monitor {
             let mut rust = self.as_mut().rust_mut();
             rust.saved = saved.clone();
             rust.apply = Some(apply);
+        }
+
+        // What later starts ask for crosses to the thread of the interface, as a signal.
+        let requests = REQUESTS.lock().ok().and_then(|mut waiting| waiting.take());
+        if let Some(requests) = requests {
+            let qt_thread = self.qt_thread();
+            requests.serve(move |page| {
+                let _ = qt_thread.queue(move |monitor| monitor.show_requested(QString::from(&page)));
+            });
         }
 
         let qt_thread = self.qt_thread();
@@ -329,8 +350,12 @@ impl qobject::Monitor {
 // ---------------------------
 //   run
 // ---------------------------
-/// Shows the window, on the page named (empty for the overview), until it is closed.
-pub fn run(page: &str) -> Result<(), String> {
+/// Shows the window, on the page named (empty for the overview), until it is closed. The
+/// requests of later starts are left for the QObject of the window, which Qt makes, to take.
+pub fn run(page: &str, requests: Option<Requests>) -> Result<(), String> {
+    if let Ok(mut waiting) = REQUESTS.lock() {
+        *waiting = requests;
+    }
     let code = qobject::run_window(
         &QString::from(config::APP_ID),
         &QString::from(t("app.name")),

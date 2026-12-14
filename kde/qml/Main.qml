@@ -77,20 +77,37 @@ Kirigami.ApplicationWindow {
         onActivated: Qt.quit()
     }
 
-    // Opens the page asked for on the command line.
-    function openStartPage() {
-        if (startPage === "details") {
-            pageStack.layers.push(detailsPage);
-        } else if (startPage === "settings") {
-            pageStack.layers.push(settingsPage);
-        } else if (startPage === "about") {
-            pageStack.layers.push(aboutPage);
+    // Opens a page over the overview: "details", "settings" or "about". Any other name leaves
+    // the window as it is.
+    function openPage(page) {
+        const pages = {
+            "details": detailsPage,
+            "settings": settingsPage,
+            "about": aboutPage
+        };
+        if (pages[page] !== undefined) {
+            pageStack.layers.pop(null);
+            pageStack.layers.push(pages[page]);
         }
     }
 
-    // Not at once: Kirigami installs the translations of its own texts at the first turn of the
-    // event loop, and a page made before that would keep them in English.
-    Component.onCompleted: Qt.callLater(openStartPage)
+    // A later start of ups-gui: the window comes forward, where the desktop lets a window do
+    // so by itself, or asks for attention, and opens the page asked for.
+    Connections {
+        target: monitor
+
+        function onShowRequested(page) {
+            root.show();
+            root.raise();
+            root.requestActivate();
+            root.openPage(page);
+        }
+    }
+
+    // The page asked for on the command line. Not at once: Kirigami installs the translations
+    // of its own texts at the first turn of the event loop, and a page made before that would
+    // keep them in English.
+    Component.onCompleted: Qt.callLater(openPage, startPage)
 
     pageStack.initialPage: overviewPage
     pageStack.columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
