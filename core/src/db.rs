@@ -257,7 +257,7 @@ pub fn resolve(data: &UpsData, chosen: &str) -> Option<&'static Model> {
     }
     let found = scored(data);
     match found.as_slice() {
-        [(best, model), rest @ ..] if *best >= CONFIDENT_SCORE && !rest.first().is_some_and(|(next, _)| next >= best) => {
+        [(best, model), rest @ ..] if *best >= CONFIDENT_SCORE && rest.first().is_none_or(|(next, _)| next < best) => {
             Some(model)
         }
         _ => None,

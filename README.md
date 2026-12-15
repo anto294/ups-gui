@@ -27,7 +27,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 ## Requirements
 
 - A running `upsd` with the UPS configured, on this computer or on another. ups-gui does not set NUT up.
-- To build: Rust 1.81 or later. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers; on Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`. The window of GNOME needs the development files of GTK 4 and libadwaita; on Debian 13: `apt install libgtk-4-dev libadwaita-1-dev`.
+- To build: Rust 1.85 or later. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers; on Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`. The window of GNOME needs the development files of GTK 4 and libadwaita; on Debian 13: `apt install libgtk-4-dev libadwaita-1-dev`.
 - To run `ups-gui`, the tray icon and the notifications: D-Bus only.
 - To run `ups-gui-kde`: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`.
 - To run `ups-gui-gnome`: GTK 4.12 and libadwaita 1.5, or later; GNOME 46 and later have them.
