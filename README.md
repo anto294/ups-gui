@@ -1,5 +1,14 @@
 # ups-gui
 
+[![License: GPL v3+](https://img.shields.io/github/license/anto294/ups-gui?color=blue)](LICENSE)
+[![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational?logo=linux&logoColor=white)](#requirements)
+[![Status: work in progress](https://img.shields.io/badge/status-work%20in%20progress-yellow)](#status)
+[![CI](https://github.com/anto294/ups-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/anto294/ups-gui/actions/workflows/ci.yml)
+[![Packages](https://github.com/anto294/ups-gui/actions/workflows/packages.yml/badge.svg)](https://github.com/anto294/ups-gui/actions/workflows/packages.yml)
+[![CodeQL](https://github.com/anto294/ups-gui/actions/workflows/codeql.yml/badge.svg)](https://github.com/anto294/ups-gui/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/anto294/ups-gui?label=openssf%20scorecard)](https://scorecard.dev/viewer/?uri=github.com/anto294/ups-gui)
+[![GitHub stars](https://img.shields.io/github/stars/anto294/ups-gui?style=social)](https://github.com/anto294/ups-gui/stargazers)
+
 A monitor for a UPS managed by [Network UPS Tools](https://networkupstools.org) (NUT) on a Linux desktop: an icon in the system tray, notifications when the power goes and comes back, a window with every value the UPS reports and, if you ask for it, the shutdown of the computer in a blackout.
 
 ups-gui never commands the UPS. Shutting the computer down when the battery runs out is the work of NUT's own `upsmon`; where that is not set up, ups-gui can do it, at a limit you choose or on NUT's order: see [Shutdown in a blackout](#shutdown-in-a-blackout).
