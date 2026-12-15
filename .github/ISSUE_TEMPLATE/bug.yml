@@ -1,0 +1,31 @@
+name: Bug
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `ups-gui --version` says, and how it was installed.
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Distribution and desktop
+      placeholder: Arch Linux, KDE Plasma 6 on Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: ups
+    attributes:
+      label: UPS
+      description: What `upsc <name of the UPS>` writes, when the problem is about a value or a state. Remove the serial number.
+      render: text
