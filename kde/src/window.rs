@@ -78,6 +78,8 @@ pub mod qobject {
         // the same places what there is to say of it.
         #[qproperty(QStringList, history_times, cxx_name = "historyTimes")]
         #[qproperty(QStringList, history_texts, cxx_name = "historyTexts")]
+        // What they tell of the battery; empty when there are none.
+        #[qproperty(QString, health)]
         // A warning to show with the overview; empty when there is none.
         #[qproperty(QString, warning)]
         // Every variable: the names and, at the same places, the values.
@@ -184,6 +186,7 @@ pub struct MonitorRust {
     values: QStringList,
     history_times: QStringList,
     history_texts: QStringList,
+    health: QString,
     warning: QString,
     keys: QStringList,
     vars: QStringList,
@@ -280,6 +283,7 @@ impl qobject::Monitor {
         self.as_mut().set_history_times(list(&times));
         self.as_mut()
             .set_history_texts(list(view.history.iter().map(|(_, text)| text)));
+        self.as_mut().set_health(QString::from(&view.health));
         if let Some(error) = view.error {
             self.as_mut().set_error(QString::from(&error));
             self.as_mut().set_problem(QString::from(&view.guide.title));

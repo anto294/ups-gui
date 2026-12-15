@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use crate::config;
+use crate::health::Health;
 use crate::i18n::tf;
 use crate::nut::{self, Level, UpsData};
 
@@ -24,11 +25,15 @@ const MAX_BLACKOUTS: usize = 200;
 /// computer was off, or ups-gui was: what happened meanwhile is not known.
 const STALE: u64 = 600;
 
+/// When, in seconds from the start of a blackout, the voltage of the battery is noted: past the
+/// first dip, and before a small battery is far down. A reading later than that is not used.
+const SETTLED: std::ops::RangeInclusive<u64> = 60..=180;
+
 // ---------------------------
 //   Blackout
 // ---------------------------
 /// One blackout. The times are seconds since 1970.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Blackout {
     /// When the UPS was first seen on battery.
     pub start: u64,
@@ -38,6 +43,16 @@ pub struct Blackout {
     pub lowest: Option<u8>,
     /// How it ended, as far as ups-gui saw.
     pub state: State,
+    /// The charge it started from, in percent, when the UPS gives a charge.
+    pub first: Option<u8>,
+    /// The mean load, in percent, when the UPS gives a load.
+    pub load: Option<f64>,
+    /// The voltage of the battery after a minute, when the UPS gives one.
+    pub voltage: Option<f64>,
+    /// Whether the UPS measured the charge; false for a guess of the driver.
+    pub measured: bool,
+    /// The model of the UPS; empty for a blackout an older ups-gui wrote.
+    pub ups: String,
 }
 
 // ---------------------------
@@ -79,6 +94,44 @@ impl State {
 //   Blackout impl
 // ---------------------------
 impl Blackout {
+    /// One that starts with this reading, at that time.
+    fn new(data: &UpsData, now: u64) -> Self {
+        let charge = data.charge_percent();
+        Self {
+            start: now,
+            end: now,
+            lowest: charge,
+            state: State::Open,
+            first: charge,
+            load: data.number("ups.load"),
+            voltage: None,
+            measured: charge.is_some() && !data.is_estimated("battery.charge"),
+            // A name of the server must stay a field of its line.
+            ups: data.model().replace(char::is_control, " "),
+        }
+    }
+
+    /// Takes in a reading of the UPS still on battery.
+    fn go_on(&mut self, data: &UpsData, now: u64) {
+        let (before, lasted) = (self.end.saturating_sub(self.start), now.saturating_sub(self.start));
+        self.end = now;
+        self.lowest = match (self.lowest, data.charge_percent()) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        // Each load counts for the time since the reading before.
+        self.load = match (self.load, data.number("ups.load")) {
+            (Some(mean), Some(load)) if lasted > 0 => {
+                let (before, lasted) = (before as f64, lasted as f64);
+                Some(mean.mul_add(before, load * (lasted - before)) / lasted)
+            }
+            (mean, load) => mean.or(load),
+        };
+        if self.voltage.is_none() && SETTLED.contains(&lasted) && !data.is_estimated("battery.voltage") {
+            self.voltage = data.number("battery.voltage");
+        }
+    }
+
     /// The blackout in words, without its date: how long it lasted and how far down the
     /// battery came. "12 min · battery down to 64 %".
     pub fn text(&self) -> String {
@@ -112,23 +165,47 @@ fn parse(text: &str) -> Vec<Blackout> {
             let end = fields.next()?.parse().ok()?;
             let lowest = fields.next()?.parse().ok();
             let state = State::from_name(fields.next()?)?;
+            // What follows came later: the lines of an older ups-gui end here.
+            let mut more = || fields.next().unwrap_or_default();
             Some(Blackout {
                 start,
                 end,
                 lowest,
                 state,
+                first: more().parse().ok(),
+                load: more().parse().ok().filter(|load: &f64| load.is_finite()),
+                voltage: more().parse().ok().filter(|volts: &f64| volts.is_finite()),
+                measured: more() == MEASURED,
+                ups: more().to_string(),
             })
         })
         .collect()
 }
 
-/// The text of the file for these blackouts: start, end, lowest charge (- for none), state.
+/// How the file writes that the charge was measured.
+const MEASURED: &str = "measured";
+
+/// The text of the file for these blackouts: start, end, lowest charge, state, first charge, mean
+/// load, voltage after a minute, whether the charge was measured, UPS. A dash stands for none.
 fn format(blackouts: &[Blackout]) -> String {
     let mut text = String::new();
     for b in blackouts {
-        let lowest = b.lowest.map_or_else(|| "-".to_string(), |charge| charge.to_string());
+        let none = || "-".to_string();
+        let charge = |charge: Option<u8>| charge.map_or_else(none, |charge| charge.to_string());
+        let number = |number: Option<f64>| number.map_or_else(none, |number| format!("{number:.2}"));
+        let fields = [
+            b.start.to_string(),
+            b.end.to_string(),
+            charge(b.lowest),
+            b.state.name().to_string(),
+            charge(b.first),
+            number(b.load),
+            number(b.voltage),
+            if b.measured { MEASURED.to_string() } else { none() },
+            b.ups.clone(),
+        ];
         // Writing to a string cannot fail.
-        let _ = writeln!(text, "{}\t{}\t{lowest}\t{}", b.start, b.end, b.state.name());
+        let _ = writeln!(text, "{}", fields.join("\t"));
     }
     text
 }
@@ -165,13 +242,28 @@ impl Recorder {
     }
 
     /// Takes a reading, at a time in seconds since 1970, and writes the file when the reading
-    /// changes the history. A failure to write is only logged: the next change tries again.
-    pub fn observe(&mut self, result: &Result<UpsData, String>, now: u64) {
+    /// changes the history. A failure to write is only logged: the next change tries again. The
+    /// answer is how the battery holds, when a blackout just over shows it worse than before.
+    pub fn observe(&mut self, result: &Result<UpsData, String>, now: u64) -> Option<Health> {
+        let over = self.over();
         if self.note(result, now) {
             if let Err(e) = save(&self.blackouts) {
                 eprintln!("ups-gui: {}", tf("history.not_saved", &[&e]));
             }
         }
+        let (before, after) = (self.health(over), self.health(self.over()));
+        (self.over() != over && after.is_worse_than(before)).then_some(after)
+    }
+
+    /// How many blackouts are over: all, or all but the last.
+    fn over(&self) -> usize {
+        let open = self.blackouts.last().is_some_and(|b| b.state == State::Open);
+        self.blackouts.len() - usize::from(open)
+    }
+
+    /// What the first blackouts, that many, tell of the battery.
+    fn health(&self, first: usize) -> Health {
+        Health::of(self.blackouts.get(..first).unwrap_or_default())
     }
 
     /// Takes a reading into the list; true when the list changed. A reading that failed says
@@ -179,7 +271,6 @@ impl Recorder {
     fn note(&mut self, result: &Result<UpsData, String>, now: u64) -> bool {
         let Ok(data) = result else { return false };
         let on_battery = matches!(data.level(), Level::OnBattery | Level::LowBattery);
-        let charge = data.charge_percent();
 
         // A blackout left open and not seen for long is one ups-gui lost sight of.
         let mut changed = false;
@@ -187,11 +278,7 @@ impl Recorder {
             if now.saturating_sub(open.end) > STALE {
                 open.state = State::Cut;
             } else if on_battery {
-                open.end = now;
-                open.lowest = match (open.lowest, charge) {
-                    (Some(a), Some(b)) => Some(a.min(b)),
-                    (a, b) => a.or(b),
-                };
+                open.go_on(data, now);
             } else {
                 open.end = now;
                 open.state = State::Closed;
@@ -200,12 +287,7 @@ impl Recorder {
         }
         let open = self.blackouts.last().is_some_and(|b| b.state == State::Open);
         if on_battery && !open {
-            self.blackouts.push(Blackout {
-                start: now,
-                end: now,
-                lowest: charge,
-                state: State::Open,
-            });
+            self.blackouts.push(Blackout::new(data, now));
             let extra = self.blackouts.len().saturating_sub(MAX_BLACKOUTS);
             self.blackouts.drain(..extra);
             changed = true;
@@ -233,6 +315,8 @@ pub struct Reader {
     modified: Option<SystemTime>,
     /// What it held, newest first: the date of each blackout and its text.
     rows: Vec<(u64, String)>,
+    /// What they tell of the battery.
+    health: Health,
 }
 
 // ---------------------------
@@ -245,9 +329,15 @@ impl Reader {
         if modified != self.modified {
             self.modified = modified;
             let blackouts = fs::read_to_string(path()).map(|text| parse(&text)).unwrap_or_default();
+            self.health = Health::of(&blackouts);
             self.rows = blackouts.iter().rev().map(|b| (b.start, b.text())).collect();
         }
         &self.rows
+    }
+
+    /// What the blackouts of the last `rows` tell of the battery.
+    pub fn health(&self) -> Health {
+        self.health
     }
 }
 
@@ -288,12 +378,60 @@ mod tests {
                 start: 1010,
                 end: 1730,
                 lowest: Some(64),
-                state: State::Closed
+                state: State::Closed,
+                first: Some(100),
+                load: None,
+                voltage: None,
+                measured: true,
+                ups: String::new(),
             }]
         );
         assert_eq!(r.blackouts[0].text(), "12 min · battery down to 64 %");
         // The file gives back what it was given.
         assert_eq!(parse(&format(&r.blackouts)), r.blackouts);
+    }
+
+    #[test]
+    fn a_blackout_keeps_what_tells_of_the_battery() {
+        let reading = |load: &str, volts: &str| {
+            let mut reading = data("OB", "90").unwrap();
+            for (key, value) in [("ups.load", load), ("battery.voltage", volts), ("ups.model", "A\tB")] {
+                reading.vars.insert(key.into(), value.into());
+            }
+            Ok(reading)
+        };
+        let mut r = recorder();
+        r.note(&reading("20", "12.6"), 1000);
+        r.note(&reading("20", "12.4"), 1030);
+        // Past the minute: this is the voltage kept.
+        r.note(&reading("40", "12.2"), 1060);
+        r.note(&reading("40", "11.9"), 1090);
+        r.note(&data("OL", "80"), 1095);
+        let seen = &r.blackouts[0];
+        assert_eq!((seen.first, seen.voltage), (Some(90), Some(12.2)));
+        // 30 seconds at 20 %, 60 at 40 %.
+        assert_eq!(format!("{:.2}", seen.load.unwrap()), "33.33");
+        let read = &parse(&format(&r.blackouts))[0];
+        assert_eq!((read.load, read.voltage, read.measured), (Some(33.33), Some(12.2), true));
+        assert_eq!((&read.ups, read.ups.contains("A B")), (&seen.ups, true));
+    }
+
+    #[test]
+    fn a_blackout_that_shows_the_battery_weaker_is_told_once() {
+        let mut r = recorder();
+        let mut told = Vec::new();
+        for (day, lowest) in [(1, "80"), (2, "80"), (3, "70"), (4, "70"), (5, "70")] {
+            for (seconds, status, charge) in [(0, "OB", "100"), (300, "OB", "90"), (600, "OB", lowest), (610, "OL", lowest)] {
+                let mut reading = data(status, charge).unwrap();
+                reading.vars.insert("ups.load".into(), "30".into());
+                let over = r.over();
+                r.note(&Ok(reading), day * 86400 + seconds);
+                if r.over() != over && r.health(r.over()).is_worse_than(r.health(over)) {
+                    told.push(day);
+                }
+            }
+        }
+        assert_eq!(told, [4]);
     }
 
     #[test]

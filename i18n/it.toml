@@ -224,6 +224,14 @@ cut = "Almeno {0}: il computer si è spento prima che tornasse la corrente"
 lowest = "batteria scesa al {0} %"
 not_saved = "la cronologia dei blackout non è stata salvata: {0}"
 
+[health]
+unknown = "Tenuta della batteria: per dirla servono {0} blackout simili, di qualche minuto."
+good = "La batteria tiene come prima."
+time = "A parità di carico la batteria dura circa il {0} % di prima."
+voltage = "A parità di carico la tensione della batteria scende di più: al {0} % di quella che teneva."
+weaker = "Si sta indebolendo."
+worn = "È ora di cambiarla."
+
 [shutdown]
 label = "Spegnimento automatico"
 on = "Attivo"

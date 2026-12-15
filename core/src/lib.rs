@@ -10,6 +10,7 @@ pub mod db;
 #[cfg(test)]
 mod fake;
 pub mod guide;
+pub mod health;
 pub mod history;
 pub mod i18n;
 pub mod launch;

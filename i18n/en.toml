@@ -225,6 +225,14 @@ cut = "At least {0}: the computer went off before the power came back"
 lowest = "battery down to {0} %"
 not_saved = "the history of the blackouts was not saved: {0}"
 
+[health]
+unknown = "How the battery holds: it takes {0} blackouts alike, of some minutes, to tell."
+good = "The battery holds as it did."
+time = "The battery lasts about {0} % of what it did at the same load."
+voltage = "Under the same load the voltage of the battery sinks further: to {0} % of what it held."
+weaker = "It is getting weaker."
+worn = "It is time to replace it."
+
 [shutdown]
 label = "Automatic shutdown"
 on = "Active"

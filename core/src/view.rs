@@ -7,6 +7,7 @@ use std::time::Duration;
 use crate::config::Config;
 use crate::db;
 use crate::guide::{self, Guide};
+use crate::health::Health;
 use crate::history;
 use crate::i18n::t;
 use crate::nut::{self, Failure, Level, Reading, UpsData};
@@ -49,6 +50,8 @@ pub struct View {
     /// The blackouts seen, newest first: when each started, in seconds since 1970, and what
     /// there is to say of it.
     pub history: Vec<(u64, String)>,
+    /// What the blackouts tell of the battery; empty until there are blackouts.
+    pub health: String,
     /// A warning to show with the overview; empty when there is none. It says that nothing will
     /// shut this computer down when the battery runs out, or what would get in the way.
     pub warning: String,
@@ -100,6 +103,7 @@ impl View {
             load_text: data.load_text().unwrap_or_default(),
             rows: rows(data, cfg.advanced, ready.text(cfg)),
             history: Vec::new(),
+            health: String::new(),
             warning: ready.warning(cfg, data),
             vars: data
                 .vars
@@ -119,6 +123,18 @@ impl View {
             auto_model: db::resolve(data, "").map(db::Model::name).unwrap_or_default(),
             candidates: db::candidates(data).into_iter().map(db::Model::name).collect(),
             available: Some(reading.available),
+        }
+    }
+
+    /// Says what the blackouts tell of the battery: with them, and for a battery at its end in the
+    /// overview too, unless a warning on the shutdown is there already.
+    fn tell_health(&mut self, health: Health) {
+        if self.history.is_empty() {
+            return;
+        }
+        self.health = health.text();
+        if health.is_worn() && self.error.is_none() && self.warning.is_empty() {
+            self.warning.clone_from(&self.health);
         }
     }
 
@@ -148,6 +164,7 @@ impl View {
             load_text: String::new(),
             rows: Vec::new(),
             history: Vec::new(),
+            health: String::new(),
             warning: String::new(),
             vars: Vec::new(),
             database: String::new(),
@@ -210,6 +227,7 @@ pub fn watch(mut cfg: Config, changes: &Receiver<Config>, mut show: impl FnMut(V
         // The models table is searched here, once per reading, and never while drawing.
         let mut view = View::new(result, &cfg, Readiness::now(allowed));
         view.history = blackouts.rows().to_vec();
+        view.tell_health(blackouts.health());
         if let Err(error) = Config::read() {
             view.tell_unreadable(&error);
         }

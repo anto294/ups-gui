@@ -279,7 +279,11 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
-        blackouts.observe(&result, now);
+        if let Some(worse) = blackouts.observe(&result, now) {
+            if cfg.notify {
+                notify::device(&worse.text(), worse.is_worn());
+            }
+        }
         readings.observe(&result, now);
         if let Some(alert) = alerts.observe(&result, cfg.warn_runtime) {
             if cfg.notify {

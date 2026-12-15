@@ -119,6 +119,8 @@ struct Ui {
     estimated: gtk::Label,
     /// The page of the blackouts: "none", or the "list" of them.
     history: gtk::Stack,
+    /// What they tell of the battery.
+    health: gtk::Label,
     /// The list of the blackouts.
     blackouts: gtk::ListBox,
     /// The blackouts that list shows.
@@ -558,6 +560,7 @@ impl Ui {
             database: small_print(),
             estimated: small_print(),
             history: gtk::Stack::new(),
+            health: gtk::Label::builder().wrap(true).xalign(0.0).build(),
             blackouts: gtk::ListBox::builder()
                 .selection_mode(gtk::SelectionMode::None)
                 .css_classes(["boxed-list"])
@@ -740,7 +743,10 @@ impl Ui {
             .description(t("history.none_note"))
             .build();
         self.history.add_named(&none, Some("none"));
-        self.history.add_named(&scrolled(&self.blackouts), Some("list"));
+        let list = gtk::Box::new(gtk::Orientation::Vertical, MARGIN);
+        list.append(&self.health);
+        list.append(&self.blackouts);
+        self.history.add_named(&scrolled(&list), Some("list"));
         self.blackouts.set_valign(gtk::Align::Start);
 
         let page = adw::ToolbarView::new();
@@ -865,6 +871,7 @@ impl Ui {
     fn show(&self, view: View) {
         self.more.set_visible(view.advanced);
         self.show_history(&view.history);
+        self.health.set_label(&view.health);
         self.warning.set_title(&view.warning);
         self.warning.set_revealed(view.error.is_none() && !view.warning.is_empty());
         if let Some(error) = &view.error {

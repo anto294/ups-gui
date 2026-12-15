@@ -471,6 +471,15 @@ Kirigami.ApplicationWindow {
                     explanation: monitor.t("history.none_note")
                 }
 
+                // What they tell of the battery, above them.
+                header: QQC2.Label {
+                    width: ListView.view.width
+                    visible: text !== ""
+                    padding: Kirigami.Units.largeSpacing
+                    text: monitor.health
+                    wrapMode: Text.WordWrap
+                }
+
                 // The blackouts are read, not chosen: plain items, as the rows of the details.
                 delegate: Item {
                     id: blackout
