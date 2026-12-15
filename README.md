@@ -4,6 +4,25 @@ A monitor for a UPS managed by [Network UPS Tools](https://networkupstools.org) 
 
 ups-gui never commands the UPS. Shutting the computer down when the battery runs out is the work of NUT's own `upsmon`; where that is not set up, ups-gui can do it, at a charge of the battery or on NUT's order: see [Shutdown in a blackout](#shutdown-in-a-blackout).
 
+<p align="center">
+  <img src="img/screenshots/kde-overview.png" alt="The overview on KDE Plasma, in the advanced interface: the UPS is on line and charging, at 96 %, with its load, runtime and voltages, and shuts the computer down at 30 % of charge">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="img/screenshots/kde-easy.png" alt="The easy interface: everything is fine, the charge of the battery, the time on battery and the automatic shutdown"><br><sub><b>The easy interface</b>: the essentials, in plain words.</sub></td>
+    <td width="50%"><img src="img/screenshots/kde-history.png" alt="The history of the blackouts: when each started, how long it lasted, how far down the battery came"><br><sub><b>The blackouts</b>: when, for how long, how far down the battery came.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="img/screenshots/kde-graphs.png" alt="The graphs of the charge, the load and the input voltage over the last hour, with a blackout in it"><br><sub><b>The graphs</b> of the charge, the load and the input voltage.</sub></td>
+    <td><img src="img/screenshots/kde-settings.png" alt="The settings: the interface, the mode, and the shutdown of the computer at a charge of the battery"><br><sub><b>The settings</b>, with the shutdown in a blackout.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="img/screenshots/gnome-overview.png" alt="The same overview in the window for GNOME, with the dark style"><br><sub><b>The window for GNOME</b>, the same values in the style of its desktop.</sub></td>
+    <td></td>
+  </tr>
+</table>
+
 ## Status
 
 Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The window has been tried on GNOME too (Debian 13). The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension. Without a tray the notifications still arrive, and the window opens from the applications of the desktop.

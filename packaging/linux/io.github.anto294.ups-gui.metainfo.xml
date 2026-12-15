@@ -43,6 +43,28 @@
     </p>
   </description>
   <launchable type="desktop-id">io.github.anto294.ups-gui.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The overview on KDE Plasma</caption>
+      <caption xml:lang="it">La panoramica su KDE Plasma</caption>
+      <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-overview.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The easy interface, in plain words</caption>
+      <caption xml:lang="it">L'interfaccia semplice, in parole chiare</caption>
+      <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-easy.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The graphs of the charge, the load and the input voltage</caption>
+      <caption xml:lang="it">I grafici di carica, carico e tensione in ingresso</caption>
+      <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-graphs.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The window for GNOME</caption>
+      <caption xml:lang="it">La finestra per GNOME</caption>
+      <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/gnome-overview.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/anto294/ups-gui</url>
   <url type="bugtracker">https://github.com/anto294/ups-gui/issues</url>
   <developer id="io.github.anto294">
