@@ -189,7 +189,7 @@ pub fn state_dir() -> PathBuf {
 }
 
 /// The settings file.
-fn config_path() -> PathBuf {
+pub fn config_path() -> PathBuf {
     xdg_config().join("ups-gui/config.toml")
 }
 
@@ -226,12 +226,30 @@ impl Config {
         self
     }
 
-    /// The settings on disk; the defaults when the file is missing or does not parse.
+    /// The settings on disk; the defaults when the file is missing, and why it cannot be read
+    /// when it is there and does not parse. What the program then does is for the caller to say:
+    /// the defaults, with no shutdown among them, are not what the user chose.
+    pub fn read() -> Result<Self, String> {
+        Self::parsed(fs::read_to_string(config_path()))
+    }
+
+    /// The settings of a file as it was read.
+    fn parsed(text: io::Result<String>) -> Result<Self, String> {
+        match text {
+            Ok(text) => toml::from_str(&text).map_err(|e| {
+                // Among its lines the parser draws the place: the first says where, the last what.
+                let error = e.to_string();
+                let place = error.lines().next().unwrap_or_default().trim().to_string();
+                format!("{place}: {}", e.message())
+            }),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    /// The settings on disk; the defaults when the file is missing or cannot be read.
     pub fn load() -> Self {
-        fs::read_to_string(config_path())
-            .ok()
-            .and_then(|text| toml::from_str(&text).ok())
-            .unwrap_or_default()
+        Self::read().unwrap_or_default()
     }
 
     /// Writes the settings, creating their folder when needed. The file is written beside
@@ -241,6 +259,10 @@ impl Config {
         let path = config_path();
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
+        }
+        if Self::read().is_err() {
+            // The file holds what the user had chosen, unreadable as it is: it is kept aside.
+            let _ = fs::rename(&path, path.with_extension("toml.unreadable"));
         }
         let text = toml::to_string_pretty(self).map_err(io::Error::other)?;
         let partial = path.with_extension("toml.partial");
@@ -384,6 +406,15 @@ mod tests {
         // An icon style of a later version does not cost the file its other settings.
         let cfg: Config = toml::from_str("host = \"nas.lan\"\nicon = \"neon\"").unwrap();
         assert_eq!((cfg.host.as_str(), cfg.icon), ("nas.lan", IconStyle::Auto));
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_told_from_one_that_is_not_there() {
+        assert_eq!(Config::parsed(Err(io::ErrorKind::NotFound.into())), Ok(Config::default()));
+        assert!(Config::parsed(Err(io::ErrorKind::PermissionDenied.into())).is_err());
+        let broken = Config::parsed(Ok("shutdown = \"charge\"\nport = \"a\"".into())).unwrap_err();
+        assert!(broken.contains("line 2"), "{broken}");
+        assert!(!broken.contains('\n'));
     }
 
     #[test]

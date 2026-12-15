@@ -232,9 +232,31 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let started = Instant::now();
     let scheme = Scheme::new();
     let mut shown: Option<UpsTray> = None;
+    // The last settings read, and why the file could not be read at the last turn.
+    let mut chosen: Option<Config> = None;
+    let mut unreadable: Option<String> = None;
     loop {
-        // Read again at each turn: the window, another process, may have changed them.
-        let cfg = Config::load();
+        // Read again at each turn: the window, another process, may have changed them. A file that
+        // can no longer be read does not undo what the user chose: the last settings read stand.
+        let cfg = match Config::read() {
+            Ok(cfg) => {
+                unreadable = None;
+                chosen.insert(cfg).clone()
+            }
+            Err(error) => {
+                if unreadable.as_ref() != Some(&error) {
+                    let text = if chosen.is_some() {
+                        tf("settings.unreadable_now", &[&error])
+                    } else {
+                        tf("settings.unreadable", &[&error])
+                    };
+                    eprintln!("ups-gui: {text}");
+                    notify::message(&text);
+                    unreadable = Some(error);
+                }
+                chosen.clone().unwrap_or_default()
+            }
+        };
         let style = scheme.style(cfg.icon);
         let result = nut::fetch(&cfg.host, cfg.port, &cfg.ups)
             .map(|r| {

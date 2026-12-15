@@ -2,7 +2,7 @@
 //! start with no NUT yet, a server that does not listen, a UPS upsd does not know, a driver that
 //! lost its UPS: each has its own.
 
-use crate::config::Config;
+use crate::config::{self, Config};
 use crate::i18n::{t, tf};
 use crate::nut::{self, Cause, Failure};
 
@@ -54,6 +54,20 @@ impl Local {
 /// The way out of a failure, with those settings, on this computer.
 pub fn guide(failure: &Failure, cfg: &Config) -> Guide {
     build(failure, cfg, Local::probe())
+}
+
+/// The way out of settings that cannot be read, for that reason: no reading can be trusted to be
+/// of the server the user chose.
+pub fn unreadable(error: &str) -> Guide {
+    let path = config::config_path();
+    Guide {
+        title: t("guide.unreadable").to_string(),
+        steps: vec![
+            tf("guide.unreadable_fix", &[&path.display(), &error]),
+            t("guide.unreadable_save").to_string(),
+        ],
+        aside: t("guide.unreadable_off").to_string(),
+    }
 }
 
 /// The way out of a failure, with those settings, on a computer that tells that of its NUT.

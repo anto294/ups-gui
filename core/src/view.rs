@@ -122,6 +122,16 @@ impl View {
         }
     }
 
+    /// Says that the settings cannot be read, for that reason: before anything else, since what
+    /// is shown may not be of the server the user chose, and the shutdown is off.
+    fn tell_unreadable(&mut self, error: &str) {
+        if self.error.is_some() {
+            self.guide = guide::unreadable(error);
+        } else {
+            self.warning = format!("{}: {error}. {}", t("guide.unreadable"), t("guide.unreadable_off"));
+        }
+    }
+
     /// The view of a reading that failed, with the way out of it.
     fn failed(error: String, guide: Guide, cfg: &Config) -> Self {
         Self {
@@ -201,6 +211,9 @@ pub fn watch(mut cfg: Config, changes: &Receiver<Config>, mut show: impl FnMut(V
         // The models table is searched here, once per reading, and never while drawing.
         let mut view = View::new(result, &cfg, Readiness::now(allowed));
         view.history = blackouts.rows().to_vec();
+        if let Err(error) = Config::read() {
+            view.tell_unreadable(&error);
+        }
         if !show(view) {
             return;
         }
@@ -313,5 +326,14 @@ mod tests {
         assert_eq!(failed.error.as_deref(), Some("no answer"));
         assert_eq!(failed.guide.title, "UPS unreachable");
         assert_eq!(failed.available, None);
+
+        // Settings that cannot be read come before anything else there is to say.
+        let mut failed = failed;
+        failed.tell_unreadable("line 2");
+        assert_eq!(failed.guide.title, "The settings cannot be read");
+        assert!(failed.guide.steps[0].contains("config.toml right: line 2"));
+        let mut easy = easy;
+        easy.tell_unreadable("line 2");
+        assert!(easy.warning.contains("line 2") && easy.warning.contains("does not shut"));
     }
 }
