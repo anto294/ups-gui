@@ -830,7 +830,9 @@ Kirigami.ApplicationWindow {
                     "authors": [
                         {
                             "name": monitor.about("author"),
-                            "task": monitor.t("about.author")
+                            "task": monitor.t("about.author"),
+                            // Empty, not left out: older versions of the page read its length.
+                            "webAddress": ""
                         }
                     ],
                     "credits": [
@@ -841,7 +843,8 @@ Kirigami.ApplicationWindow {
                         },
                         {
                             "name": "Larry Ewing",
-                            "task": monitor.t("about.tux")
+                            "task": monitor.t("about.tux"),
+                            "webAddress": ""
                         }
                     ],
                     "translators": [],
