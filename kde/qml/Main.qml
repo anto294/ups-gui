@@ -871,7 +871,10 @@ Kirigami.ApplicationWindow {
             // The styles of the tray icon, as the settings file writes them and as they are shown.
             readonly property var iconStyles: ["auto", "light", "dark", "contrast"]
             // When this computer shuts down in a blackout, in the order the list shows them.
-            readonly property var shutdowns: ["never", "charge", "fsd"]
+            readonly property var shutdowns: ["never", "charge", "runtime", "time", "fsd"]
+            readonly property string shutdownChoice: shutdowns[shutdown.currentIndex] ?? "never"
+            // What shutting it down is, in the order the list shows them.
+            readonly property var shutdownActions: ["poweroff", "hibernate"]
             // The mode: the client of a server on the network, or this computer.
             property bool remote: monitor.setting("local") !== "true"
             // The model chosen; empty to let the models table tell it.
@@ -906,7 +909,24 @@ Kirigami.ApplicationWindow {
             }
 
             function save() {
-                failure = monitor.save(remote ? host.text : "localhost", port.value, chosenUps, interval.value, notify.checked, warnRuntime.value, shutdowns[shutdown.currentIndex], shutdownCharge.value, autostart.checked, iconStyles[iconStyle.currentIndex], chosenModel, advanced);
+                const chosen = {
+                    "host": remote ? host.text : "localhost",
+                    "port": port.value,
+                    "ups": chosenUps,
+                    "interval": interval.value,
+                    "notify": notify.checked,
+                    "warn_runtime": warnRuntime.value,
+                    "shutdown": shutdownChoice,
+                    "shutdown_charge": shutdownCharge.value,
+                    "shutdown_runtime": shutdownRuntime.value,
+                    "shutdown_time": shutdownTime.value,
+                    "shutdown_action": shutdownActions[shutdownAction.currentIndex],
+                    "autostart": autostart.checked,
+                    "icon": iconStyles[iconStyle.currentIndex],
+                    "model": chosenModel,
+                    "advanced": advanced
+                };
+                failure = monitor.save(Object.keys(chosen), Object.values(chosen).map(String));
                 if (failure === "") {
                     root.pageStack.layers.pop();
                 }
@@ -1094,7 +1114,7 @@ Kirigami.ApplicationWindow {
                             id: shutdown
 
                             Layout.fillWidth: true
-                            model: [monitor.t("settings.shutdown_never"), monitor.t("settings.shutdown_charge"), monitor.t("settings.shutdown_fsd")]
+                            model: [monitor.t("settings.shutdown_never"), monitor.t("settings.shutdown_charge"), monitor.t("settings.shutdown_runtime"), monitor.t("settings.shutdown_time"), monitor.t("settings.shutdown_fsd")]
                             Component.onCompleted: currentIndex = Math.max(0, settings.shutdowns.indexOf(monitor.setting("shutdown")))
                             // The icon does it: without it at the next login, nothing would.
                             onActivated: index => autostart.checked = autostart.checked || index > 0
@@ -1102,8 +1122,8 @@ Kirigami.ApplicationWindow {
 
                         QQC2.Label {
                             Layout.fillWidth: true
-                            visible: shutdown.currentIndex > 0
-                            text: shutdown.currentIndex === 2 ? monitor.t("settings.shutdown_fsd_note") : monitor.t("settings.shutdown_charge_note")
+                            visible: settings.shutdownChoice !== "never"
+                            text: settings.shutdownChoice === "fsd" ? monitor.t("settings.shutdown_fsd_note") : monitor.t("settings.shutdown_limit_note")
                             font: Kirigami.Theme.smallFont
                             opacity: 0.7
                             wrapMode: Text.WordWrap
@@ -1114,7 +1134,7 @@ Kirigami.ApplicationWindow {
                         id: shutdownCharge
 
                         Kirigami.FormData.label: monitor.t("settings.shutdown_level") + ":"
-                        visible: settings.shutdowns[shutdown.currentIndex] === "charge"
+                        visible: settings.shutdownChoice === "charge"
                         from: parseInt(monitor.setting("min_shutdown_charge"))
                         to: parseInt(monitor.setting("max_shutdown_charge"))
                         stepSize: 5
@@ -1122,6 +1142,56 @@ Kirigami.ApplicationWindow {
                         value: parseInt(monitor.setting("shutdown_charge"))
                         textFromValue: value => value + " %"
                         valueFromText: text => parseInt(text) || 30
+                    }
+
+                    QQC2.SpinBox {
+                        id: shutdownRuntime
+
+                        Kirigami.FormData.label: monitor.t("settings.shutdown_left") + ":"
+                        visible: settings.shutdownChoice === "runtime"
+                        from: 1
+                        to: parseInt(monitor.setting("max_shutdown_runtime"))
+                        editable: true
+                        value: parseInt(monitor.setting("shutdown_runtime"))
+                        textFromValue: value => value + " min"
+                        valueFromText: text => parseInt(text) || 1
+                    }
+
+                    QQC2.SpinBox {
+                        id: shutdownTime
+
+                        Kirigami.FormData.label: monitor.t("settings.shutdown_after") + ":"
+                        visible: settings.shutdownChoice === "time"
+                        from: 1
+                        to: parseInt(monitor.setting("max_shutdown_time"))
+                        editable: true
+                        value: parseInt(monitor.setting("shutdown_time"))
+                        textFromValue: value => value + " min"
+                        valueFromText: text => parseInt(text) || 1
+                    }
+
+                    ColumnLayout {
+                        Kirigami.FormData.label: monitor.t("settings.shutdown_action") + ":"
+                        Kirigami.FormData.buddyFor: shutdownAction
+                        Layout.fillWidth: true
+                        visible: settings.shutdownChoice !== "never"
+
+                        QQC2.ComboBox {
+                            id: shutdownAction
+
+                            Layout.fillWidth: true
+                            model: [monitor.t("settings.shutdown_poweroff"), monitor.t("settings.shutdown_hibernate")]
+                            Component.onCompleted: currentIndex = Math.max(0, settings.shutdownActions.indexOf(monitor.setting("shutdown_action")))
+                        }
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: settings.shutdownActions[shutdownAction.currentIndex] === "hibernate"
+                            text: monitor.t("settings.shutdown_hibernate_note")
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.7
+                            wrapMode: Text.WordWrap
+                        }
                     }
 
                     Kirigami.Separator {

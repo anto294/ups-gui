@@ -13,7 +13,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use adw::prelude::*;
 use futures_util::StreamExt;
 use gtk::{gio, glib};
-use ups_gui_core::config::{self, Config, IconStyle, ShutdownWhen, APP_ID, LOCAL_HOST};
+use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen, APP_ID, LOCAL_HOST};
 use ups_gui_core::i18n::{t, tf};
 use ups_gui_core::launch::Requests;
 use ups_gui_core::nut::Level;
@@ -1147,6 +1147,8 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     let shutdown_texts = ShutdownWhen::ALL.map(|when| match when {
         ShutdownWhen::Never => t("settings.shutdown_never"),
         ShutdownWhen::Charge => t("settings.shutdown_charge"),
+        ShutdownWhen::Runtime => t("settings.shutdown_runtime"),
+        ShutdownWhen::Time => t("settings.shutdown_time"),
         ShutdownWhen::Fsd => t("settings.shutdown_fsd"),
     });
     let shutdown = combo(
@@ -1159,17 +1161,62 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     shutdown_charge.set_title(t("settings.shutdown_level"));
     shutdown_charge.set_subtitle("%");
     shutdown_charge.set_value(f64::from(saved.shutdown_charge.clamp(lowest, highest)));
-    shutdown_charge.set_visible(saved.shutdown == ShutdownWhen::Charge);
-    // What the choice means: nothing to say of none.
-    let shutdown_note = |when: ShutdownWhen| match when {
-        ShutdownWhen::Never => None,
-        ShutdownWhen::Charge => Some(t("settings.shutdown_charge_note")),
-        ShutdownWhen::Fsd => Some(t("settings.shutdown_fsd_note")),
+    let minutes = |title: &str, (least, most): (u32, u32), value: u32| {
+        let row = adw::SpinRow::with_range(f64::from(least), f64::from(most), 1.0);
+        row.set_title(title);
+        row.set_subtitle(t("settings.shutdown_minutes"));
+        row.set_value(f64::from(value.clamp(least, most)));
+        row
     };
+    let shutdown_runtime = minutes(t("settings.shutdown_left"), config::SHUTDOWN_RUNTIMES, saved.shutdown_runtime);
+    let shutdown_time = minutes(t("settings.shutdown_after"), config::SHUTDOWN_TIMES, saved.shutdown_time);
+    let shutdown_action = combo(
+        t("settings.shutdown_action"),
+        &ShutdownAction::ALL.map(|action| match action {
+            ShutdownAction::PowerOff => t("settings.shutdown_poweroff"),
+            ShutdownAction::Hibernate => t("settings.shutdown_hibernate"),
+        }),
+        ShutdownAction::ALL
+            .iter()
+            .position(|action| *action == saved.shutdown_action)
+            .unwrap_or(0),
+    );
+    // Each limit is shown with the choice it is of, the way to turn off with any of them.
+    let show_limits = {
+        let (charge, runtime) = (shutdown_charge.clone(), shutdown_runtime.clone());
+        let (time, action) = (shutdown_time.clone(), shutdown_action.clone());
+        move |when: ShutdownWhen| {
+            charge.set_visible(when == ShutdownWhen::Charge);
+            runtime.set_visible(when == ShutdownWhen::Runtime);
+            time.set_visible(when == ShutdownWhen::Time);
+            action.set_visible(when != ShutdownWhen::Never);
+        }
+    };
+    show_limits(saved.shutdown);
     let shutdown_group = adw::PreferencesGroup::new();
-    shutdown_group.set_description(shutdown_note(saved.shutdown));
+    // What the choice means, and the way to turn off: nothing to say of none.
+    let describe = {
+        let group = shutdown_group.clone();
+        move |when: ShutdownWhen, action: ShutdownAction| {
+            let note = match when {
+                ShutdownWhen::Never => return group.set_description(None),
+                ShutdownWhen::Fsd => t("settings.shutdown_fsd_note"),
+                ShutdownWhen::Charge | ShutdownWhen::Runtime | ShutdownWhen::Time => t("settings.shutdown_limit_note"),
+            };
+            match action {
+                ShutdownAction::PowerOff => group.set_description(Some(note)),
+                ShutdownAction::Hibernate => {
+                    group.set_description(Some(&format!("{note}\n\n{}", t("settings.shutdown_hibernate_note"))));
+                }
+            }
+        }
+    };
+    describe(saved.shutdown, saved.shutdown_action);
     shutdown_group.add(&shutdown);
     shutdown_group.add(&shutdown_charge);
+    shutdown_group.add(&shutdown_runtime);
+    shutdown_group.add(&shutdown_time);
+    shutdown_group.add(&shutdown_action);
     page.add(&shutdown_group);
 
     // The readings and the tray icon.
@@ -1271,11 +1318,14 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
             .unwrap_or_default();
         change(&|cfg| cfg.model.clone_from(&chosen));
     });
-    let (change, level, at_login) = (Rc::clone(&on), shutdown_charge.clone(), autostart.clone());
+    // The action a row of the list stands for.
+    let chosen_of = |row: &adw::ComboRow| ShutdownAction::ALL.get(row.selected() as usize).copied().unwrap_or_default();
+    let (change, at_login) = (Rc::clone(&on), autostart.clone());
+    let (describe_choice, action_row) = (describe.clone(), shutdown_action.clone());
     shutdown.connect_selected_notify(move |row| {
         let when = ShutdownWhen::ALL.get(row.selected() as usize).copied().unwrap_or_default();
-        level.set_visible(when == ShutdownWhen::Charge);
-        shutdown_group.set_description(shutdown_note(when));
+        show_limits(when);
+        describe_choice(when, chosen_of(&action_row));
         change(&|cfg| cfg.shutdown = when);
         if when != ShutdownWhen::Never {
             // The icon does it: without it at the next login, nothing would.
@@ -1286,6 +1336,26 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     shutdown_charge.connect_value_notify(move |row| {
         let percent = row.value().round().clamp(f64::from(lowest), f64::from(highest)) as u8;
         change(&|cfg| cfg.shutdown_charge = percent);
+    });
+    let change = Rc::clone(&on);
+    shutdown_runtime.connect_value_notify(move |row| {
+        let minutes = row.value().round().max(0.0) as u32;
+        change(&|cfg| cfg.shutdown_runtime = minutes);
+    });
+    let change = Rc::clone(&on);
+    shutdown_time.connect_value_notify(move |row| {
+        let minutes = row.value().round().max(0.0) as u32;
+        change(&|cfg| cfg.shutdown_time = minutes);
+    });
+    let (change, when_row) = (Rc::clone(&on), shutdown.clone());
+    shutdown_action.connect_selected_notify(move |row| {
+        let action = chosen_of(row);
+        let when = ShutdownWhen::ALL
+            .get(when_row.selected() as usize)
+            .copied()
+            .unwrap_or_default();
+        describe(when, action);
+        change(&|cfg| cfg.shutdown_action = action);
     });
     let change = Rc::clone(&on);
     interval.connect_value_notify(move |row| {

@@ -266,7 +266,7 @@ mod tests {
         // The computer sharing the UPS may go off before this one: the countdown goes on.
         fake.hang_up(true);
         assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 20), Step::Idle);
-        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 34), Step::Now);
+        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 34), Step::Now { again: false });
 
         // By the order of NUT, the charge counts for nothing.
         fake.hang_up(false);
@@ -275,7 +275,7 @@ mod tests {
         assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 0), Step::Idle);
         fake.set("trial", "ups.status", "FSD OB DISCHRG LB");
         assert!(matches!(keeper.observe(&read(&fake, ""), &cfg, 2), Step::Announce(_)));
-        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 7), Step::Now);
+        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 7), Step::Now { again: false });
     }
 
     #[test]

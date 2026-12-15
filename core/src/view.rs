@@ -4,13 +4,13 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
-use crate::config::{Config, ShutdownWhen};
+use crate::config::Config;
 use crate::db;
 use crate::guide::{self, Guide};
 use crate::history;
 use crate::i18n::t;
 use crate::nut::{self, Failure, Level, Reading, UpsData};
-use crate::shutdown::{self, Readiness};
+use crate::shutdown::{Allowed, Readiness};
 
 /// How many models a search of the models table offers.
 const SEARCH_RESULTS: usize = 40;
@@ -201,8 +201,7 @@ fn rows(data: &UpsData, advanced: bool, shutdown: String) -> Vec<(String, String
 pub fn watch(mut cfg: Config, changes: &Receiver<Config>, mut show: impl FnMut(View) -> bool) {
     let mut blackouts = history::Reader::default();
     // Asked once, and again when the settings change: it starts a program.
-    let ask = |cfg: &Config| (cfg.shutdown != ShutdownWhen::Never).then(shutdown::allowed).flatten();
-    let mut allowed = ask(&cfg);
+    let mut allowed = Allowed::ask(&cfg);
     loop {
         let mut result = nut::fetch(&cfg.host, cfg.port, &cfg.ups);
         if let Ok(reading) = &mut result {
@@ -220,7 +219,7 @@ pub fn watch(mut cfg: Config, changes: &Receiver<Config>, mut show: impl FnMut(V
         match changes.recv_timeout(Duration::from_secs(cfg.interval.clamp(1, 300))) {
             Ok(new_cfg) => {
                 cfg = new_cfg;
-                allowed = ask(&cfg);
+                allowed = Allowed::ask(&cfg);
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,

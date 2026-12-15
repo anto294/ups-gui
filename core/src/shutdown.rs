@@ -1,9 +1,11 @@
-//! When this computer turns itself off in a blackout: at a charge of the battery, or when NUT
-//! orders it (FSD). Never with the UPS on mains power, whatever else it says. What is decided here the tray icon does, after a countdown the user can stop.
+//! When this computer turns itself off in a blackout: at a charge of the battery, at a runtime
+//! left, after a time on battery, or when NUT orders it (FSD). Never with the UPS on mains power,
+//! whatever else it says. What is decided here the tray icon does, after a countdown the user can
+//! stop.
 
 use std::process::Command;
 
-use crate::config::{self, Config, ShutdownWhen};
+use crate::config::{self, Config, ShutdownAction, ShutdownWhen};
 use crate::i18n::{t, tf};
 use crate::nut::{self, UpsData};
 
@@ -11,8 +13,8 @@ use crate::nut::{self, UpsData};
 /// order is taken as given: the server went off before its word came through.
 const SILENCE: u64 = 15;
 
-/// Seconds before a shutdown that failed is tried again.
-const RETRY: u64 = 15;
+/// Seconds before a shutdown that failed is tried again: more than a hibernation takes to begin.
+const RETRY: u64 = 30;
 
 /// The longest pause between two readings while this computer is to turn itself off in a
 /// blackout, in seconds: on mains power, and on battery.
@@ -25,8 +27,8 @@ const PAUSES: (u64, u64) = (10, 2);
 /// in the same blackout, a more pressing one does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Reason {
-    /// The battery is down to the charge chosen.
-    Charge,
+    /// The limit chosen in the settings is reached: the charge, the runtime or the time on battery.
+    Chosen,
     /// The UPS says the battery is almost empty.
     Low,
     /// NUT ordered every computer of the UPS to turn off (FSD): the UPS is about to cut its output.
@@ -40,19 +42,39 @@ impl Reason {
     /// Seconds from the notice to the shutdown: the less there are, the more pressing it is.
     fn delay(self) -> u64 {
         match self {
-            Self::Charge => 30,
+            Self::Chosen => 30,
             Self::Low => 10,
             Self::Ordered => 5,
         }
     }
 
-    /// The notice of the shutdown, that many seconds before it.
-    fn notice(self, charge: Option<u8>, seconds: u64) -> String {
-        match (self, charge) {
-            (Self::Charge, Some(charge)) => tf("shutdown.at_charge", &[&charge, &seconds]),
-            (Self::Charge, None) | (Self::Low, _) => tf("shutdown.at_low", &[&seconds]),
-            (Self::Ordered, _) => tf("shutdown.at_order", &[&seconds]),
+    /// Why, in words, with those settings: the limit reached is the one they choose.
+    fn text(self, cfg: &Config) -> String {
+        match (self, cfg.shutdown) {
+            (Self::Chosen, ShutdownWhen::Runtime) => tf(
+                "shutdown.at_runtime",
+                &[&nut::duration_text(u64::from(cfg.shutdown_runtime) * 60)],
+            ),
+            (Self::Chosen, ShutdownWhen::Time) => {
+                tf("shutdown.at_time", &[&nut::duration_text(u64::from(cfg.shutdown_time) * 60)])
+            }
+            (Self::Chosen, _) => tf("shutdown.at_charge", &[&cfg.shutdown_charge]),
+            (Self::Low, _) => t("shutdown.at_low").to_string(),
+            (Self::Ordered, _) => t("shutdown.at_order").to_string(),
         }
+    }
+
+    /// The notice of the shutdown, that many seconds before it.
+    fn notice(self, cfg: &Config, seconds: u64) -> String {
+        format!("{} {}", self.text(cfg), countdown_text(cfg.shutdown_action, seconds))
+    }
+}
+
+/// What is about to happen, and in how many seconds.
+pub fn countdown_text(action: ShutdownAction, seconds: u64) -> String {
+    match action {
+        ShutdownAction::PowerOff => tf("shutdown.off_in", &[&seconds]),
+        ShutdownAction::Hibernate => tf("shutdown.hibernates_in", &[&seconds]),
     }
 }
 
@@ -69,7 +91,10 @@ pub enum Step {
     /// The countdown ended before its time, the reason being gone: the power is back.
     CalledOff,
     /// The time is up: the computer turns off now.
-    Now,
+    Now {
+        /// Whether it was to turn off before, and is still on.
+        again: bool,
+    },
 }
 
 // ---------------------------
@@ -85,8 +110,10 @@ pub struct Keeper {
     countdown: Option<(Reason, u64)>,
     /// The most pressing reason the user stopped; None once there is no reason any more.
     stopped: Option<Reason>,
-    /// Whether the last good reading was on battery.
-    on_battery: bool,
+    /// Whether the time was up already, in this countdown.
+    tried: bool,
+    /// When the UPS was first seen on battery, in the blackout of the last good reading.
+    on_battery: Option<u64>,
     /// Whether the last good reading had the battery almost empty.
     almost_empty: bool,
     /// When the readings started to fail.
@@ -102,6 +129,7 @@ impl Keeper {
         self.reason = self.reason_now(result, cfg, now);
         let Some(reason) = self.reason else {
             self.stopped = None;
+            self.tried = false;
             return if self.countdown.take().is_some() {
                 Step::CalledOff
             } else {
@@ -118,14 +146,15 @@ impl Keeper {
                     return Step::Idle;
                 }
                 self.countdown = Some((before, now + RETRY));
-                return Step::Now;
+                return Step::Now {
+                    again: std::mem::replace(&mut self.tried, true),
+                };
             }
             Some((_, before)) => before.min(end),
             None => end,
         };
         self.countdown = Some((reason, end));
-        let charge = result.as_ref().ok().and_then(UpsData::charge_percent);
-        Step::Announce(reason.notice(charge, end.saturating_sub(now)))
+        Step::Announce(reason.notice(cfg, end.saturating_sub(now)))
     }
 
     /// The reason to turn off there is now, if any.
@@ -146,30 +175,42 @@ impl Keeper {
             return self.reason;
         };
         self.silent_since = None;
-        self.on_battery = data.has_flag("OB");
+        let on_battery = data.has_flag("OB");
+        self.on_battery = on_battery.then(|| self.on_battery.unwrap_or(now));
         // While it calibrates itself a UPS runs on its battery on purpose, with the power there.
-        let blackout = self.on_battery && !data.has_flag("CAL");
+        let blackout = on_battery && !data.has_flag("CAL");
         self.almost_empty = blackout && data.has_flag("LB");
         // Only on battery: upsd keeps the order until it is started again, and one left there by a
         // blackout gone by would turn the computer off at every start.
-        if self.on_battery && data.has_flag("FSD") {
+        if on_battery && data.has_flag("FSD") {
             return Some(Reason::Ordered);
         }
-        if !blackout || cfg.shutdown != ShutdownWhen::Charge {
+        if !blackout || cfg.shutdown == ShutdownWhen::Fsd {
             return None;
         }
         if self.almost_empty {
             return Some(Reason::Low);
         }
-        data.number("battery.charge")
-            .filter(|charge| *charge <= f64::from(cfg.shutdown_charge))
-            .map(|_| Reason::Charge)
+        let reached = match cfg.shutdown {
+            ShutdownWhen::Charge => data
+                .number("battery.charge")
+                .is_some_and(|charge| charge <= f64::from(cfg.shutdown_charge)),
+            ShutdownWhen::Runtime => data
+                .runtime_secs()
+                .is_some_and(|secs| secs <= u64::from(cfg.shutdown_runtime) * 60),
+            ShutdownWhen::Time => self
+                .on_battery
+                .is_some_and(|since| now.saturating_sub(since) >= u64::from(cfg.shutdown_time) * 60),
+            ShutdownWhen::Never | ShutdownWhen::Fsd => false,
+        };
+        reached.then_some(Reason::Chosen)
     }
 
     /// Stops the countdown, as the user asked; false when there was none.
     pub fn stop(&mut self) -> bool {
         match self.countdown.take() {
             Some((reason, _)) => {
+                self.tried = false;
                 self.stopped = self.stopped.max(Some(reason));
                 true
             }
@@ -190,7 +231,7 @@ impl Keeper {
             1
         } else if cfg.shutdown == ShutdownWhen::Never {
             interval
-        } else if self.on_battery {
+        } else if self.on_battery.is_some() {
             interval.min(PAUSES.1)
         } else {
             interval.min(PAUSES.0)
@@ -210,16 +251,46 @@ pub struct Readiness {
     pub icon: bool,
     /// Whether the tray icon starts at login: without it, after a restart nothing does it.
     pub autostart: bool,
-    /// Whether the system lets this session turn the computer off; None when it does not say.
-    pub allowed: Option<bool>,
+    /// Whether the system lets this session turn the computer off.
+    pub allowed: Allowed,
+}
+
+// ---------------------------
+//   Allowed
+// ---------------------------
+/// What the system lets this session do with no password; None when it does not say.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Allowed {
+    /// Whether it lets it shut the computer down.
+    pub power_off: Option<bool>,
+    /// Whether it lets it hibernate the computer, and the computer can.
+    pub hibernate: Option<bool>,
+}
+
+// ---------------------------
+//   Allowed impl
+// ---------------------------
+impl Allowed {
+    /// Asks logind what those settings may need; nothing when they need nothing.
+    pub fn ask(cfg: &Config) -> Self {
+        if cfg.shutdown == ShutdownWhen::Never {
+            return Self::default();
+        }
+        Self {
+            power_off: can("CanPowerOff"),
+            hibernate: (cfg.shutdown_action == ShutdownAction::Hibernate)
+                .then(|| can("CanHibernate"))
+                .flatten(),
+        }
+    }
 }
 
 // ---------------------------
 //   Readiness impl
 // ---------------------------
 impl Readiness {
-    /// How this computer is now; whether it is allowed is asked apart, by `allowed`.
-    pub fn now(allowed: Option<bool>) -> Self {
+    /// How this computer is now; whether it is allowed is asked apart, by `Allowed::ask`.
+    pub fn now(allowed: Allowed) -> Self {
         Self {
             upsmon: nut::upsmon_running(),
             icon: config::lock_held(config::TRAY_LOCK),
@@ -232,6 +303,13 @@ impl Readiness {
     pub fn text(self, cfg: &Config) -> String {
         match cfg.shutdown {
             ShutdownWhen::Charge if self.icon => tf("shutdown.on_charge", &[&cfg.shutdown_charge]),
+            ShutdownWhen::Runtime if self.icon => tf(
+                "shutdown.on_runtime",
+                &[&nut::duration_text(u64::from(cfg.shutdown_runtime) * 60)],
+            ),
+            ShutdownWhen::Time if self.icon => {
+                tf("shutdown.on_time", &[&nut::duration_text(u64::from(cfg.shutdown_time) * 60)])
+            }
             ShutdownWhen::Fsd if self.icon => t("shutdown.on_fsd").to_string(),
             _ if self.upsmon => t("shutdown.on").to_string(),
             _ => t("shutdown.off").to_string(),
@@ -245,10 +323,12 @@ impl Readiness {
             _ if self.upsmon => return String::new(),
             ShutdownWhen::Never => "shutdown.warning",
             _ if !self.icon => "shutdown.no_icon",
-            _ if self.allowed == Some(false) => "shutdown.not_allowed",
+            _ if self.allowed.power_off == Some(false) => "shutdown.not_allowed",
             // The order is given by the upsmon of the computer upsd runs on.
             ShutdownWhen::Fsd if cfg.is_local() => "shutdown.no_order",
             ShutdownWhen::Charge if data.number("battery.charge").is_none() => "shutdown.no_charge",
+            ShutdownWhen::Runtime if data.runtime_secs().is_none() => "shutdown.no_runtime",
+            _ if self.allowed.hibernate == Some(false) => "shutdown.no_hibernation",
             _ if !self.autostart => "shutdown.no_autostart",
             _ => return String::new(),
         };
@@ -257,14 +337,14 @@ impl Readiness {
 }
 
 // ---------------------------
-//   allowed
+//   can
 // ---------------------------
-/// Whether the system lets this session turn the computer off with no password, as logind says;
-/// None when it cannot be asked. busctl comes with logind, and spares the windows a D-Bus library.
-pub fn allowed() -> Option<bool> {
+/// The answer of logind to one of its questions, CanPowerOff or CanHibernate; None when it cannot
+/// be asked. busctl comes with logind, and spares the windows a D-Bus library.
+fn can(question: &str) -> Option<bool> {
     let output = Command::new("busctl")
         .args(["--system", "call", "org.freedesktop.login1", "/org/freedesktop/login1"])
-        .args(["org.freedesktop.login1.Manager", "CanPowerOff"])
+        .args(["org.freedesktop.login1.Manager", question])
         .output()
         .ok()
         .filter(|output| output.status.success())?;
@@ -311,27 +391,27 @@ mod tests {
         assert_eq!(keeper.pause(&cfg), 2);
         let notice = keeper.observe(&data("OB DISCHRG", 40), &cfg, 20);
         assert!(
-            announces(&notice, "Battery at 40 %") && announces(&notice, "30 seconds"),
+            announces(&notice, "Battery down to 40 %") && announces(&notice, "30 seconds"),
             "{notice:?}"
         );
         assert!(keeper.counting());
         assert_eq!(keeper.pause(&cfg), 1);
         assert_eq!(keeper.observe(&data("OB DISCHRG", 39), &cfg, 49), Step::Idle);
-        assert_eq!(keeper.observe(&data("OB DISCHRG", 39), &cfg, 50), Step::Now);
+        assert_eq!(keeper.observe(&data("OB DISCHRG", 39), &cfg, 50), Step::Now { again: false });
         // The computer is still on: the shutdown is tried again, not at every reading.
-        assert_eq!(keeper.observe(&data("OB DISCHRG", 39), &cfg, 51), Step::Idle);
-        assert_eq!(keeper.observe(&data("OB DISCHRG", 39), &cfg, 65), Step::Now);
+        assert_eq!(keeper.observe(&data("OB DISCHRG", 39), &cfg, 79), Step::Idle);
+        assert_eq!(keeper.observe(&data("OB DISCHRG", 39), &cfg, 80), Step::Now { again: true });
     }
 
     #[test]
     fn the_power_back_calls_the_shutdown_off() {
         let cfg = choice(ShutdownWhen::Charge);
         let mut keeper = Keeper::default();
-        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 0), "30 %"));
+        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 0), "40 %"));
         assert_eq!(keeper.observe(&data("OL CHRG", 30), &cfg, 5), Step::CalledOff);
         assert_eq!(keeper.observe(&data("OL CHRG", 30), &cfg, 60), Step::Idle);
         // So does a change of the settings.
-        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 70), "30 %"));
+        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 70), "40 %"));
         assert_eq!(
             keeper.observe(&data("OB", 30), &choice(ShutdownWhen::Never), 75),
             Step::CalledOff
@@ -355,7 +435,7 @@ mod tests {
         assert!(announces(&keeper.observe(&data("FSD OB LB", 9), &cfg, 110), "NUT"));
         // In the next blackout nothing is stopped any more.
         assert_eq!(keeper.observe(&data("OL", 100), &cfg, 112), Step::CalledOff);
-        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 200), "30 %"));
+        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 200), "40 %"));
     }
 
     #[test]
@@ -364,7 +444,7 @@ mod tests {
         let mut keeper = Keeper::default();
         keeper.observe(&data("OB", 30), &cfg, 0);
         assert!(announces(&keeper.observe(&data("OB LB", 30), &cfg, 4), "10 seconds"));
-        assert_eq!(keeper.observe(&data("OB LB", 30), &cfg, 14), Step::Now);
+        assert_eq!(keeper.observe(&data("OB LB", 30), &cfg, 14), Step::Now { again: false });
         let mut keeper = Keeper::default();
         keeper.observe(&data("OB", 30), &cfg, 0);
         assert!(announces(&keeper.observe(&data("OB LB", 30), &cfg, 27), "3 seconds"));
@@ -383,7 +463,7 @@ mod tests {
         assert_eq!(keeper.observe(&data("OB LB", 2), &cfg, 32), Step::Idle);
         let order = keeper.observe(&data("FSD OB LB", 2), &cfg, 34);
         assert!(announces(&order, "NUT") && announces(&order, "5 seconds"), "{order:?}");
-        assert_eq!(keeper.observe(&data("FSD OB LB", 2), &cfg, 39), Step::Now);
+        assert_eq!(keeper.observe(&data("FSD OB LB", 2), &cfg, 39), Step::Now { again: false });
 
         // The power back calls it off, the order still standing.
         let mut keeper = Keeper::default();
@@ -405,7 +485,7 @@ mod tests {
         keeper.observe(&data("OB LB", 5), &cfg, 0);
         assert_eq!(keeper.observe(&gone, &cfg, 5), Step::Idle);
         assert!(announces(&keeper.observe(&gone, &cfg, 20), "almost empty"));
-        assert_eq!(keeper.observe(&gone, &cfg, 30), Step::Now);
+        assert_eq!(keeper.observe(&gone, &cfg, 30), Step::Now { again: false });
         // With the battery well up, a server that is gone says nothing of the power.
         let mut keeper = Keeper::default();
         keeper.observe(&data("OB", 80), &cfg, 0);
@@ -415,7 +495,57 @@ mod tests {
         let mut keeper = Keeper::default();
         keeper.observe(&data("OB", 30), &cfg, 0);
         assert_eq!(keeper.observe(&gone, &cfg, 10), Step::Idle);
-        assert_eq!(keeper.observe(&gone, &cfg, 30), Step::Now);
+        assert_eq!(keeper.observe(&gone, &cfg, 30), Step::Now { again: false });
+    }
+
+    #[test]
+    fn the_computer_turns_off_at_the_runtime_left_chosen() {
+        let cfg = choice(ShutdownWhen::Runtime);
+        let left = |secs: u32| {
+            data("OB", 80).map(|mut d| {
+                d.vars.insert("battery.runtime".into(), secs.to_string());
+                d
+            })
+        };
+        let mut keeper = Keeper::default();
+        assert_eq!(keeper.observe(&data("OB", 10), &cfg, 0), Step::Idle);
+        assert_eq!(keeper.observe(&left(301), &cfg, 2), Step::Idle);
+        assert!(announces(&keeper.observe(&left(300), &cfg, 4), "has 5 min left or less"));
+        // The runtime left grows when the load falls: the limit is no longer reached.
+        assert_eq!(keeper.observe(&left(500), &cfg, 6), Step::CalledOff);
+    }
+
+    #[test]
+    fn the_computer_turns_off_after_the_time_on_battery_chosen() {
+        let cfg = choice(ShutdownWhen::Time);
+        let mut keeper = Keeper::default();
+        assert_eq!(keeper.observe(&data("OB", 90), &cfg, 100), Step::Idle);
+        assert_eq!(keeper.observe(&data("OB", 80), &cfg, 699), Step::Idle);
+        assert!(announces(
+            &keeper.observe(&data("OB", 80), &cfg, 700),
+            "On battery for 10 min"
+        ));
+        // The next blackout counts from its own start; a battery almost empty does not wait.
+        assert_eq!(keeper.observe(&data("OL", 80), &cfg, 702), Step::CalledOff);
+        assert_eq!(keeper.observe(&data("OB", 80), &cfg, 900), Step::Idle);
+        assert!(announces(&keeper.observe(&data("OB LB", 8), &cfg, 910), "almost empty"));
+        // With the server silent no one knows whether the power is back: the time alone decides nothing.
+        let mut keeper = Keeper::default();
+        assert_eq!(keeper.observe(&data("OB", 90), &cfg, 0), Step::Idle);
+        assert_eq!(keeper.observe(&Err("no answer".into()), &cfg, 5000), Step::Idle);
+    }
+
+    #[test]
+    fn the_notice_says_what_is_about_to_happen() {
+        let cfg = Config {
+            shutdown_action: ShutdownAction::Hibernate,
+            ..choice(ShutdownWhen::Charge)
+        };
+        let mut keeper = Keeper::default();
+        assert!(announces(
+            &keeper.observe(&data("OB", 30), &cfg, 0),
+            "hibernates in 30 seconds"
+        ));
     }
 
     #[test]
@@ -434,7 +564,10 @@ mod tests {
             upsmon: false,
             icon: true,
             autostart: true,
-            allowed: Some(true),
+            allowed: Allowed {
+                power_off: Some(true),
+                hibernate: None,
+            },
         };
         let charge = choice(ShutdownWhen::Charge);
         assert_eq!(ready.text(&charge), "At 40 % of charge");
@@ -449,10 +582,27 @@ mod tests {
         };
         assert!(this_time_only.warning(&charge, &full).contains("next login"));
         let refused = Readiness {
-            allowed: Some(false),
+            allowed: Allowed {
+                power_off: Some(false),
+                hibernate: None,
+            },
             ..ready
         };
         assert!(refused.warning(&charge, &full).contains("password"));
+
+        // A computer that cannot hibernate shuts down, and that is said.
+        let no_swap = Readiness {
+            allowed: Allowed {
+                power_off: Some(true),
+                hibernate: Some(false),
+            },
+            ..ready
+        };
+        assert!(no_swap.warning(&charge, &full).contains("cannot hibernate"));
+        let runtime = choice(ShutdownWhen::Runtime);
+        assert!(ready.warning(&runtime, &full).contains("gives no runtime"));
+        assert_eq!(ready.text(&runtime), "At 5 min of runtime left");
+        assert_eq!(ready.text(&choice(ShutdownWhen::Time)), "After 10 min on battery");
 
         // With NUT here and no upsmon, no one gives the order; a server may have its own.
         let fsd = choice(ShutdownWhen::Fsd);

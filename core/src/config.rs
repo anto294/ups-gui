@@ -26,6 +26,13 @@ pub const TRAY_LOCK: &str = "ups-gui-tray.lock";
 /// The charges the computer can be turned off at, in percent: the lowest and the highest.
 pub const SHUTDOWN_CHARGES: (u8, u8) = (5, 95);
 
+/// The runtimes left the computer can be turned off at, in minutes: the shortest and the longest.
+pub const SHUTDOWN_RUNTIMES: (u32, u32) = (1, 120);
+
+/// The times on battery the computer can be turned off after, in minutes: the shortest and the
+/// longest.
+pub const SHUTDOWN_TIMES: (u32, u32) = (1, 240);
+
 /// The longest runtime a warning can be asked for, in minutes.
 pub const MAX_WARN_RUNTIME: u32 = 120;
 
@@ -52,6 +59,12 @@ pub struct Config {
     pub shutdown: ShutdownWhen,
     /// The charge of the battery it is turned off at, in percent, when `shutdown` is by charge.
     pub shutdown_charge: u8,
+    /// The runtime left it is turned off at, in minutes, when `shutdown` is by runtime.
+    pub shutdown_runtime: u32,
+    /// The time on battery it is turned off after, in minutes, when `shutdown` is by time.
+    pub shutdown_time: u32,
+    /// What turning it off is.
+    pub shutdown_action: ShutdownAction,
     /// The look of the tray icon.
     pub icon: IconStyle,
     /// The model of the UPS, by its name in the models table; empty to let the table tell it.
@@ -114,6 +127,10 @@ impl IconStyle {
 pub enum ShutdownWhen {
     /// At a charge of the battery; before it, if the battery is almost empty or NUT orders it.
     Charge,
+    /// At a runtime left, with the same exceptions.
+    Runtime,
+    /// After a time on battery, with the same exceptions.
+    Time,
     /// When NUT orders it: the FSD flag, that upsmon sets on the server.
     Fsd,
     /// Never: it is left to upsmon. Also what a value this version does not know is read as.
@@ -127,13 +144,15 @@ pub enum ShutdownWhen {
 // ---------------------------
 impl ShutdownWhen {
     /// Every choice, in the order the settings show them.
-    pub const ALL: [Self; 3] = [Self::Never, Self::Charge, Self::Fsd];
+    pub const ALL: [Self; 5] = [Self::Never, Self::Charge, Self::Runtime, Self::Time, Self::Fsd];
 
     /// The choice as the settings file writes it.
     pub fn name(self) -> &'static str {
         match self {
             Self::Never => "never",
             Self::Charge => "charge",
+            Self::Runtime => "runtime",
+            Self::Time => "time",
             Self::Fsd => "fsd",
         }
     }
@@ -141,6 +160,42 @@ impl ShutdownWhen {
     /// The choice of a name; never for one that is none.
     pub fn from_name(name: &str) -> Self {
         Self::ALL.into_iter().find(|when| when.name() == name).unwrap_or_default()
+    }
+}
+
+// ---------------------------
+//   ShutdownAction
+// ---------------------------
+/// What the tray icon does to turn this computer off.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ShutdownAction {
+    /// It saves what is open to the disk and turns off; where that fails, it shuts down.
+    Hibernate,
+    /// It shuts down. Also what a value this version does not know is read as.
+    #[default]
+    #[serde(other)]
+    PowerOff,
+}
+
+// ---------------------------
+//   ShutdownAction impl
+// ---------------------------
+impl ShutdownAction {
+    /// The actions, in the order the settings show them.
+    pub const ALL: [Self; 2] = [Self::PowerOff, Self::Hibernate];
+
+    /// The action as the settings file writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::PowerOff => "poweroff",
+            Self::Hibernate => "hibernate",
+        }
+    }
+
+    /// The action of a name; the shutdown for one that is none.
+    pub fn from_name(name: &str) -> Self {
+        Self::ALL.into_iter().find(|action| action.name() == name).unwrap_or_default()
     }
 }
 
@@ -155,6 +210,9 @@ impl Default for Config {
             warn_runtime: 5,
             shutdown: ShutdownWhen::Never,
             shutdown_charge: 30,
+            shutdown_runtime: 5,
+            shutdown_time: 10,
+            shutdown_action: ShutdownAction::PowerOff,
             icon: IconStyle::Auto,
             model: String::new(),
             advanced: false,
@@ -210,7 +268,7 @@ impl Config {
 
     /// These settings as a form gave them, made valid: no server is this computer, no port is
     /// the port of upsd, the interval stays between a second and five minutes, and the warning
-    /// on the runtime and the charge to turn off at within their ranges.
+    /// on the runtime and the limits to turn off at within their ranges.
     #[must_use]
     pub fn checked(mut self) -> Self {
         self.host = self.host.trim().to_string();
@@ -223,6 +281,8 @@ impl Config {
         self.interval = self.interval.clamp(1, 300);
         self.warn_runtime = self.warn_runtime.min(MAX_WARN_RUNTIME);
         self.shutdown_charge = self.shutdown_charge.clamp(SHUTDOWN_CHARGES.0, SHUTDOWN_CHARGES.1);
+        self.shutdown_runtime = self.shutdown_runtime.clamp(SHUTDOWN_RUNTIMES.0, SHUTDOWN_RUNTIMES.1);
+        self.shutdown_time = self.shutdown_time.clamp(SHUTDOWN_TIMES.0, SHUTDOWN_TIMES.1);
         self
     }
 
@@ -403,6 +463,29 @@ mod tests {
         let cfg: Config = toml::from_str("shutdown = \"fsd\"\nshutdown_charge = 50").unwrap();
         assert_eq!((cfg.shutdown, cfg.shutdown_charge), (ShutdownWhen::Fsd, 50));
         assert_eq!(ShutdownWhen::from_name("charge"), ShutdownWhen::Charge);
+        let cfg: Config = toml::from_str("shutdown = \"time\"\nshutdown_action = \"hibernate\"").unwrap();
+        assert_eq!(
+            (cfg.shutdown, cfg.shutdown_action),
+            (ShutdownWhen::Time, ShutdownAction::Hibernate)
+        );
+        let cfg: Config = toml::from_str("shutdown_action = \"explode\"").unwrap();
+        assert_eq!(cfg.shutdown_action, ShutdownAction::PowerOff);
+        // The file is read back as it was written.
+        for when in ShutdownWhen::ALL {
+            for action in ShutdownAction::ALL {
+                let cfg = Config {
+                    shutdown: when,
+                    shutdown_action: action,
+                    ..Config::default()
+                };
+                assert_eq!(
+                    Config::parsed(toml::to_string_pretty(&cfg).map_err(io::Error::other)),
+                    Ok(cfg)
+                );
+                assert_eq!(ShutdownWhen::from_name(when.name()), when);
+                assert_eq!(ShutdownAction::from_name(action.name()), action);
+            }
+        }
         // An icon style of a later version does not cost the file its other settings.
         let cfg: Config = toml::from_str("host = \"nas.lan\"\nicon = \"neon\"").unwrap();
         assert_eq!((cfg.host.as_str(), cfg.icon), ("nas.lan", IconStyle::Auto));
@@ -433,12 +516,18 @@ mod tests {
             interval: 4000,
             warn_runtime: 100_000,
             shutdown_charge: 200,
+            shutdown_runtime: 0,
+            shutdown_time: 9999,
             ..Config::default()
         }
         .checked();
         assert_eq!((cfg.host.as_str(), cfg.port, cfg.interval), ("nas.lan", 3500, 300));
         assert_eq!(cfg.warn_runtime, MAX_WARN_RUNTIME);
         assert_eq!(cfg.shutdown_charge, SHUTDOWN_CHARGES.1);
+        assert_eq!(
+            (cfg.shutdown_runtime, cfg.shutdown_time),
+            (SHUTDOWN_RUNTIMES.0, SHUTDOWN_TIMES.1)
+        );
     }
 
     #[test]

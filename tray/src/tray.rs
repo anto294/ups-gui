@@ -8,7 +8,7 @@ use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
 
 use crate::alerts::{Alerts, Conditions};
-use crate::config::{Config, ShutdownWhen};
+use crate::config::{Config, ShutdownAction, ShutdownWhen};
 use crate::db;
 use crate::history;
 use crate::i18n::{t, tf};
@@ -16,7 +16,7 @@ use crate::icon;
 use crate::launch;
 use crate::notify;
 use crate::nut::{self, UpsData};
-use crate::power::{self, Stops};
+use crate::power::{self, Stops, Wakes};
 use crate::samples;
 use crate::shutdown::{Keeper, Step};
 use crate::theme::Scheme;
@@ -230,6 +230,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let mut readings = samples::Recorder::new();
     let mut keeper = Keeper::default();
     let stops = Stops::new();
+    let mut wakes = Wakes::new();
     let started = Instant::now();
     let scheme = Scheme::new();
     let mut shown: Option<UpsTray> = None;
@@ -282,12 +283,26 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             }
         }
         // After the notification of this turn: the notice of the shutdown takes its place.
+        if wakes.slept() {
+            // Back from the hibernation, or from any sleep: a countdown starts again whole, for who
+            // turned the computer on to read its notice.
+            if keeper.counting() {
+                notify::alert(t("shutdown.called_off"), false, false);
+            }
+            keeper = Keeper::default();
+        }
         match keeper.observe(&result, &cfg, started.elapsed().as_secs()) {
             Step::Idle => {}
             Step::Announce(notice) => notify::shutdown(&notice),
             Step::CalledOff => notify::alert(t("shutdown.called_off"), false, false),
-            Step::Now => {
-                if let Err(e) = power::off() {
+            Step::Now { again } => {
+                // Asked to hibernate once, and still on: it shuts down.
+                let action = if again {
+                    ShutdownAction::PowerOff
+                } else {
+                    cfg.shutdown_action
+                };
+                if let Err(e) = power::turn_off(action) {
                     eprintln!("ups-gui: {}", tf("shutdown.failed", &[&e]));
                     notify::shutdown(&tf("shutdown.failed", &[&e]));
                 }

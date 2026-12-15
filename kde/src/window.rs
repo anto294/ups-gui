@@ -20,7 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QList, QString, QStringList};
-use ups_gui_core::config::{self, Config, IconStyle, ShutdownWhen};
+use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen};
 use ups_gui_core::i18n::{self, t};
 use ups_gui_core::launch::Requests;
 use ups_gui_core::nut::Level;
@@ -100,7 +100,8 @@ pub mod qobject {
         fn t(self: &Monitor, key: &QString) -> QString;
 
         /// A saved setting as text: host, port, ups, interval, notify, warn_runtime, shutdown,
-        /// shutdown_charge, icon, model, advanced, autostart, local.
+        /// shutdown_charge, shutdown_runtime, shutdown_time, shutdown_action, icon, model, advanced,
+        /// autostart; also local, and the ends of the ranges of the numbers.
         #[qinvokable]
         fn setting(self: &Monitor, name: &QString) -> QString;
 
@@ -133,23 +134,10 @@ pub mod qobject {
         #[qinvokable]
         fn about(self: &Monitor, what: &QString) -> QString;
 
-        /// Saves the settings; the answer is empty, or why saving failed.
+        /// Saves the settings, given as the names `setting` knows and the value of each, as text;
+        /// one that is not named stays as it is. The answer is empty, or why saving failed.
         #[qinvokable]
-        fn save(
-            self: Pin<&mut Monitor>,
-            host: &QString,
-            port: i32,
-            ups: &QString,
-            interval: i32,
-            notify: bool,
-            warn_runtime: i32,
-            shutdown: &QString,
-            shutdown_charge: i32,
-            autostart: bool,
-            icon: &QString,
-            model: &QString,
-            advanced: bool,
-        ) -> QString;
+        fn save(self: Pin<&mut Monitor>, names: &QStringList, values: &QStringList) -> QString;
     }
 
     unsafe extern "RustQt" {
@@ -340,6 +328,11 @@ impl qobject::Monitor {
             "shutdown_charge" => saved.shutdown_charge.to_string(),
             "min_shutdown_charge" => config::SHUTDOWN_CHARGES.0.to_string(),
             "max_shutdown_charge" => config::SHUTDOWN_CHARGES.1.to_string(),
+            "shutdown_runtime" => saved.shutdown_runtime.to_string(),
+            "max_shutdown_runtime" => config::SHUTDOWN_RUNTIMES.1.to_string(),
+            "shutdown_time" => saved.shutdown_time.to_string(),
+            "max_shutdown_time" => config::SHUTDOWN_TIMES.1.to_string(),
+            "shutdown_action" => saved.shutdown_action.name().to_string(),
             "icon" => saved.icon.name().to_string(),
             "model" => saved.model.clone(),
             "autostart" => config::autostart_enabled().to_string(),
@@ -415,35 +408,18 @@ impl qobject::Monitor {
 
     /// Saves the settings and hands them to the reading thread; the answer is empty, or why
     /// saving failed.
-    fn save(
-        mut self: Pin<&mut Self>,
-        host: &QString,
-        port: i32,
-        ups: &QString,
-        interval: i32,
-        notify: bool,
-        warn_runtime: i32,
-        shutdown: &QString,
-        shutdown_charge: i32,
-        autostart: bool,
-        icon: &QString,
-        model: &QString,
-        advanced: bool,
-    ) -> QString {
-        let cfg = Config {
-            host: host.to_string(),
-            port: u16::try_from(port).unwrap_or(0),
-            ups: ups.to_string(),
-            interval: u64::try_from(interval).unwrap_or(0),
-            notify,
-            warn_runtime: u32::try_from(warn_runtime).unwrap_or(0),
-            shutdown: ShutdownWhen::from_name(&shutdown.to_string()),
-            shutdown_charge: u8::try_from(shutdown_charge).unwrap_or(0),
-            icon: IconStyle::from_name(&icon.to_string()),
-            model: model.to_string(),
-            advanced,
+    fn save(mut self: Pin<&mut Self>, names: &QStringList, values: &QStringList) -> QString {
+        let mut cfg = self.rust().saved.clone();
+        let mut autostart = config::autostart_enabled();
+        for (name, value) in names.iter().zip(values.iter()) {
+            let (name, value) = (name.to_string(), value.to_string());
+            if name == "autostart" {
+                autostart = value == "true";
+            } else {
+                edit(&mut cfg, &name, value);
+            }
         }
-        .checked();
+        let cfg = cfg.checked();
         if let Err(e) = config::store(&cfg, autostart) {
             return QString::from(&e);
         }
@@ -453,6 +429,32 @@ impl qobject::Monitor {
         }
         rust.saved = cfg;
         QString::default()
+    }
+}
+
+// ---------------------------
+//   edit
+// ---------------------------
+/// Puts a value, as the interface gives it, into the setting of that name. One that is not a
+/// number where a number goes is left for `checked` to bring within its range.
+fn edit(cfg: &mut Config, name: &str, value: String) {
+    let flag = value == "true";
+    match name {
+        "host" => cfg.host = value,
+        "port" => cfg.port = value.parse().unwrap_or(0),
+        "ups" => cfg.ups = value,
+        "interval" => cfg.interval = value.parse().unwrap_or(0),
+        "notify" => cfg.notify = flag,
+        "warn_runtime" => cfg.warn_runtime = value.parse().unwrap_or(0),
+        "shutdown" => cfg.shutdown = ShutdownWhen::from_name(&value),
+        "shutdown_charge" => cfg.shutdown_charge = value.parse().unwrap_or(0),
+        "shutdown_runtime" => cfg.shutdown_runtime = value.parse().unwrap_or(0),
+        "shutdown_time" => cfg.shutdown_time = value.parse().unwrap_or(0),
+        "shutdown_action" => cfg.shutdown_action = ShutdownAction::from_name(&value),
+        "icon" => cfg.icon = IconStyle::from_name(&value),
+        "model" => cfg.model = value,
+        "advanced" => cfg.advanced = flag,
+        _ => eprintln!("ups-gui-kde: no setting is named {name}"),
     }
 }
 

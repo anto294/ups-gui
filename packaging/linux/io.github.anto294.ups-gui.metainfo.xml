@@ -28,8 +28,8 @@
       <li xml:lang="it">Un'interfaccia semplice con l'essenziale in parole chiare, e una avanzata con tutti i valori</li>
       <li>A built-in table of UPS models, to name a UPS that does not name itself and estimate its load and runtime</li>
       <li xml:lang="it">Una tabella di modelli di UPS, per dare un nome a un UPS che non lo riporta e stimarne carico e autonomia</li>
-      <li>The shutdown of the computer in a blackout, if you ask for it: at a charge of the battery, or when NUT orders it</li>
-      <li xml:lang="it">Lo spegnimento del computer durante un blackout, se lo chiedi: a una percentuale di batteria, o quando lo ordina NUT</li>
+      <li>The shutdown of the computer in a blackout, if you ask for it: at a charge, at a runtime left, after a time on battery, or when NUT orders it</li>
+      <li xml:lang="it">Lo spegnimento del computer durante un blackout, se lo chiedi: a una percentuale, a un'autonomia rimasta, dopo un tempo a batteria, o quando lo ordina NUT</li>
       <li>English and Italian</li>
       <li xml:lang="it">Inglese e italiano</li>
     </ul>

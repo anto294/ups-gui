@@ -2,7 +2,7 @@
 
 A monitor for a UPS managed by [Network UPS Tools](https://networkupstools.org) (NUT) on a Linux desktop: an icon in the system tray, notifications when the power goes and comes back, a window with every value the UPS reports and, if you ask for it, the shutdown of the computer in a blackout.
 
-ups-gui never commands the UPS. Shutting the computer down when the battery runs out is the work of NUT's own `upsmon`; where that is not set up, ups-gui can do it, at a charge of the battery or on NUT's order: see [Shutdown in a blackout](#shutdown-in-a-blackout).
+ups-gui never commands the UPS. Shutting the computer down when the battery runs out is the work of NUT's own `upsmon`; where that is not set up, ups-gui can do it, at a limit you choose or on NUT's order: see [Shutdown in a blackout](#shutdown-in-a-blackout).
 
 <p align="center">
   <img src="img/screenshots/kde-overview.png" alt="The overview on KDE Plasma, in the advanced interface: the UPS is on line and charging, at 96 %, with its load, runtime and voltages, and shuts the computer down at 30 % of charge">
@@ -35,7 +35,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 - **Window.** An overview, the list of every NUT variable with a search, the history of the blackouts, the graphs, the settings, and a page about the application. It is a program of its own, one per family of desktops, so that each has the look of its desktop and none carries the toolkit of another. `ups-gui-kde` is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop. `ups-gui-gnome` is a libadwaita window, for GNOME and the other GTK desktops; its preferences take effect as they are changed, as GNOME's do.
 - **History.** The blackouts seen while the tray icon runs: when the power went, for how long, and how far down the battery came. A blackout the computer did not see the end of, because it went off first, is told as such.
 - **Graphs.** In the advanced interface, the charge, the load and the input voltage over the last hour, six hours or day, from the readings the tray icon keeps about once a minute, and more often on battery. The pointer over a graph gives the value and the time of a reading.
-- **Shutdown in a blackout**, off unless chosen in the settings: at a charge of the battery, or when NUT orders it (FSD). A notice with a countdown comes first, and can be stopped.
+- **Shutdown in a blackout**, off unless chosen in the settings: at a charge of the battery, at a runtime left, after a time on battery, or when NUT orders it (FSD). The computer shuts down or hibernates. A notice with a countdown comes first, and can be stopped.
 - **A check on the shutdown.** The window says whether this computer will shut down by itself when the battery runs out, by `upsmon` or by ups-gui, and warns when nothing will, or when something would get in the way.
 - **A guide when nothing answers.** At the first start, or when a reading fails, the window says what is missing and the steps that put it right: NUT not installed, `upsd` not running or not listening, a server that does not answer, no UPS in `upsd`, a UPS of another name, a driver that lost its UPS.
 - **Easy and advanced.** The easy interface, the default, shows the essentials in plain words: whether the power is there, the battery, and how long it lasts. The advanced one has every value and every setting.
@@ -100,8 +100,11 @@ The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 | `interval` | `5` | Seconds between two readings, 1 to 300. |
 | `notify` | `true` | Whether power changes are notified. |
 | `warn_runtime` | `5` | On battery, the minutes of runtime left under which a warning is notified, up to 120; `0` for never. |
-| `shutdown` | `never` | When to shut this computer down in a blackout: `never`, `charge` or `fsd`. |
+| `shutdown` | `never` | When to shut this computer down in a blackout: `never`, `charge`, `runtime`, `time` or `fsd`. |
 | `shutdown_charge` | `30` | The charge it is shut down at, in percent, 5 to 95, when `shutdown` is `charge`. |
+| `shutdown_runtime` | `5` | The runtime left it is shut down at, in minutes, 1 to 120, when `shutdown` is `runtime`. |
+| `shutdown_time` | `10` | The time on battery it is shut down after, in minutes, 1 to 240, when `shutdown` is `time`. |
+| `shutdown_action` | `poweroff` | `poweroff`, or `hibernate` to find everything open again. |
 | `icon` | `auto` | The tray icon: `auto`, `light`, `dark` or `contrast`. |
 | `model` | empty | The model, by its name in the models table; empty to let the table tell it. |
 | `advanced` | `false` | The advanced interface; `false` for the easy one. |
@@ -110,16 +113,22 @@ The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 
 `upsmon` is the right tool for it: it runs as a service, with no one logged in, and it can have the UPS cut its output once every computer is off. Where it is set up, leave `shutdown` at `never`. ups-gui does it for a computer that has no `upsmon`, such as a desktop that is the client of a NAS:
 
-- `charge`: on battery, when the charge is down to `shutdown_charge`. Before that, if the UPS says its battery is almost empty (`LB`) or NUT gives its order.
+- `charge`: on battery, when the charge is down to `shutdown_charge`.
+- `runtime`: on battery, when the runtime left is down to `shutdown_runtime` minutes.
+- `time`: after `shutdown_time` minutes on battery, whatever the battery says. It is the one to trust when the charge and the runtime are only estimates.
 - `fsd`: only on battery and when NUT gives its order, the `FSD` flag that the `upsmon` of the server sets. A server that goes silent for 15 seconds with the battery almost empty counts as one that gave it.
 
-A notice says it first: 30 seconds before at the charge chosen, 10 when the battery is almost empty, 5 on the order of NUT, since the UPS is about to cut its output. Its button, or the panel of the icon, stops the shutdown; a more pressing reason starts it again. With the UPS on mains power (no `OB`) the computer is never shut down: the power back calls the shutdown off, an order of NUT included. The notice is given even with the notifications turned off.
+The first three do not wait for their limit if the UPS says its battery is almost empty (`LB`) or NUT gives its order.
+
+With `shutdown_action = "hibernate"` what is open is saved to the disk and comes back when the computer is turned on. It needs a swap as large as the memory in use, and a system set up to resume from it; where hibernating fails, the computer shuts down.
+
+A notice says it first: 30 seconds before at the limit chosen, 10 when the battery is almost empty, 5 on the order of NUT, since the UPS is about to cut its output. Its button, or the panel of the icon, stops the shutdown; a more pressing reason starts it again. With the UPS on mains power (no `OB`) the computer is never shut down: the power back calls the shutdown off, an order of NUT included. The notice is given even with the notifications turned off.
 
 What it cannot do:
 
 - It works while the tray icon runs, so in an open session. Choosing a shutdown in the settings turns the start at login on, and the window warns when it is off.
 - The system (logind) must let the session turn the computer off without a password. It does on a desktop with one user logged in; with another user logged in it asks for one, and the shutdown fails and is tried again. The window warns of it.
-- A charge the driver only guesses from the voltage of the battery can drop all at once when the power goes: for such a UPS give the driver its runtimes, as below, before choosing a charge.
+- A charge the driver only guesses from the voltage of the battery can drop all at once when the power goes: for such a UPS give the driver its runtimes, as below, before choosing a charge or a runtime, or choose a time on battery.
 
 ### Runtime and time to a full charge
 
