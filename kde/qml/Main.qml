@@ -114,6 +114,15 @@ Kirigami.ApplicationWindow {
     pageStack.initialPage: overviewPage
     pageStack.columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
 
+    // A percentage as a bar. Some widget styles, as Fusion outside KDE Plasma, give a bar no
+    // height of its own, and it would not be seen: it then takes one that suits the text.
+    component Bar: QQC2.ProgressBar {
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 8
+        Layout.preferredHeight: background && background.implicitHeight > 0 ? implicitHeight : topInset + bottomInset + Math.round(Kirigami.Units.gridUnit * 0.6)
+        from: 0
+        to: 100
+    }
+
     // ---------------------------
     //   Overview
     // ---------------------------
@@ -307,10 +316,7 @@ Kirigami.ApplicationWindow {
                         Kirigami.FormData.label: monitor.t(monitor.advanced ? "value.charge" : "easy.charge") + ":"
                         visible: monitor.charge >= 0
 
-                        QQC2.ProgressBar {
-                            Layout.preferredWidth: Kirigami.Units.gridUnit * 8
-                            from: 0
-                            to: 100
+                        Bar {
                             value: monitor.charge
                         }
 
@@ -323,10 +329,7 @@ Kirigami.ApplicationWindow {
                         Kirigami.FormData.label: monitor.t("value.load") + ":"
                         visible: monitor.load >= 0
 
-                        QQC2.ProgressBar {
-                            Layout.preferredWidth: Kirigami.Units.gridUnit * 8
-                            from: 0
-                            to: 100
+                        Bar {
                             value: monitor.load
                         }
 
