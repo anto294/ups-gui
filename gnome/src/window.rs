@@ -1271,12 +1271,16 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
             .unwrap_or_default();
         change(&|cfg| cfg.model.clone_from(&chosen));
     });
-    let (change, level) = (Rc::clone(&on), shutdown_charge.clone());
+    let (change, level, at_login) = (Rc::clone(&on), shutdown_charge.clone(), autostart.clone());
     shutdown.connect_selected_notify(move |row| {
         let when = ShutdownWhen::ALL.get(row.selected() as usize).copied().unwrap_or_default();
         level.set_visible(when == ShutdownWhen::Charge);
         shutdown_group.set_description(shutdown_note(when));
         change(&|cfg| cfg.shutdown = when);
+        if when != ShutdownWhen::Never {
+            // The icon does it: without it at the next login, nothing would.
+            at_login.set_active(true);
+        }
     });
     let change = Rc::clone(&on);
     shutdown_charge.connect_value_notify(move |row| {

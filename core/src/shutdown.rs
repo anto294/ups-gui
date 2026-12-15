@@ -208,6 +208,8 @@ pub struct Readiness {
     pub upsmon: bool,
     /// Whether the tray icon of ups-gui runs: it does it when the settings ask so.
     pub icon: bool,
+    /// Whether the tray icon starts at login: without it, after a restart nothing does it.
+    pub autostart: bool,
     /// Whether the system lets this session turn the computer off; None when it does not say.
     pub allowed: Option<bool>,
 }
@@ -221,6 +223,7 @@ impl Readiness {
         Self {
             upsmon: nut::upsmon_running(),
             icon: config::lock_held(config::TRAY_LOCK),
+            autostart: config::autostart_enabled(),
             allowed,
         }
     }
@@ -246,6 +249,7 @@ impl Readiness {
             // The order is given by the upsmon of the computer upsd runs on.
             ShutdownWhen::Fsd if cfg.is_local() => "shutdown.no_order",
             ShutdownWhen::Charge if data.number("battery.charge").is_none() => "shutdown.no_charge",
+            _ if !self.autostart => "shutdown.no_autostart",
             _ => return String::new(),
         };
         t(key).to_string()
@@ -429,6 +433,7 @@ mod tests {
         let ready = Readiness {
             upsmon: false,
             icon: true,
+            autostart: true,
             allowed: Some(true),
         };
         let charge = choice(ShutdownWhen::Charge);
@@ -438,6 +443,11 @@ mod tests {
         let no_icon = Readiness { icon: false, ..ready };
         assert_eq!(no_icon.text(&charge), "Not active");
         assert!(no_icon.warning(&charge, &full).contains("icon"));
+        let this_time_only = Readiness {
+            autostart: false,
+            ..ready
+        };
+        assert!(this_time_only.warning(&charge, &full).contains("next login"));
         let refused = Readiness {
             allowed: Some(false),
             ..ready

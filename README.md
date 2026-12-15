@@ -117,7 +117,7 @@ A notice says it first: 30 seconds before at the charge chosen, 10 when the batt
 
 What it cannot do:
 
-- It works while the tray icon runs, so in an open session: turn the start at login on.
+- It works while the tray icon runs, so in an open session. Choosing a shutdown in the settings turns the start at login on, and the window warns when it is off.
 - The system (logind) must let the session turn the computer off without a password. It does on a desktop with one user logged in; with another user logged in it asks for one, and the shutdown fails and is tried again. The window warns of it.
 - A charge the driver only guesses from the voltage of the battery can drop all at once when the power goes: for such a UPS give the driver its runtimes, as below, before choosing a charge.
 

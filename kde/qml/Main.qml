@@ -1096,6 +1096,8 @@ Kirigami.ApplicationWindow {
                             Layout.fillWidth: true
                             model: [monitor.t("settings.shutdown_never"), monitor.t("settings.shutdown_charge"), monitor.t("settings.shutdown_fsd")]
                             Component.onCompleted: currentIndex = Math.max(0, settings.shutdowns.indexOf(monitor.setting("shutdown")))
+                            // The icon does it: without it at the next login, nothing would.
+                            onActivated: index => autostart.checked = autostart.checked || index > 0
                         }
 
                         QQC2.Label {
