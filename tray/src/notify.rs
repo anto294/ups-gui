@@ -5,8 +5,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
+use std::time::Duration;
 
-use zbus::blocking::{Connection, Proxy};
+use zbus::blocking::{connection, Connection, Proxy};
 use zbus::zvariant::Value;
 
 use crate::config::APP_ID;
@@ -29,6 +30,10 @@ const OPEN_ACTION: &str = "open";
 
 /// The button of the notice of a shutdown, which leaves the computer on.
 const STOP_ACTION: &str = "stop";
+
+/// How long the service has to answer. The loop of the readings waits for it, and with it the
+/// shutdown: a desktop that hangs must not keep the computer on until the battery is empty.
+const ANSWER: Duration = Duration::from_secs(2);
 
 /// How many notifications of ours are remembered, to tell their clicks from those of the others.
 const REMEMBERED: usize = 32;
@@ -185,7 +190,7 @@ fn send(note: &Note) {
 /// Connects to the session bus and starts listening for the clicks on the notifications. Most
 /// services tell a click only to the connection that sent the notification: this one.
 fn connect() -> zbus::Result<Connection> {
-    let conn = Connection::session()?;
+    let conn = connection::Builder::session()?.method_timeout(ANSWER).build()?;
     let clicks = Proxy::new(&conn, SERVICE.0, SERVICE.1, SERVICE.2)?.receive_signal("ActionInvoked")?;
     thread::spawn(move || {
         for message in clicks {

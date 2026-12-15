@@ -5,7 +5,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
-use zbus::blocking::Connection;
+use zbus::blocking::{connection, Connection};
 
 use crate::config::ShutdownAction;
 use crate::i18n::{t, tf};
@@ -16,6 +16,9 @@ const LOGIND: (&str, &str, &str) = (
     "/org/freedesktop/login1",
     "org.freedesktop.login1.Manager",
 );
+
+/// How long logind has to answer, before the request is taken as failed and is made again later.
+const ANSWER: Duration = Duration::from_secs(10);
 
 /// The error of a request that needs a password, when none may be asked.
 const PASSWORD_NEEDED: &str = "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired";
@@ -100,10 +103,15 @@ pub fn turn_off(action: ShutdownAction) -> Result<(), String> {
 /// or where a program is holding the shutdown back, the answer is why it is refused.
 fn ask(method: &str) -> Result<(), String> {
     let interactive = false;
-    Connection::system()
+    system_bus()
         .and_then(|conn| conn.call_method(Some(LOGIND.0), LOGIND.1, Some(LOGIND.2), method, &(interactive,)))
         .map(|_| ())
         .map_err(|e| refusal(&e))
+}
+
+/// The system bus, for calls that end even when no one answers.
+fn system_bus() -> zbus::Result<Connection> {
+    connection::Builder::system()?.method_timeout(ANSWER).build()
 }
 
 /// Why logind refused, in words for the user.
@@ -124,7 +132,7 @@ pub fn permission(action: ShutdownAction) -> Result<(), String> {
         ShutdownAction::PowerOff => "CanPowerOff",
         ShutdownAction::Hibernate => "CanHibernate",
     };
-    let answer: String = Connection::system()
+    let answer: String = system_bus()
         .and_then(|conn| conn.call_method(Some(LOGIND.0), LOGIND.1, Some(LOGIND.2), method, &()))
         .and_then(|reply| reply.body().deserialize())
         .map_err(|e| refusal(&e))?;
