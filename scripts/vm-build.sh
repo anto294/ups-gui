@@ -20,10 +20,13 @@ PACKAGES_DIR="ups-gui-packages"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 read -r -a SSH_OPTS <<<"${UPS_GUI_SSH_OPTS:-}"
 SSH=(ssh "${SSH_OPTS[@]}")
+# Expanded in the VM, not here.
+# shellcheck disable=SC2016
 CARGO_ENV='[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env";'
 
 case "${1:-build}" in
 deps)
+    # shellcheck disable=SC2016
     "${SSH[@]}" -t "$VM" 'sudo apt-get update && sudo apt-get install -y \
         build-essential pkg-config rsync curl ca-certificates nut-server nut-client \
         lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
@@ -73,9 +76,9 @@ build | run)
     ;;
 deb | arch)
     if [ "$1" = deb ]; then
-        image=docker.io/library/debian:trixie build="ci/build-deb.sh debian13" end=_*.deb
+        image=docker.io/library/debian:trixie build="ci/build-deb.sh debian13" end="_*.deb"
     else
-        image=docker.io/library/archlinux:latest build=ci/build-arch.sh end=-[0-9]*.pkg.tar.zst
+        image=docker.io/library/archlinux:latest build=ci/build-arch.sh end="-[0-9]*.pkg.tar.zst"
     fi
     rsync -a --delete --delete-excluded -e "${SSH[*]}" --exclude target --exclude /dist "$HERE/" "$VM:$PACKAGES_DIR/"
     "${SSH[@]}" "$VM" "set -e; cd $PACKAGES_DIR; run='podman run --rm -v .:/src -w /src $image'; \

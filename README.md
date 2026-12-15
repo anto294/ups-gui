@@ -137,6 +137,8 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
+The same checks run on GitHub (`.github/workflows`) in a Debian 13 container, with Rust 1.85 too, the policy on the dependencies (`deny.toml`), the scripts and packaging files (`ci/check-files.sh`) and the packages themselves. The actions are pinned to a commit, and Dependabot keeps them and the crates current. A tag `v<version>` leaves the packages in a draft release.
+
 The texts are in `i18n/en.toml`, the reference, and `i18n/it.toml`; a test fails when a text the code asks for is missing or a translation has other keys.
 
 The tests need no UPS: `core/src/fake.rs` is a fake `upsd` they start on a port of the computer, and a blackout, a battery that runs out, a driver that goes silent and a server that is gone are tried through the real client. To see the same in the windows and in the notifications, `scripts/fake-upsd.py` is a fake `upsd` to run by hand:

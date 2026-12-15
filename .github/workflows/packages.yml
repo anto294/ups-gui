@@ -1,0 +1,119 @@
+# The packages for Debian 13 and Arch Linux, each built in a container of its distribution, then
+# installed in a clean one with only the dependencies it declares, where every page of the window
+# opens. On a tag they go to a draft release, with their checksums, to review by hand.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  packages:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debian 13 (amd64)
+            id: debian13-amd64
+            os: ubuntu-24.04
+            image: debian:trixie
+            build: ci/build-deb.sh debian13
+            tray: dist/ups-gui_*.deb
+            window: dist/ups-gui-WINDOW_*.deb
+          - name: Debian 13 (arm64)
+            id: debian13-arm64
+            os: ubuntu-24.04-arm
+            image: debian:trixie
+            build: ci/build-deb.sh debian13
+            tray: dist/ups-gui_*.deb
+            window: dist/ups-gui-WINDOW_*.deb
+          # Arch Linux publishes no arm64 container.
+          - name: Arch Linux (x86_64)
+            id: arch-x86_64
+            os: ubuntu-24.04
+            image: archlinux:latest
+            build: ci/build-arch.sh
+            tray: dist/ups-gui-[0-9]*.pkg.tar.zst
+            window: dist/ups-gui-WINDOW-[0-9]*.pkg.tar.zst
+    env:
+      IMAGE: ${{ matrix.image }}
+      BUILD: ${{ matrix.build }}
+      TRAY: ${{ matrix.tray }}
+      WINDOW: ${{ matrix.window }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tags too: the version of a package tells a release from a commit between two.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build
+        run: docker run --rm -v "$PWD:/src" -w /src "$IMAGE" bash -c "$BUILD"
+      - name: Install and run in a clean container
+        run: |
+          for window in kde gnome; do
+            docker run --rm -v "$PWD:/src" -w /src "$IMAGE" \
+              bash -c "ci/test-package.sh $window $TRAY ${WINDOW/WINDOW/$window}"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.id }}
+          path: |
+            dist/*.deb
+            dist/*.pkg.tar.zst
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-${{ matrix.id }}
+          path: dist/pictures/*.png
+          if-no-files-found: ignore
+
+  release:
+    name: Draft release
+    needs: packages
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          path: release
+          merge-multiple: true
+      - name: Checksums
+        working-directory: release
+        # To verify a download against: sha256sum -c SHA256SUMS
+        run: sha256sum -- * > SHA256SUMS
+      - name: The section of the changelog for this version
+        run: |
+          awk -v version="[${GITHUB_REF_NAME#v}]" '
+            index($0, "## " version) == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "::error::CHANGELOG.md has no section for this version"; exit 1; }
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft "$kind" \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md release/*
