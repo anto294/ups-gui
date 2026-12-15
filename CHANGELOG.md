@@ -23,3 +23,4 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The estimated time to a full charge, when the driver knows the time of a full recharge (`chargetime` in `ups.conf`).
 - English and Italian, by the language of the session.
 - Start at login, from the settings.
+- A manual page, `man ups-gui`, for the icon and the two windows.

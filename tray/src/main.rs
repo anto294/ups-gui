@@ -82,3 +82,17 @@ fn run_window(page: &str) -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_manual_page_has_every_option_and_every_page() {
+        // In a manual page a hyphen to be typed is written "\-".
+        let manual = include_str!("../../packaging/linux/ups-gui.1").replace("\\-", "-");
+        for word in OPTIONS.into_iter().chain([launch::PAGE_OPTION]).chain(launch::PAGES) {
+            assert!(manual.contains(word), "{word} is not in the manual page");
+        }
+    }
+}

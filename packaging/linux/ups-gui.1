@@ -1,0 +1,92 @@
+.\" Manual page of ups-gui, and of its two windows. Every option and every page must be here:
+.\" a test of tray/src/main.rs fails otherwise.
+.TH UPS-GUI 1 "2026-12-15" "ups-gui" "User Commands"
+.SH NAME
+ups-gui, ups-gui-kde, ups-gui-gnome \- monitor a UPS managed by NUT from the system tray
+.SH SYNOPSIS
+.B ups-gui
+.RB [ \-\-hidden | \-\-window ]
+.RB [ \-\-page=\fIpage\fP ]
+.br
+.B ups-gui-kde
+.RB [ \-\-page=\fIpage\fP ]
+.br
+.B ups-gui-gnome
+.RB [ \-\-page=\fIpage\fP ]
+.SH DESCRIPTION
+.B ups-gui
+watches a UPS managed by Network UPS Tools (NUT), on this computer or on a NUT server of the
+network. It puts an icon in the system tray, whose fill is the charge and whose colour is the
+state, notifies when the power goes and comes back, and keeps the history of the blackouts.
+.PP
+The window is a program of its own, one per family of desktops:
+.B ups-gui-kde
+for KDE Plasma and LXQt,
+.B ups-gui-gnome
+for GNOME and the others.
+.B ups-gui
+starts the one of the desktop in use, or the one that is installed. Either can be started by
+itself.
+.PP
+It only reads and notifies. It never commands the UPS, and it never shuts the computer down:
+that is the work of
+.BR upsmon (8),
+and the window says whether it runs.
+.PP
+One icon and one window run per session. Started again,
+.B ups-gui
+opens the window, or brings the open one forward.
+.SH OPTIONS
+.TP
+.B \-\-hidden
+Start the tray icon only, without opening the window. This is what the start at login runs.
+.TP
+.B \-\-window
+Open the window only.
+.TP
+.BI \-\-page= page
+Open the window on a page:
+.BR overview ", " details ", " history ", " graphs ", " settings " or " about .
+.TP
+.BR \-h ", " \-\-help
+Show the options, then quit.
+.TP
+.BR \-V ", " \-\-version
+Show the version, then quit.
+.PP
+The windows take
+.BR \-\-page ", " \-\-help " and " \-\-version .
+.SH EXIT STATUS
+.TP
+.B 0
+Done.
+.TP
+.B 1
+The window could not open, or none is installed.
+.TP
+.B 2
+An option is not known.
+.SH FILES
+.TP
+.I ~/.config/ups-gui/config.toml
+The settings. The window writes them.
+.TP
+.I ~/.local/state/ups-gui/blackouts.tsv
+The blackouts seen.
+.TP
+.I ~/.local/state/ups-gui/samples.tsv
+The readings of the last day, for the graphs.
+.TP
+.I ~/.config/autostart/io.github.anto294.ups-gui.desktop
+There while ups-gui starts at login.
+.SH EXAMPLES
+.TP
+.B ups-gui \-\-page=history
+Open the window on the blackouts seen.
+.SH SEE ALSO
+.BR upsd (8),
+.BR upsmon (8),
+.BR upsc (8),
+.BR ups.conf (5)
+.PP
+https://github.com/anto294/ups-gui
