@@ -1,6 +1,7 @@
 # The packages for Debian 13 and Arch Linux, each built in a container of its distribution, then
 # installed in a clean one with only the dependencies it declares, where every page of the window
-# opens. On a tag they go to a draft release, with their checksums, to review by hand.
+# opens. On a tag they go to a draft release, with their checksums and a signed provenance
+# (gh attestation verify), to review by hand.
 name: Packages
 
 on:
@@ -89,6 +90,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,6 +105,21 @@ jobs:
         working-directory: release
         # To verify a download against: sha256sum -c SHA256SUMS
         run: sha256sum -- * > SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        id: provenance
+        with:
+          subject-path: |
+            release/*.deb
+            release/*.pkg.tar.zst
+            release/SHA256SUMS
+      # The same provenance as a file of the release: it can be checked without asking GitHub
+      # for it (gh attestation verify --bundle), and who looks at a release sees it is signed.
+      - name: The provenance beside the files
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          test -s "$BUNDLE" || { echo "::error::no provenance bundle at $BUNDLE"; exit 1; }
+          cp -- "$BUNDLE" "release/ups-gui-$GITHUB_REF_NAME.intoto.jsonl"
       - name: The section of the changelog for this version
         run: |
           awk -v version="[${GITHUB_REF_NAME#v}]" '
