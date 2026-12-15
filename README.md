@@ -198,6 +198,10 @@ It takes commands as it runs: `ob` for a blackout, `lb` for a battery almost emp
 
 ups-gui is free software, made in spare time. If it is useful to you, the simplest way to say so is to ⭐ **star the repository**: it helps other Linux users find it. To support its development, use the **Sponsor** button at the top of this page, or [buy me a coffee](https://buymeacoffee.com/anto294).
 
+## Reporting a vulnerability
+
+See [SECURITY.md](SECURITY.md). Please do not open a public issue for a vulnerability.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE). The models table is derived from the hardware compatibility list and the devices dumps library of Network UPS Tools (GPL-2.0-or-later). Tux, in the app icon, is the Linux mascot first drawn by Larry Ewing.

@@ -1,0 +1,29 @@
+# Security
+
+> [!WARNING]
+> ups-gui is a work in progress: it has not been audited and comes with no warranty. Do not let it be the only thing between a blackout and data you cannot afford to lose.
+
+## Reporting a vulnerability
+
+Please do not open a public issue for a vulnerability. Report it privately on GitHub: **Security → Report a vulnerability** in this repository, or directly at <https://github.com/anto294/ups-gui/security/advisories/new>.
+
+Say which version, what you did and what happened. The maintainer aims to answer a report within 7 days. A confirmed flaw is fixed in the next release, which names it in the [changelog](CHANGELOG.md), and you are credited there unless you prefer not to be. Please keep it private until that release is out, or for 90 days at most.
+
+Only the latest release gets fixes; until the first one, only the `main` branch.
+
+## How ups-gui is protected
+
+- **No privileges.** The tray icon and the windows run as the user, with nothing installed as root beside their files: no service, no setuid program, no polkit rule.
+- **It only reads the UPS.** Of `upsd` it asks the list of the UPSes and their variables, without logging in. It sends no command to a UPS, changes no variable, and asks for no password.
+- **One connection.** The only address ups-gui connects to is that of the `upsd` in its settings, this computer by default. It sends nothing anywhere else, and does not look for updates.
+- **The answers of the server are not trusted.** It may be any computer of the network: lines, rows and the time of a reading are bounded, bytes that are not text are replaced, and the reader of the protocol is fuzzed on every change (`fuzz/`).
+- **The shutdown is off unless chosen**, and asked of the system (logind) with the rights of the user: where the system wants a password, it does not happen. It comes only with the UPS on battery, after a notice that can be stopped.
+- **Requests between its own programs.** The window and the tray icon talk over Unix sockets only their user can open (mode 0600), with a fixed list of requests, none of which turns the computer off.
+- **The setup of `upsmon` is yours to read.** ups-gui never runs anything as root. `ups-gui --upsmon-setup` writes a script on the terminal; you read it and run it. The name of the UPS, the only value of the server in it, is refused unless it is letters, digits, dots, dashes and underscores. The script keeps a copy of the files it changes and makes a random password for `upsmon`.
+- **Code.** `unsafe` is denied but in two places: the lock of the single instance, and the code cxx-qt generates for the window of KDE.
+- **Supply chain.** Every GitHub Action is pinned to a full commit; CodeQL, OpenSSF Scorecard, a dependency review on every pull request, `cargo-deny` (advisories, licenses, sources: crates.io only) on every change and a daily audit of the crates. The packages of a release are built in GitHub Actions, with SHA256SUMS and a signed build provenance: `gh attestation verify <file> --repo anto294/ups-gui`.
+
+## What it does not protect from
+
+- **A server you do not trust.** The protocol of NUT is read in clear and the server is not authenticated. Who runs that `upsd`, or can change what travels between it and you, can say there is a blackout with the battery empty: with the shutdown chosen, the computer shuts down. Use a server on a network you trust, or a tunnel.
+- **Another program of the same user.** It can do all that ups-gui can.
