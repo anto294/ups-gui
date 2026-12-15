@@ -85,6 +85,13 @@ sudo apt install ./ups-gui_*.deb ./ups-gui-kde_*.deb                           #
 sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst       # Arch Linux
 ```
 
+To build the Arch Linux packages from source, each release also has its `PKGBUILD`, the one for the AUR, in `ups-gui-<version>-aur.tar.gz`. It builds both windows, so it needs the toolkits of both:
+
+```sh
+tar xf ups-gui-*-aur.tar.gz && cd ups-gui && makepkg -s
+sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst
+```
+
 The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, and opens every page of the window there. `scripts/vm-build.sh deb` and `scripts/vm-build.sh arch` do it all in the development VM and leave the packages in `dist/`.
 
 ## Use

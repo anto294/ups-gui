@@ -74,6 +74,7 @@ jobs:
           path: |
             dist/*.deb
             dist/*.pkg.tar.zst
+            dist/*-aur.tar.gz
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -111,6 +112,7 @@ jobs:
           subject-path: |
             release/*.deb
             release/*.pkg.tar.zst
+            release/*-aur.tar.gz
             release/SHA256SUMS
       # The same provenance as a file of the release: it can be checked without asking GitHub
       # for it (gh attestation verify --bundle), and who looks at a release sees it is signed.
