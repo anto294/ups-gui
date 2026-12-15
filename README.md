@@ -194,6 +194,10 @@ It takes commands as it runs: `ob` for a blackout, `lb` for a battery almost emp
 
 `scripts/update-db.py` writes the models table, `data/models.tsv`, again from NUT's two lists.
 
+## Contributing
+
+How to propose a change, what it must meet, and how to build and test: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Support the project
 
 ups-gui is free software, made in spare time. If it is useful to you, the simplest way to say so is to ⭐ **star the repository**: it helps other Linux users find it. To support its development, use the **Sponsor** button at the top of this page, or [buy me a coffee](https://buymeacoffee.com/anto294).
