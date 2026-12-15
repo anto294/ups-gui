@@ -2,13 +2,13 @@
 //! the notifications on power changes. It runs as the resident process; the window is another one.
 
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
 
 use crate::alerts::Alerts;
-use crate::config::Config;
+use crate::config::{Config, ShutdownWhen};
 use crate::db;
 use crate::history;
 use crate::i18n::{t, tf};
@@ -16,7 +16,9 @@ use crate::icon;
 use crate::launch;
 use crate::notify;
 use crate::nut::{self, UpsData};
+use crate::power::{self, Stops};
 use crate::samples;
+use crate::shutdown::{Keeper, Step};
 use crate::theme::Scheme;
 
 /// The sizes the icon is drawn at; the desktop picks the one that fits its panel.
@@ -26,6 +28,7 @@ const ICON_SIZES: [i32; 4] = [22, 32, 48, 64];
 //   UpsTray
 // ---------------------------
 /// What the icon shows.
+#[derive(Clone, PartialEq)]
 struct UpsTray {
     /// The last reading, or why it failed; None before the first one.
     state: Option<Result<UpsData, String>>,
@@ -33,8 +36,10 @@ struct UpsTray {
     style: icon::Style,
     /// Whether the interface is the advanced one; the easy one says less, in plain words.
     advanced: bool,
-    /// Whether upsmon runs here, to shut this computer down when the battery runs out.
+    /// Whether this computer shuts down when the battery runs out: upsmon does it, or ups-gui.
     shutdown: bool,
+    /// Whether the countdown to the shutdown runs, which the panel can stop.
+    counting: bool,
 }
 
 // ---------------------------
@@ -126,6 +131,18 @@ impl ksni::Tray for UpsTray {
             }
             _ => vec![line(self.summary())],
         };
+        if self.counting {
+            items.extend([
+                ksni::MenuItem::Separator,
+                StandardItem {
+                    label: t("shutdown.stop").into(),
+                    icon_name: "dialog-cancel".into(),
+                    activate: Box::new(|_| power::stop()),
+                    ..Default::default()
+                }
+                .into(),
+            ]);
+        }
         items.extend([
             ksni::MenuItem::Separator,
             StandardItem {
@@ -198,6 +215,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         style: icon::Style::Contrast,
         advanced: false,
         shutdown: true,
+        counting: false,
     }
     .assume_sni_available(true)
     .spawn()
@@ -209,8 +227,11 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let mut alerts = Alerts::new();
     let mut blackouts = history::Recorder::new();
     let mut readings = samples::Recorder::new();
+    let mut keeper = Keeper::default();
+    let stops = Stops::new();
+    let started = Instant::now();
     let scheme = Scheme::new();
-    let mut shown: Option<(Result<UpsData, String>, icon::Style, bool, bool)> = None;
+    let mut shown: Option<UpsTray> = None;
     loop {
         // Read again at each turn: the window, another process, may have changed them.
         let cfg = Config::load();
@@ -232,23 +253,36 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 notify::alert(&alert.text, alert.critical, alert.lasting);
             }
         }
+        // After the notification of this turn: the notice of the shutdown takes its place.
+        match keeper.observe(&result, &cfg, started.elapsed().as_secs()) {
+            Step::Idle => {}
+            Step::Announce(notice) => notify::shutdown(&notice),
+            Step::CalledOff => notify::alert(t("shutdown.called_off"), false, false),
+            Step::Now => {
+                if let Err(e) = power::off() {
+                    eprintln!("ups-gui: {}", tf("shutdown.failed", &[&e]));
+                    notify::shutdown(&tf("shutdown.failed", &[&e]));
+                }
+            }
+        }
         // The desktop reads the icon, the tooltip and the menu again at each update: only a
         // reading or a style that differs from the one shown is worth one.
-        let next = (result, style, cfg.advanced, nut::upsmon_running());
+        let next = UpsTray {
+            state: Some(result),
+            style,
+            advanced: cfg.advanced,
+            shutdown: cfg.shutdown != ShutdownWhen::Never || nut::upsmon_running(),
+            counting: keeper.counting(),
+        };
         if shown.as_ref() != Some(&next) {
-            let (state, style, advanced, shutdown) = next.clone();
-            let updated = handle.update(|tray| {
-                tray.state = Some(state);
-                tray.style = style;
-                tray.advanced = advanced;
-                tray.shutdown = shutdown;
-            });
-            if updated.is_none() {
+            if handle.update(|tray| *tray = next.clone()).is_none() {
                 return Err("the tray icon's service ended".into());
             }
             shown = Some(next);
         }
-        thread::sleep(Duration::from_secs(cfg.interval.clamp(1, 300)));
+        if stops.wait(Duration::from_secs(keeper.pause(&cfg))) && keeper.stop() {
+            notify::alert(t("shutdown.stopped"), false, false);
+        }
     }
 }
 

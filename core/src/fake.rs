@@ -192,8 +192,9 @@ fn row(words: &[&str]) -> String {
 mod tests {
     use super::*;
     use crate::alerts::Alerts;
-    use crate::config::Config;
+    use crate::config::{Config, ShutdownWhen};
     use crate::nut::{self, Cause, Level, UpsData};
+    use crate::shutdown::{Keeper, Readiness, Step};
     use crate::view::View;
 
     /// A reading of the fake as the tray icon takes it: the data, or the failure in words.
@@ -245,6 +246,36 @@ mod tests {
         let back = alerts.observe(&read(&fake, "trial"), 5).unwrap();
         assert_eq!((back.text.as_str(), back.lasting), ("Mains power restored", false));
         assert!(alerts.observe(&read(&fake, "trial"), 5).is_none());
+    }
+
+    #[test]
+    fn a_blackout_is_followed_from_the_wire_to_the_shutdown() {
+        let fake = FakeUpsd::with_ups("trial");
+        let mut keeper = Keeper::default();
+        let mut cfg = Config {
+            shutdown: ShutdownWhen::Charge,
+            shutdown_charge: 50,
+            ..Config::default()
+        };
+        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 0), Step::Idle);
+        fake.set("trial", "ups.status", "OB DISCHRG");
+        fake.set("trial", "battery.charge", "50.4");
+        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 2), Step::Idle);
+        fake.set("trial", "battery.charge", "49.8");
+        assert!(matches!(keeper.observe(&read(&fake, ""), &cfg, 4), Step::Announce(_)));
+        // The computer sharing the UPS may go off before this one: the countdown goes on.
+        fake.hang_up(true);
+        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 20), Step::Idle);
+        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 34), Step::Now);
+
+        // By the order of NUT, the charge counts for nothing.
+        fake.hang_up(false);
+        cfg.shutdown = ShutdownWhen::Fsd;
+        let mut keeper = Keeper::default();
+        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 0), Step::Idle);
+        fake.set("trial", "ups.status", "FSD OB DISCHRG LB");
+        assert!(matches!(keeper.observe(&read(&fake, ""), &cfg, 2), Step::Announce(_)));
+        assert_eq!(keeper.observe(&read(&fake, ""), &cfg, 7), Step::Now);
     }
 
     #[test]
@@ -305,14 +336,14 @@ mod tests {
             port: fake.port(),
             ..Config::default()
         };
-        let good = View::new(nut::fetch(&cfg.host, cfg.port, &cfg.ups), &cfg, true);
+        let good = View::new(nut::fetch(&cfg.host, cfg.port, &cfg.ups), &cfg, Readiness::default());
         assert_eq!(
             (good.error, good.charge, good.status.as_str()),
             (None, Some(100), "Everything is fine")
         );
 
         fake.fail(Some("DATA-STALE"));
-        let failed = View::new(nut::fetch(&cfg.host, cfg.port, &cfg.ups), &cfg, true);
+        let failed = View::new(nut::fetch(&cfg.host, cfg.port, &cfg.ups), &cfg, Readiness::default());
         assert_eq!(failed.guide.title, "The driver of the UPS does not answer");
         assert_eq!(failed.guide.steps.len(), 3);
     }

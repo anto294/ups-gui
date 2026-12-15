@@ -16,7 +16,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - An easy interface, the default, with the essentials in plain words, and an advanced one with every value and every setting.
 - A history of the blackouts seen while the tray icon runs: when each started, how long it lasted and how far down the battery came.
 - Graphs of the charge, the load and the input voltage over the last hour, six hours or day, in the advanced interface. The tray icon keeps a reading about once a minute, and every ten seconds on battery.
-- The window says whether this computer will shut down by itself when the battery runs out, that is whether NUT's `upsmon` runs on it, and warns when it will not.
+- The shutdown of this computer in a blackout, off unless chosen in the settings: at a charge of the battery (`shutdown = "charge"`, `shutdown_charge`), or when NUT orders it (`shutdown = "fsd"`). A notice with a countdown comes first; its button, or the panel of the icon, stops it, and the power back calls it off.
+- The window says whether this computer will shut down by itself when the battery runs out, by NUT's `upsmon` or by ups-gui, and warns when nothing will, or when something would get in the way.
 - When a reading fails, the window says what is missing and the steps that put it right, with a button to the settings: NUT not installed, `upsd` not running or not listening, a server that does not answer, no UPS in `upsd`, a UPS of another name, a driver that does not answer.
 - Two modes: standalone, with NUT on this computer, or client of a NUT server on the network.
 - A built-in table of 1818 UPS models from Network UPS Tools. It names a UPS that does not name itself, gives its nominal power, so that the load is shown in W or VA, and estimates the runtime of a UPS that reports none. What the UPS did not report is marked with ≈, and so are a charge and a runtime that the NUT driver estimates by itself.

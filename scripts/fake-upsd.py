@@ -6,6 +6,7 @@ It listens on this computer only and speaks the part of the NUT protocol ups-gui
 ups-gui at it in the settings (standalone, the port given here), then type a command and Enter:
 
   ol | ob | lb          on mains power, on battery, on battery and almost empty
+  fsd                   NUT orders every computer of the UPS to shut down
   bypass | off          the UPS protects nothing
   charge N              the charge of the battery, in percent
   runtime N             the runtime left, in seconds
@@ -104,7 +105,8 @@ def play():
 
 def command(words):
     """Runs a command typed by the user; False to quit."""
-    states = {"ol": "OL", "ob": "OB DISCHRG", "lb": "OB DISCHRG LB", "bypass": "OL BYPASS", "off": "OFF"}
+    states = {"ol": "OL", "ob": "OB DISCHRG", "lb": "OB DISCHRG LB", "fsd": "FSD OB DISCHRG LB",
+              "bypass": "OL BYPASS", "off": "OFF"}
     match words:
         case [state] if state in states:
             put(ups_status=states[state], input_voltage="230.0" if state in ("ol", "bypass") else "0.0")
@@ -147,8 +149,8 @@ def main():
     STATE["name"] = args.name
     with Server(("127.0.0.1", args.port), Upsd) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        print(f"fake upsd on localhost:{args.port}, UPS \"{args.name}\". Commands: ol ob lb bypass off, charge N,")
-        print("runtime N, set NAME VALUE, stale, driver, fresh, none, back, play, show, quit.")
+        print(f"fake upsd on localhost:{args.port}, UPS \"{args.name}\". Commands: ol ob lb fsd bypass off,")
+        print("charge N, runtime N, set NAME VALUE, stale, driver, fresh, none, back, play, show, quit.")
         for line in sys.stdin:
             if not command(line.split()):
                 break

@@ -1,5 +1,5 @@
 //! What every part of ups-gui shares, with no toolkit in it: the client of upsd, the table of UPS
-//! models, the settings, the texts, when to notify, the blackouts seen, what a window shows and
+//! models, the settings, the texts, when to notify, when to turn the computer off, the blackouts seen, what a window shows and
 //! how one is started.
 //!
 //! The tray icon (tray/) and the windows (kde/, gnome/) are programs of their own over this.
@@ -15,6 +15,7 @@ pub mod i18n;
 pub mod launch;
 pub mod nut;
 pub mod samples;
+pub mod shutdown;
 pub mod view;
 
 /// The version of ups-gui.

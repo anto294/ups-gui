@@ -4,12 +4,13 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
-use crate::config::Config;
+use crate::config::{Config, ShutdownWhen};
 use crate::db;
 use crate::guide::{self, Guide};
 use crate::history;
 use crate::i18n::t;
 use crate::nut::{self, Failure, Level, Reading, UpsData};
+use crate::shutdown::{self, Readiness};
 
 /// How many models a search of the models table offers.
 const SEARCH_RESULTS: usize = 40;
@@ -48,8 +49,8 @@ pub struct View {
     /// The blackouts seen, newest first: when each started, in seconds since 1970, and what
     /// there is to say of it.
     pub history: Vec<(u64, String)>,
-    /// A warning to show with the overview; empty when there is none. It says that nothing
-    /// will shut this computer down when the battery runs out.
+    /// A warning to show with the overview; empty when there is none. It says that nothing will
+    /// shut this computer down when the battery runs out, or what would get in the way.
     pub warning: String,
     /// Every variable and its value; one the UPS did not report has ≈ before it.
     pub vars: Vec<(String, String)>,
@@ -71,9 +72,9 @@ pub struct View {
 //   View impl
 // ---------------------------
 impl View {
-    /// The view of a reading, or of its failure. `shutdown` says whether upsmon runs on this
-    /// computer, to shut it down when the battery runs out.
-    pub fn new(result: Result<Reading, Failure>, cfg: &Config, shutdown: bool) -> Self {
+    /// The view of a reading, or of its failure. `ready` says what there is on this
+    /// computer to shut it down when the battery runs out.
+    pub fn new(result: Result<Reading, Failure>, cfg: &Config, ready: Readiness) -> Self {
         let reading = match result {
             Ok(reading) => reading,
             Err(failure) => return Self::failed(failure.text.clone(), guide::guide(&failure, cfg), cfg),
@@ -97,13 +98,9 @@ impl View {
             load: percent("ups.load").filter(|_| cfg.advanced),
             charge_text: data.charge_text().unwrap_or_default(),
             load_text: data.load_text().unwrap_or_default(),
-            rows: rows(data, cfg.advanced, shutdown),
+            rows: rows(data, cfg.advanced, ready.text(cfg)),
             history: Vec::new(),
-            warning: if shutdown {
-                String::new()
-            } else {
-                t("shutdown.warning").to_string()
-            },
+            warning: ready.warning(cfg, data),
             vars: data
                 .vars
                 .iter()
@@ -159,11 +156,8 @@ impl View {
 /// The values of the overview below the bars: the name of each and its text, for those the UPS
 /// gives, and last whether this computer shuts down by itself. The easy interface has the time
 /// on battery alone before that.
-fn rows(data: &UpsData, advanced: bool, shutdown: bool) -> Vec<(String, String)> {
-    let shutdown = (
-        t("shutdown.label").to_string(),
-        t(if shutdown { "shutdown.on" } else { "shutdown.off" }).to_string(),
-    );
+fn rows(data: &UpsData, advanced: bool, shutdown: String) -> Vec<(String, String)> {
+    let shutdown = (t("shutdown.label").to_string(), shutdown);
     if !advanced {
         return data
             .runtime_text()
@@ -196,19 +190,25 @@ fn rows(data: &UpsData, advanced: bool, shutdown: bool) -> Vec<(String, String)>
 /// answers false, the window being gone, or when the other end of `changes` is.
 pub fn watch(mut cfg: Config, changes: &Receiver<Config>, mut show: impl FnMut(View) -> bool) {
     let mut blackouts = history::Reader::default();
+    // Asked once, and again when the settings change: it starts a program.
+    let ask = |cfg: &Config| (cfg.shutdown != ShutdownWhen::Never).then(shutdown::allowed).flatten();
+    let mut allowed = ask(&cfg);
     loop {
         let mut result = nut::fetch(&cfg.host, cfg.port, &cfg.ups);
         if let Ok(reading) = &mut result {
             db::complete(&mut reading.data, &cfg.model);
         }
         // The models table is searched here, once per reading, and never while drawing.
-        let mut view = View::new(result, &cfg, nut::upsmon_running());
+        let mut view = View::new(result, &cfg, Readiness::now(allowed));
         view.history = blackouts.rows().to_vec();
         if !show(view) {
             return;
         }
         match changes.recv_timeout(Duration::from_secs(cfg.interval.clamp(1, 300))) {
-            Ok(new_cfg) => cfg = new_cfg,
+            Ok(new_cfg) => {
+                cfg = new_cfg;
+                allowed = ask(&cfg);
+            }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
@@ -251,7 +251,10 @@ mod tests {
                 advanced: true,
                 ..Config::default()
             },
-            true,
+            Readiness {
+                upsmon: true,
+                ..Readiness::default()
+            },
         );
         assert_eq!(
             (view.level, view.charging, view.charge, view.load),
@@ -288,11 +291,11 @@ mod tests {
                 available: Vec::new(),
             }),
             &Config::default(),
-            false,
+            Readiness::default(),
         );
         assert_eq!(easy.status, "The power is out");
         assert_eq!((easy.charge, easy.load), (Some(60), None));
-        // Without upsmon nothing shuts this computer down: the view says so, and warns.
+        // Without upsmon, and with no choice made in the settings, nothing shuts this computer down: the view says so, and warns.
         assert_eq!(
             easy.rows,
             [
@@ -306,7 +309,7 @@ mod tests {
             cause: nut::Cause::Other,
             text: "no answer".into(),
         };
-        let failed = View::new(Err(failure), &Config::default(), true);
+        let failed = View::new(Err(failure), &Config::default(), Readiness::default());
         assert_eq!(failed.error.as_deref(), Some("no answer"));
         assert_eq!(failed.guide.title, "UPS unreachable");
         assert_eq!(failed.available, None);

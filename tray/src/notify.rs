@@ -1,6 +1,6 @@
 //! The desktop notifications (org.freedesktop.Notifications), sent on one connection to the
 //! session bus that is also listened on: a click on a notification, or on its button, opens the
-//! window.
+//! window, or stops the shutdown the notification is the notice of.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, OnceLock};
@@ -11,7 +11,7 @@ use zbus::zvariant::Value;
 
 use crate::config::APP_ID;
 use crate::i18n::t;
-use crate::tray;
+use crate::{power, tray};
 
 /// The notification service: its name on the bus, its object and its interface.
 const SERVICE: (&str, &str, &str) = (
@@ -25,6 +25,9 @@ const DEFAULT_ACTION: &str = "default";
 
 /// The button of the notification.
 const OPEN_ACTION: &str = "open";
+
+/// The button of the notice of a shutdown, which leaves the computer on.
+const STOP_ACTION: &str = "stop";
 
 /// How many notifications of ours are remembered, to tell their clicks from those of the others.
 const REMEMBERED: usize = 32;
@@ -56,6 +59,20 @@ fn center() -> &'static Mutex<Center> {
 }
 
 // ---------------------------
+//   About
+// ---------------------------
+/// What a notification is about.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum About {
+    /// The program itself.
+    Program,
+    /// The power: it takes the place of the lasting one, and opens the window.
+    Power,
+    /// The computer, about to turn off: as `Power`, with the button that leaves it on.
+    Shutdown,
+}
+
+// ---------------------------
 //   Note
 // ---------------------------
 /// A notification to send.
@@ -66,12 +83,12 @@ struct Note<'a> {
     critical: bool,
     /// Whether it stays on screen until another takes its place.
     lasting: bool,
-    /// Whether it is about the power: it then takes the place of the lasting one, and opens the window.
-    power: bool,
+    /// What it is about.
+    about: About,
 }
 
 // ---------------------------
-//   alert, message
+//   alert, shutdown, message
 // ---------------------------
 /// Notifies what the UPS did. A lasting notification stays on screen until the next one about
 /// the power takes its place: the end of a blackout replaces its beginning.
@@ -80,7 +97,18 @@ pub fn alert(text: &str, critical: bool, lasting: bool) {
         text,
         critical,
         lasting,
-        power: true,
+        about: About::Power,
+    });
+}
+
+/// Notifies that the computer is about to turn off, with a button to leave it on. It is sent
+/// whatever the settings say of the notifications: no computer turns off without a word.
+pub fn shutdown(text: &str) {
+    send(&Note {
+        text,
+        critical: true,
+        lasting: true,
+        about: About::Shutdown,
     });
 }
 
@@ -90,7 +118,7 @@ pub fn message(text: &str) {
         text,
         critical: false,
         lasting: false,
-        power: false,
+        about: About::Program,
     });
 }
 
@@ -113,14 +141,14 @@ fn send(note: &Note) {
             }
         },
     };
-    let replaces = if note.power { center.lasting } else { 0 };
+    let replaces = if note.about == About::Program { 0 } else { center.lasting };
     match notify(&conn, note, replaces) {
         Ok(id) => {
             if center.ours.len() == REMEMBERED {
                 center.ours.pop_front();
             }
             center.ours.push_back(id);
-            if note.power {
+            if note.about != About::Program {
                 center.lasting = if note.lasting { id } else { 0 };
             }
         }
@@ -144,7 +172,9 @@ fn connect() -> zbus::Result<Connection> {
             };
             // The lock is let go before the window is opened: opening may notify in turn.
             let ours = center().lock().is_ok_and(|center| center.ours.contains(&id));
-            if ours && [DEFAULT_ACTION, OPEN_ACTION].contains(&action.as_str()) {
+            if ours && action == STOP_ACTION {
+                power::stop();
+            } else if ours && [DEFAULT_ACTION, OPEN_ACTION].contains(&action.as_str()) {
                 tray::open_window("");
             }
         }
@@ -158,10 +188,10 @@ fn notify(conn: &Connection, note: &Note, replaces: u32) -> zbus::Result<u32> {
     let name = t("app.name");
     let body = tray::plain(note.text);
     let open = t("notify.open");
-    let actions: Vec<&str> = if note.power {
-        vec![DEFAULT_ACTION, open, OPEN_ACTION, open]
-    } else {
-        Vec::new()
+    let actions: Vec<&str> = match note.about {
+        About::Program => Vec::new(),
+        About::Power => vec![DEFAULT_ACTION, open, OPEN_ACTION, open],
+        About::Shutdown => vec![DEFAULT_ACTION, open, STOP_ACTION, t("shutdown.stop")],
     };
     let mut hints: HashMap<&str, Value> = HashMap::new();
     hints.insert("urgency", Value::U8(if note.critical { 2 } else { 1 }));

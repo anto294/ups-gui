@@ -137,6 +137,8 @@ mod tests {
         include_str!("../../tray/src/notify.rs"),
         include_str!("../../tray/src/tray.rs"),
         include_str!("../../kde/src/window.rs"),
+        include_str!("shutdown.rs"),
+        include_str!("../../tray/src/power.rs"),
         include_str!("../../kde/qml/Main.qml"),
         include_str!("../../gnome/src/window.rs"),
     ];

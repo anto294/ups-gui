@@ -13,7 +13,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use adw::prelude::*;
 use futures_util::StreamExt;
 use gtk::{gio, glib};
-use ups_gui_core::config::{self, Config, IconStyle, APP_ID, LOCAL_HOST};
+use ups_gui_core::config::{self, Config, IconStyle, ShutdownWhen, APP_ID, LOCAL_HOST};
 use ups_gui_core::i18n::{t, tf};
 use ups_gui_core::launch::Requests;
 use ups_gui_core::nut::Level;
@@ -1143,6 +1143,35 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     page.add(&model_group);
     advanced_only.push(model_group.clone().upcast());
 
+    // When this computer shuts down in a blackout.
+    let shutdown_texts = ShutdownWhen::ALL.map(|when| match when {
+        ShutdownWhen::Never => t("settings.shutdown_never"),
+        ShutdownWhen::Charge => t("settings.shutdown_charge"),
+        ShutdownWhen::Fsd => t("settings.shutdown_fsd"),
+    });
+    let shutdown = combo(
+        t("settings.shutdown"),
+        &shutdown_texts,
+        ShutdownWhen::ALL.iter().position(|when| *when == saved.shutdown).unwrap_or(0),
+    );
+    let (lowest, highest) = config::SHUTDOWN_CHARGES;
+    let shutdown_charge = adw::SpinRow::with_range(f64::from(lowest), f64::from(highest), 5.0);
+    shutdown_charge.set_title(t("settings.shutdown_level"));
+    shutdown_charge.set_subtitle("%");
+    shutdown_charge.set_value(f64::from(saved.shutdown_charge.clamp(lowest, highest)));
+    shutdown_charge.set_visible(saved.shutdown == ShutdownWhen::Charge);
+    // What the choice means: nothing to say of none.
+    let shutdown_note = |when: ShutdownWhen| match when {
+        ShutdownWhen::Never => None,
+        ShutdownWhen::Charge => Some(t("settings.shutdown_charge_note")),
+        ShutdownWhen::Fsd => Some(t("settings.shutdown_fsd_note")),
+    };
+    let shutdown_group = adw::PreferencesGroup::new();
+    shutdown_group.set_description(shutdown_note(saved.shutdown));
+    shutdown_group.add(&shutdown);
+    shutdown_group.add(&shutdown_charge);
+    page.add(&shutdown_group);
+
     // The readings and the tray icon.
     let interval = adw::SpinRow::with_range(1.0, 300.0, 1.0);
     interval.set_title(t("settings.interval"));
@@ -1241,6 +1270,18 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
             .cloned()
             .unwrap_or_default();
         change(&|cfg| cfg.model.clone_from(&chosen));
+    });
+    let (change, level) = (Rc::clone(&on), shutdown_charge.clone());
+    shutdown.connect_selected_notify(move |row| {
+        let when = ShutdownWhen::ALL.get(row.selected() as usize).copied().unwrap_or_default();
+        level.set_visible(when == ShutdownWhen::Charge);
+        shutdown_group.set_description(shutdown_note(when));
+        change(&|cfg| cfg.shutdown = when);
+    });
+    let change = Rc::clone(&on);
+    shutdown_charge.connect_value_notify(move |row| {
+        let percent = row.value().round().clamp(f64::from(lowest), f64::from(highest)) as u8;
+        change(&|cfg| cfg.shutdown_charge = percent);
     });
     let change = Rc::clone(&on);
     interval.connect_value_notify(move |row| {

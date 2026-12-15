@@ -328,8 +328,8 @@ impl UpsData {
 /// The program of NUT that shuts a computer down when the battery of its UPS runs out.
 const UPSMON: &str = "upsmon";
 
-/// Whether upsmon runs on this computer. ups-gui only watches: without upsmon nothing shuts the
-/// computer down in time, whatever upsd, here or on a server, knows of the UPS.
+/// Whether upsmon runs on this computer. Without it nothing shuts the computer down in time,
+/// unless ups-gui is told to (shutdown.rs), whatever upsd, here or on a server, knows of the UPS.
 pub fn upsmon_running() -> bool {
     process_running(UPSMON)
 }

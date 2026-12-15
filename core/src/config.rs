@@ -3,6 +3,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::os::fd::AsRawFd;
+use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,12 @@ pub const APP_ID: &str = "io.github.anto294.ups-gui";
 
 /// The port upsd listens on unless told otherwise.
 pub const DEFAULT_PORT: u16 = 3493;
+
+/// The lock of the resident process, the tray icon: one per session.
+pub const TRAY_LOCK: &str = "ups-gui-tray.lock";
+
+/// The charges the computer can be turned off at, in percent: the lowest and the highest.
+pub const SHUTDOWN_CHARGES: (u8, u8) = (5, 95);
 
 /// The longest runtime a warning can be asked for, in minutes.
 pub const MAX_WARN_RUNTIME: u32 = 120;
@@ -41,6 +48,10 @@ pub struct Config {
     pub notify: bool,
     /// On battery, the minutes of runtime left under which a warning is notified; 0 for never.
     pub warn_runtime: u32,
+    /// When the tray icon turns this computer off in a blackout.
+    pub shutdown: ShutdownWhen,
+    /// The charge of the battery it is turned off at, in percent, when `shutdown` is by charge.
+    pub shutdown_charge: u8,
     /// The look of the tray icon.
     pub icon: IconStyle,
     /// The model of the UPS, by its name in the models table; empty to let the table tell it.
@@ -94,6 +105,45 @@ impl IconStyle {
     }
 }
 
+// ---------------------------
+//   ShutdownWhen
+// ---------------------------
+/// When the tray icon turns this computer off in a blackout.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ShutdownWhen {
+    /// At a charge of the battery; before it, if the battery is almost empty or NUT orders it.
+    Charge,
+    /// When NUT orders it: the FSD flag, that upsmon sets on the server.
+    Fsd,
+    /// Never: it is left to upsmon. Also what a value this version does not know is read as.
+    #[default]
+    #[serde(other)]
+    Never,
+}
+
+// ---------------------------
+//   ShutdownWhen impl
+// ---------------------------
+impl ShutdownWhen {
+    /// Every choice, in the order the settings show them.
+    pub const ALL: [Self; 3] = [Self::Never, Self::Charge, Self::Fsd];
+
+    /// The choice as the settings file writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Never => "never",
+            Self::Charge => "charge",
+            Self::Fsd => "fsd",
+        }
+    }
+
+    /// The choice of a name; never for one that is none.
+    pub fn from_name(name: &str) -> Self {
+        Self::ALL.into_iter().find(|when| when.name() == name).unwrap_or_default()
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -103,6 +153,8 @@ impl Default for Config {
             interval: 5,
             notify: true,
             warn_runtime: 5,
+            shutdown: ShutdownWhen::Never,
+            shutdown_charge: 30,
             icon: IconStyle::Auto,
             model: String::new(),
             advanced: false,
@@ -158,7 +210,7 @@ impl Config {
 
     /// These settings as a form gave them, made valid: no server is this computer, no port is
     /// the port of upsd, the interval stays between a second and five minutes, and the warning
-    /// on the runtime within its range.
+    /// on the runtime and the charge to turn off at within their ranges.
     #[must_use]
     pub fn checked(mut self) -> Self {
         self.host = self.host.trim().to_string();
@@ -170,6 +222,7 @@ impl Config {
         }
         self.interval = self.interval.clamp(1, 300);
         self.warn_runtime = self.warn_runtime.min(MAX_WARN_RUNTIME);
+        self.shutdown_charge = self.shutdown_charge.clamp(SHUTDOWN_CHARGES.0, SHUTDOWN_CHARGES.1);
         self
     }
 
@@ -293,6 +346,26 @@ pub fn lock(name: &str) -> Option<File> {
     (rc == 0).then_some(file)
 }
 
+/// Whether a process holds the lock of that name. It is read from the list of the kernel and not
+/// tried: to take the lock, even for an instant, could keep its owner from starting.
+pub fn lock_held(name: &str) -> bool {
+    let Ok(inode) = fs::metadata(runtime_dir().join(name)).map(|file| file.ino()) else {
+        return false;
+    };
+    fs::read_to_string("/proc/locks").is_ok_and(|list| holds_lock(&list, inode))
+}
+
+/// Whether a list of locks, as /proc/locks gives it, has an exclusive flock on that file:
+/// "1: FLOCK  ADVISORY  WRITE 10658 00:2f:430 0 EOF". One waited for has an arrow before FLOCK.
+fn holds_lock(list: &str, inode: u64) -> bool {
+    list.lines().any(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        fields.get(1) == Some(&"FLOCK")
+            && fields.get(3) == Some(&"WRITE")
+            && fields.get(5).and_then(|file| file.rsplit(':').next()) == Some(inode.to_string().as_str())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,6 +377,10 @@ mod tests {
         assert!(!cfg.is_local());
         assert_eq!(cfg.icon, IconStyle::Dark);
         assert_eq!(cfg.port, DEFAULT_PORT);
+        assert_eq!(cfg.shutdown, ShutdownWhen::Never);
+        let cfg: Config = toml::from_str("shutdown = \"fsd\"\nshutdown_charge = 50").unwrap();
+        assert_eq!((cfg.shutdown, cfg.shutdown_charge), (ShutdownWhen::Fsd, 50));
+        assert_eq!(ShutdownWhen::from_name("charge"), ShutdownWhen::Charge);
         // An icon style of a later version does not cost the file its other settings.
         let cfg: Config = toml::from_str("host = \"nas.lan\"\nicon = \"neon\"").unwrap();
         assert_eq!((cfg.host.as_str(), cfg.icon), ("nas.lan", IconStyle::Auto));
@@ -324,11 +401,23 @@ mod tests {
             port: 3500,
             interval: 4000,
             warn_runtime: 100_000,
+            shutdown_charge: 200,
             ..Config::default()
         }
         .checked();
         assert_eq!((cfg.host.as_str(), cfg.port, cfg.interval), ("nas.lan", 3500, 300));
         assert_eq!(cfg.warn_runtime, MAX_WARN_RUNTIME);
+        assert_eq!(cfg.shutdown_charge, SHUTDOWN_CHARGES.1);
+    }
+
+    #[test]
+    fn a_lock_is_found_in_the_list_of_the_kernel() {
+        let list = "1: POSIX  ADVISORY  WRITE 99 00:24:430 0 EOF\n\
+                    2: FLOCK  ADVISORY  WRITE 10658 00:2f:430 0 EOF\n\
+                    2: -> FLOCK  ADVISORY  WRITE 10700 00:2f:435 0 EOF\n";
+        assert!(holds_lock(list, 430));
+        assert!(!holds_lock(list, 435));
+        assert!(!holds_lock(list, 30));
     }
 
     #[test]

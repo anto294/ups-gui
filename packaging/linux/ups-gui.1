@@ -28,10 +28,12 @@ for GNOME and the others.
 starts the one of the desktop in use, or the one that is installed. Either can be started by
 itself.
 .PP
-It only reads and notifies. It never commands the UPS, and it never shuts the computer down:
-that is the work of
-.BR upsmon (8),
-and the window says whether it runs.
+It never commands the UPS. Shutting the computer down when the battery runs out is the work of
+.BR upsmon (8);
+where that does not run,
+.B ups-gui
+can do it when the settings ask for it: at a charge of the battery, or when NUT orders it (FSD).
+A notice that can be stopped comes first. It does it while the tray icon runs, in an open session.
 .PP
 One icon and one window run per session. Started again,
 .B ups-gui

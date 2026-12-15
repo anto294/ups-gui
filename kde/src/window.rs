@@ -20,7 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QList, QString, QStringList};
-use ups_gui_core::config::{self, Config, IconStyle};
+use ups_gui_core::config::{self, Config, IconStyle, ShutdownWhen};
 use ups_gui_core::i18n::{self, t};
 use ups_gui_core::launch::Requests;
 use ups_gui_core::nut::Level;
@@ -99,8 +99,8 @@ pub mod qobject {
         #[qinvokable]
         fn t(self: &Monitor, key: &QString) -> QString;
 
-        /// A saved setting as text: host, port, ups, interval, notify, warn_runtime, icon, model,
-        /// advanced, autostart, local.
+        /// A saved setting as text: host, port, ups, interval, notify, warn_runtime, shutdown,
+        /// shutdown_charge, icon, model, advanced, autostart, local.
         #[qinvokable]
         fn setting(self: &Monitor, name: &QString) -> QString;
 
@@ -143,6 +143,8 @@ pub mod qobject {
             interval: i32,
             notify: bool,
             warn_runtime: i32,
+            shutdown: &QString,
+            shutdown_charge: i32,
             autostart: bool,
             icon: &QString,
             model: &QString,
@@ -334,6 +336,10 @@ impl qobject::Monitor {
             "notify" => saved.notify.to_string(),
             "warn_runtime" => saved.warn_runtime.min(config::MAX_WARN_RUNTIME).to_string(),
             "max_warn_runtime" => config::MAX_WARN_RUNTIME.to_string(),
+            "shutdown" => saved.shutdown.name().to_string(),
+            "shutdown_charge" => saved.shutdown_charge.to_string(),
+            "min_shutdown_charge" => config::SHUTDOWN_CHARGES.0.to_string(),
+            "max_shutdown_charge" => config::SHUTDOWN_CHARGES.1.to_string(),
             "icon" => saved.icon.name().to_string(),
             "model" => saved.model.clone(),
             "autostart" => config::autostart_enabled().to_string(),
@@ -417,6 +423,8 @@ impl qobject::Monitor {
         interval: i32,
         notify: bool,
         warn_runtime: i32,
+        shutdown: &QString,
+        shutdown_charge: i32,
         autostart: bool,
         icon: &QString,
         model: &QString,
@@ -429,6 +437,8 @@ impl qobject::Monitor {
             interval: u64::try_from(interval).unwrap_or(0),
             notify,
             warn_runtime: u32::try_from(warn_runtime).unwrap_or(0),
+            shutdown: ShutdownWhen::from_name(&shutdown.to_string()),
+            shutdown_charge: u8::try_from(shutdown_charge).unwrap_or(0),
             icon: IconStyle::from_name(&icon.to_string()),
             model: model.to_string(),
             advanced,

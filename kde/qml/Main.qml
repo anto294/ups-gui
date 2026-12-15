@@ -870,6 +870,8 @@ Kirigami.ApplicationWindow {
 
             // The styles of the tray icon, as the settings file writes them and as they are shown.
             readonly property var iconStyles: ["auto", "light", "dark", "contrast"]
+            // When this computer shuts down in a blackout, in the order the list shows them.
+            readonly property var shutdowns: ["never", "charge", "fsd"]
             // The mode: the client of a server on the network, or this computer.
             property bool remote: monitor.setting("local") !== "true"
             // The model chosen; empty to let the models table tell it.
@@ -904,7 +906,7 @@ Kirigami.ApplicationWindow {
             }
 
             function save() {
-                failure = monitor.save(remote ? host.text : "localhost", port.value, chosenUps, interval.value, notify.checked, warnRuntime.value, autostart.checked, iconStyles[iconStyle.currentIndex], chosenModel, advanced);
+                failure = monitor.save(remote ? host.text : "localhost", port.value, chosenUps, interval.value, notify.checked, warnRuntime.value, shutdowns[shutdown.currentIndex], shutdownCharge.value, autostart.checked, iconStyles[iconStyle.currentIndex], chosenModel, advanced);
                 if (failure === "") {
                     root.pageStack.layers.pop();
                 }
@@ -1077,6 +1079,47 @@ Kirigami.ApplicationWindow {
                         Layout.fillWidth: true
                         visible: settings.advanced
                         placeholderText: monitor.t("settings.model_search")
+                    }
+
+                    Kirigami.Separator {
+                        Kirigami.FormData.isSection: true
+                    }
+
+                    ColumnLayout {
+                        Kirigami.FormData.label: monitor.t("settings.shutdown") + ":"
+                        Kirigami.FormData.buddyFor: shutdown
+                        Layout.fillWidth: true
+
+                        QQC2.ComboBox {
+                            id: shutdown
+
+                            Layout.fillWidth: true
+                            model: [monitor.t("settings.shutdown_never"), monitor.t("settings.shutdown_charge"), monitor.t("settings.shutdown_fsd")]
+                            Component.onCompleted: currentIndex = Math.max(0, settings.shutdowns.indexOf(monitor.setting("shutdown")))
+                        }
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: shutdown.currentIndex > 0
+                            text: shutdown.currentIndex === 2 ? monitor.t("settings.shutdown_fsd_note") : monitor.t("settings.shutdown_charge_note")
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.7
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    QQC2.SpinBox {
+                        id: shutdownCharge
+
+                        Kirigami.FormData.label: monitor.t("settings.shutdown_level") + ":"
+                        visible: settings.shutdowns[shutdown.currentIndex] === "charge"
+                        from: parseInt(monitor.setting("min_shutdown_charge"))
+                        to: parseInt(monitor.setting("max_shutdown_charge"))
+                        stepSize: 5
+                        editable: true
+                        value: parseInt(monitor.setting("shutdown_charge"))
+                        textFromValue: value => value + " %"
+                        valueFromText: text => parseInt(text) || 30
                     }
 
                     Kirigami.Separator {

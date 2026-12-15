@@ -1,24 +1,23 @@
 //! ups-gui: a monitor for a UPS managed by NUT. This is its resident program: the system tray
-//! icon, the periodic readings and the notifications.
+//! icon, the periodic readings, the notifications, and the shutdown of this computer in a
+//! blackout when the settings ask for it.
 //!
 //! The window is another program, one per family of desktops (ups-gui-kde, ups-gui-gnome), that
 //! the icon starts on request: none of the toolkits of a window is loaded here.
 
 mod icon;
 mod notify;
+mod power;
 mod theme;
 mod tray;
 
 use std::process::ExitCode;
 
 use ups_gui_core::i18n::{t, tf};
-use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, samples};
+use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, samples, shutdown};
 
 /// The options of the command line.
 const OPTIONS: [&str; 6] = ["--hidden", "--window", "-h", "--help", "-V", "--version"];
-
-/// The lock of the resident process: one per session.
-const TRAY_LOCK: &str = "ups-gui-tray.lock";
 
 // ---------------------------
 //   main
@@ -50,7 +49,7 @@ fn main() -> ExitCode {
     }
 
     // One resident process per session. When there is one already, this start only opens the window.
-    match config::lock(TRAY_LOCK) {
+    match config::lock(config::TRAY_LOCK) {
         Some(_lock) => {
             if let Err(e) = tray::run((!hidden).then_some(page)) {
                 eprintln!("ups-gui: {e}");

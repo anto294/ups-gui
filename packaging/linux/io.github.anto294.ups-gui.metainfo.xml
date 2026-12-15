@@ -28,16 +28,18 @@
       <li xml:lang="it">Un'interfaccia semplice con l'essenziale in parole chiare, e una avanzata con tutti i valori</li>
       <li>A built-in table of UPS models, to name a UPS that does not name itself and estimate its load and runtime</li>
       <li xml:lang="it">Una tabella di modelli di UPS, per dare un nome a un UPS che non lo riporta e stimarne carico e autonomia</li>
+      <li>The shutdown of the computer in a blackout, if you ask for it: at a charge of the battery, or when NUT orders it</li>
+      <li xml:lang="it">Lo spegnimento del computer durante un blackout, se lo chiedi: a una percentuale di batteria, o quando lo ordina NUT</li>
       <li>English and Italian</li>
       <li xml:lang="it">Inglese e italiano</li>
     </ul>
     <p>
-      It only reads and notifies: it never commands the UPS, and shutting the
-      computer down when the battery runs out stays the work of NUT.
+      It never commands the UPS. Shutting the computer down is left to NUT,
+      unless the settings ask for it.
     </p>
     <p xml:lang="it">
-      Legge e notifica soltanto: non comanda mai l'UPS, e lo spegnimento del
-      computer a batteria scarica resta compito di NUT.
+      Non comanda mai l'UPS. Lo spegnimento del computer è lasciato a NUT, se le
+      impostazioni non chiedono altro.
     </p>
   </description>
   <launchable type="desktop-id">io.github.anto294.ups-gui.desktop</launchable>
