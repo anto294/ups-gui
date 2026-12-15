@@ -15,10 +15,10 @@ mod trial;
 use std::process::ExitCode;
 
 use ups_gui_core::i18n::{t, tf};
-use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, samples, shutdown};
+use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, samples, shutdown, upsmon};
 
 /// The options of the command line.
-const OPTIONS: [&str; 6] = ["--hidden", "--window", "-h", "--help", "-V", "--version"];
+const OPTIONS: [&str; 7] = ["--hidden", "--window", upsmon::OPTION, "-h", "--help", "-V", "--version"];
 
 // ---------------------------
 //   main
@@ -43,6 +43,9 @@ fn main() -> ExitCode {
         println!("ups-gui {}", ups_gui_core::VERSION);
         return ExitCode::SUCCESS;
     }
+    if has(upsmon::OPTION) {
+        return upsmon_setup();
+    }
     let hidden = has("--hidden");
 
     if has("--window") {
@@ -61,6 +64,23 @@ fn main() -> ExitCode {
         }
         None if hidden => ExitCode::SUCCESS,
         None => run_window(page),
+    }
+}
+
+// ---------------------------
+//   upsmon_setup
+// ---------------------------
+/// Writes the script that sets upsmon up, to be piped to a shell: on an error, nothing.
+fn upsmon_setup() -> ExitCode {
+    match config::Config::read().and_then(|cfg| upsmon::script(&cfg)) {
+        Ok(script) => {
+            print!("{script}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("ups-gui: {e}");
+            ExitCode::FAILURE
+        }
     }
 }
 

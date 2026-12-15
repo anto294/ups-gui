@@ -84,6 +84,7 @@ The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` an
 ups-gui            the tray icon, and the window
 ups-gui --hidden   the tray icon only (what the start at login runs)
 ups-gui --window   the window only
+ups-gui --upsmon-setup    write the script that sets upsmon up, see below
 ups-gui --page=settings   the window on a page: overview, details, history, graphs, settings or about
 ```
 
@@ -129,9 +130,20 @@ Try it first: a button in the settings gives the notice, counts down and asks th
 
 What it cannot do:
 
-- It works while the tray icon runs, so in an open session. Choosing a shutdown in the settings turns the start at login on, and the window warns when it is off.
+- It works while the tray icon runs, so in an open session: for the rest there is `upsmon`, [as below](#shutdown-with-no-one-logged-in). Choosing a shutdown in the settings turns the start at login on, and the window warns when it is off.
 - The system (logind) must let the session turn the computer off without a password. It does on a desktop with one user logged in; with another user logged in it asks for one, and the shutdown fails and is tried again. The window warns of it.
 - A charge the driver only guesses from the voltage of the battery can drop all at once when the power goes: for such a UPS give the driver its runtimes, as below, before choosing a charge or a runtime, or choose a time on battery.
+
+### Shutdown with no one logged in
+
+For that there is `upsmon`, and ups-gui can set it up for the UPS plugged into this computer, at the charge (`shutdown_charge`) or the runtime (`shutdown = "runtime"`) of its settings:
+
+```sh
+ups-gui --upsmon-setup              # shows the script, to read it
+ups-gui --upsmon-setup | sudo sh    # runs it
+```
+
+The script tells the driver when the battery counts as almost empty (`ignorelb` and the limit, in `ups.conf`), gives `upsmon` a user with a password of its own in `upsd.users`, has it watch the UPS in `upsmon.conf`, and starts it as a service. It keeps a copy of each file it changes, named `*.before-ups-gui`, and can be run again after the limit changes. It stops without touching anything when `upsmon` already watches another UPS. `upsmon` then shuts the computer down with no notice to stop it, and does not hibernate it; set `shutdown` to `never` afterwards, since one of the two is enough.
 
 ### Runtime and time to a full charge
 

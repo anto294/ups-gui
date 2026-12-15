@@ -1219,6 +1219,51 @@ Kirigami.ApplicationWindow {
                         }
                     }
 
+                    // The other way: NUT's own service, set up by a command the user runs.
+                    ColumnLayout {
+                        Kirigami.FormData.label: monitor.t("upsmon.title") + ":"
+                        Layout.fillWidth: true
+                        visible: settings.advanced && !settings.remote
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            QQC2.TextField {
+                                id: upsmonCommand
+
+                                Layout.fillWidth: true
+                                readOnly: true
+                                text: monitor.setting("upsmon_command")
+                                font: Kirigami.Theme.fixedWidthFont
+                            }
+
+                            QQC2.Button {
+                                icon.name: "edit-copy"
+                                text: monitor.t("upsmon.copy")
+                                display: QQC2.AbstractButton.IconOnly
+                                onClicked: {
+                                    upsmonCommand.selectAll();
+                                    upsmonCommand.copy();
+                                    upsmonNote.text = monitor.t("upsmon.copied");
+                                }
+
+                                QQC2.ToolTip.text: text
+                                QQC2.ToolTip.visible: hovered
+                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            }
+                        }
+
+                        QQC2.Label {
+                            id: upsmonNote
+
+                            Layout.fillWidth: true
+                            text: monitor.t("upsmon.note")
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.7
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
                     Kirigami.Separator {
                         Kirigami.FormData.isSection: true
                     }

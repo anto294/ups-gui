@@ -47,6 +47,13 @@ Start the tray icon only, without opening the window. This is what the start at 
 .B \-\-window
 Open the window only.
 .TP
+.B \-\-upsmon\-setup
+Write to the standard output a shell script that sets
+.BR upsmon (8)
+up to shut this computer down in a blackout, with no one logged in too, for the UPS and the limit of the settings.
+To run it:
+.B "ups-gui \-\-upsmon\-setup | sudo sh"
+.TP
 .BI \-\-page= page
 Open the window on a page:
 .BR overview ", " details ", " history ", " graphs ", " settings " or " about .
@@ -65,7 +72,7 @@ The windows take
 Done.
 .TP
 .B 1
-The window could not open, or none is installed.
+The window could not open, or none is installed; or upsmon cannot be set up from here.
 .TP
 .B 2
 An option is not known.

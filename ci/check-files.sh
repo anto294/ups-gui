@@ -9,6 +9,8 @@ apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
   shellcheck python3 desktop-file-utils appstream libxml2-utils mandoc
 
 shellcheck ci/*.sh scripts/*.sh
+# Its values are put in by ups-gui.
+shellcheck -e SC2154 core/src/upsmon-setup.sh
 python3 - scripts/*.py <<'PY'
 import ast, sys
 for path in sys.argv[1:]:

@@ -18,6 +18,7 @@ use ups_gui_core::i18n::{t, tf};
 use ups_gui_core::launch::{self, Requests};
 use ups_gui_core::nut::Level;
 use ups_gui_core::samples::{self, Chart, Measure};
+use ups_gui_core::upsmon;
 use ups_gui_core::view::{self, View};
 use ups_gui_core::{db, AUTHOR, COPYRIGHT, HOMEPAGE, VERSION};
 
@@ -465,6 +466,36 @@ fn combo(title: &str, texts: &[&str], selected: usize) -> adw::ComboRow {
         .model(&gtk::StringList::new(texts))
         .selected(u32::try_from(selected).unwrap_or(0))
         .build()
+}
+
+/// The other way to shut down, NUT's own service: the command that sets it up, with a button that
+/// copies it.
+fn upsmon_group() -> adw::PreferencesGroup {
+    let copy = gtk::Button::builder()
+        .icon_name("edit-copy-symbolic")
+        .tooltip_text(t("upsmon.copy"))
+        .valign(gtk::Align::Center)
+        .css_classes(["flat"])
+        .build();
+    let row = adw::ActionRow::builder()
+        .title(upsmon::COMMAND)
+        .css_classes(["monospace"])
+        .activatable_widget(&copy)
+        .build();
+    row.add_suffix(&copy);
+    let copied = row.downgrade();
+    copy.connect_clicked(move |button| {
+        button.clipboard().set_text(upsmon::COMMAND);
+        if let Some(row) = copied.upgrade() {
+            row.set_subtitle(t("upsmon.copied"));
+        }
+    });
+    let group = adw::PreferencesGroup::builder()
+        .title(t("upsmon.title"))
+        .description(t("upsmon.note"))
+        .build();
+    group.add(&row);
+    group
 }
 
 /// The battery icons of the desktop theme for a charge and a state, the best first: the one of
@@ -1238,6 +1269,15 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     shutdown_group.add(&shutdown_action);
     shutdown_group.add(&try_row);
     page.add(&shutdown_group);
+    let service = upsmon_group();
+    // The command is for the NUT of this computer.
+    client
+        .bind_property("active", &service, "sensitive")
+        .invert_boolean()
+        .sync_create()
+        .build();
+    page.add(&service);
+    advanced_only.push(service.upcast());
 
     // The readings and the tray icon.
     let interval = adw::SpinRow::with_range(1.0, 300.0, 1.0);

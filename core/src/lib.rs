@@ -17,6 +17,7 @@ pub mod launch;
 pub mod nut;
 pub mod samples;
 pub mod shutdown;
+pub mod upsmon;
 pub mod view;
 
 /// The version of ups-gui.

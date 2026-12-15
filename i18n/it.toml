@@ -19,6 +19,8 @@ Uso: ups-gui [OPZIONI]
 
   --hidden     avvia solo l'icona di sistema, senza aprire la finestra
   --window     apre solo la finestra (quello che avvia l'icona di sistema)
+  --upsmon-setup  scrive uno script che prepara upsmon, il servizio di NUT, a spegnere questo
+               computer anche senza nessuno collegato: ups-gui --upsmon-setup | sudo sh
   --page=PAGE  apre la finestra su una pagina: overview, details, history, graphs, settings o about
   -h, --help   mostra questo aiuto
   -V, --version"""
@@ -261,6 +263,23 @@ no_charge = "Questo UPS non riporta la carica: il computer si spegnerà solo qua
 no_runtime = "Questo UPS non riporta l'autonomia: il computer si spegnerà solo quando l'UPS dirà che la batteria è quasi scarica."
 no_hibernation = "Questo computer non può andare in ibernazione senza password, o non ha spazio sul disco per farlo: in un blackout si spegnerà."
 no_hibernate = "Questo computer non è andato in ibernazione, e si spegne: {0}"
+
+[upsmon]
+title = "Senza nessuno collegato"
+note = "upsmon, la parte di NUT che gira come servizio, può spegnere questo computer anche senza una sessione aperta. Questo comando lo prepara per questo UPS, alla percentuale o all'autonomia salvata qui; dei file di NUT tiene una copia. Senza \"| sudo sh\" mostra soltanto che cosa farebbe. Poi imposta qui lo spegnimento su Mai: ne basta uno."
+copy = "Copia il comando"
+copied = "Copiato: incollalo in un terminale."
+not_local = "NUT è su {0}: upsmon si prepara prima lì, poi su questo computer con un utente di quel server."
+odd_name = "Il nome dell'UPS, \"{0}\", ha caratteri che non si possono mettere in uno script: prepara upsmon a mano."
+no_charge = "Questo UPS non riporta la carica: upsmon non saprebbe mai quando spegnere. Preparalo a mano, per la batteria quasi scarica."
+no_runtime = "Questo UPS non dà l'autonomia al suo driver: upsmon non saprebbe mai quando spegnere. Scegli invece una percentuale."
+root = "esegui questo script come root: ups-gui --upsmon-setup | sudo sh"
+missing = "non c'è: NUT è configurato su questo computer?"
+systemd = "questo script ha bisogno di systemd"
+others = "upsmon sorveglia già un altro UPS, e quella configurazione non si tocca:"
+not_yet = "i file sono scritti, ma upsmon non è ancora al lavoro. Guarda: journalctl -u nut-monitor -u nut-server"
+done = "upsmon è al lavoro: in un blackout spegne questo computer a {0}, anche senza nessuno collegato."
+undo = "per tornare indietro, rimetti le copie e riavvia NUT:"
 
 [trial]
 off_in = "Prova: in un blackout questo computer si spegnerebbe tra {0} secondi. Adesso no."

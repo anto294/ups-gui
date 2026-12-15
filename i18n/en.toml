@@ -20,6 +20,8 @@ Usage: ups-gui [OPTIONS]
 
   --hidden     start the tray icon only, without opening the window
   --window     open the window only (what the tray icon runs)
+  --upsmon-setup  write a script that sets upsmon, the service of NUT, up to shut this computer
+               down with no one logged in too: ups-gui --upsmon-setup | sudo sh
   --page=PAGE  open the window on a page: overview, details, history, graphs, settings or about
   -h, --help   show this help
   -V, --version"""
@@ -262,6 +264,23 @@ no_charge = "This UPS gives no charge: this computer will shut down only once th
 no_runtime = "This UPS gives no runtime: this computer will shut down only once the UPS says the battery is almost empty."
 no_hibernation = "This computer cannot hibernate without a password, or has no room on the disk for it: in a blackout it will shut down instead."
 no_hibernate = "This computer did not hibernate, and shuts down: {0}"
+
+[upsmon]
+title = "With no one logged in"
+note = "upsmon, the part of NUT that runs as a service, can shut this computer down even with no session open. This command sets it up for this UPS, at the charge or the runtime saved here; it keeps a copy of the files of NUT. Without \"| sudo sh\" it only shows what it would do. Then set the shutdown here to Never: one is enough."
+copy = "Copy the command"
+copied = "Copied: paste it in a terminal."
+not_local = "NUT is on {0}: upsmon is set up there first, then on this computer with a user of that server."
+odd_name = "The name of the UPS, \"{0}\", has characters that cannot be put in a script: set upsmon up by hand."
+no_charge = "This UPS gives no charge: upsmon would never know when to shut down at one. Set it up by hand, for the battery almost empty."
+no_runtime = "This UPS gives no runtime to its driver: upsmon would never know when to shut down at one. Choose a charge instead."
+root = "run this script as root: ups-gui --upsmon-setup | sudo sh"
+missing = "not there: is NUT set up on this computer?"
+systemd = "this script needs systemd"
+others = "upsmon already watches another UPS, and that setup is not touched:"
+not_yet = "the files are written, but upsmon is not at work yet. See: journalctl -u nut-monitor -u nut-server"
+done = "upsmon is at work: in a blackout it shuts this computer down at {0}, with no one logged in too."
+undo = "to undo, put the copies back and restart NUT:"
 
 [trial]
 off_in = "Trial: in a blackout this computer would shut down in {0} seconds. Now it does not."
