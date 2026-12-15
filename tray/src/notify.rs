@@ -11,7 +11,8 @@ use zbus::zvariant::Value;
 
 use crate::config::APP_ID;
 use crate::i18n::t;
-use crate::{power, tray};
+use crate::power::{self, Word};
+use crate::tray;
 
 /// The notification service: its name on the bus, its object and its interface.
 const SERVICE: (&str, &str, &str) = (
@@ -195,7 +196,7 @@ fn connect() -> zbus::Result<Connection> {
             // The lock is let go before the window is opened: opening may notify in turn.
             let ours = center().lock().is_ok_and(|center| center.ours.contains(&id));
             if ours && action == STOP_ACTION {
-                power::stop();
+                power::tell(Word::Stop);
             } else if ours && [DEFAULT_ACTION, OPEN_ACTION].contains(&action.as_str()) {
                 tray::open_window("");
             }

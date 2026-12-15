@@ -22,7 +22,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QList, QString, QStringList};
 use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen};
 use ups_gui_core::i18n::{self, t};
-use ups_gui_core::launch::Requests;
+use ups_gui_core::launch::{self, Requests};
 use ups_gui_core::nut::Level;
 use ups_gui_core::samples::{self, Measure};
 use ups_gui_core::view::{self, View};
@@ -129,6 +129,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "endLabel"]
         fn end_label(self: &Monitor, measure: &QString, value: f64) -> QString;
+
+        /// Asks the tray icon to try the shutdown, "poweroff" or "hibernate", without turning the
+        /// computer off: what to say of it.
+        #[qinvokable]
+        #[cxx_name = "tryShutdown"]
+        fn try_shutdown(self: &Monitor, action: &QString) -> QString;
 
         /// A fact for the page about the application: id, homepage, bugs, license, author or copyright.
         #[qinvokable]
@@ -346,6 +352,11 @@ impl qobject::Monitor {
     /// The models of the table whose name has every word given.
     fn search(&self, words: &QString) -> QStringList {
         list(&view::search(&words.to_string()))
+    }
+
+    /// Asks the tray icon to try the shutdown.
+    fn try_shutdown(&self, action: &QString) -> QString {
+        QString::from(launch::try_shutdown(ShutdownAction::from_name(&action.to_string())))
     }
 
     /// The graph of a measure over the last minutes given, as numbers in a row.

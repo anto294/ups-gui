@@ -124,6 +124,8 @@ With `shutdown_action = "hibernate"` what is open is saved to the disk and comes
 
 A notice says it first: 30 seconds before at the limit chosen, 10 when the battery is almost empty, 5 on the order of NUT, since the UPS is about to cut its output. Its button, or the panel of the icon, stops the shutdown; a more pressing reason starts it again. With the UPS on mains power (no `OB`) the computer is never shut down: the power back calls the shutdown off, an order of NUT included. The notice is given even with the notifications turned off.
 
+Try it first: a button in the settings gives the notice, counts down and asks the system, as in a blackout, then says what would have happened. Nothing is turned off.
+
 What it cannot do:
 
 - It works while the tray icon runs, so in an open session. Choosing a shutdown in the settings turns the start at login on, and the window warns when it is off.

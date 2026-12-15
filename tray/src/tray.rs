@@ -16,10 +16,11 @@ use crate::icon;
 use crate::launch;
 use crate::notify;
 use crate::nut::{self, UpsData};
-use crate::power::{self, Stops, Wakes};
+use crate::power::{self, Wakes, Word, Words};
 use crate::samples;
 use crate::shutdown::{Keeper, Step};
 use crate::theme::Scheme;
+use crate::trial::Trial;
 
 /// The sizes the icon is drawn at; the desktop picks the one that fits its panel.
 const ICON_SIZES: [i32; 4] = [22, 32, 48, 64];
@@ -38,7 +39,7 @@ struct UpsTray {
     advanced: bool,
     /// Whether this computer shuts down when the battery runs out: upsmon does it, or ups-gui.
     shutdown: bool,
-    /// Whether the countdown to the shutdown runs, which the panel can stop.
+    /// Whether the countdown to the shutdown runs, or that of a trial, which the panel can stop.
     counting: bool,
 }
 
@@ -137,7 +138,7 @@ impl ksni::Tray for UpsTray {
                 StandardItem {
                     label: t("shutdown.stop").into(),
                     icon_name: "dialog-cancel".into(),
-                    activate: Box::new(|_| power::stop()),
+                    activate: Box::new(|_| power::tell(Word::Stop)),
                     ..Default::default()
                 }
                 .into(),
@@ -229,7 +230,15 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let mut blackouts = history::Recorder::new();
     let mut readings = samples::Recorder::new();
     let mut keeper = Keeper::default();
-    let stops = Stops::new();
+    let mut trial: Option<Trial> = None;
+    let words = Words::new();
+    if let Some(requests) = launch::trials() {
+        requests.serve(|request| {
+            if let Some(action) = launch::trial_of(&request) {
+                power::tell(Word::Try(action));
+            }
+        });
+    }
     let mut wakes = Wakes::new();
     let started = Instant::now();
     let scheme = Scheme::new();
@@ -293,7 +302,11 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         }
         match keeper.observe(&result, &cfg, started.elapsed().as_secs()) {
             Step::Idle => {}
-            Step::Announce(notice) => notify::shutdown(&notice),
+            Step::Announce(notice) => {
+                // The real one takes the place of a trial.
+                trial = None;
+                notify::shutdown(&notice);
+            }
             Step::CalledOff => notify::alert(t("shutdown.called_off"), false, false),
             Step::Now { again } => {
                 // Asked to hibernate once, and still on: it shuts down.
@@ -308,6 +321,12 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 }
             }
         }
+        if let Some(tried) = trial.take_if(|trial| trial.is_over()) {
+            match tried.outcome() {
+                Ok(text) => notify::alert(&text, false, false),
+                Err(text) => notify::alert(&text, true, false),
+            }
+        }
         // The desktop reads the icon, the tooltip and the menu again at each update: only a
         // reading or a style that differs from the one shown is worth one.
         let next = UpsTray {
@@ -315,7 +334,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             style,
             advanced: cfg.advanced,
             shutdown: cfg.shutdown != ShutdownWhen::Never || nut::upsmon_running(),
-            counting: keeper.counting(),
+            counting: keeper.counting() || trial.is_some(),
         };
         if shown.as_ref() != Some(&next) {
             if handle.update(|tray| *tray = next.clone()).is_none() {
@@ -323,8 +342,16 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             }
             shown = Some(next);
         }
-        if stops.wait(Duration::from_secs(keeper.pause(&cfg))) && keeper.stop() {
-            notify::alert(t("shutdown.stopped"), false, false);
+        let pause = if trial.is_some() { 1 } else { keeper.pause(&cfg) };
+        match words.wait(Duration::from_secs(pause)) {
+            Some(Word::Stop) if trial.take().is_some() => notify::alert(t("trial.stopped"), false, false),
+            Some(Word::Stop) if keeper.stop() => notify::alert(t("shutdown.stopped"), false, false),
+            Some(Word::Try(action)) if !keeper.counting() => {
+                let (started, notice) = Trial::start(action);
+                trial = Some(started);
+                notify::shutdown(&notice);
+            }
+            _ => {}
         }
     }
 }

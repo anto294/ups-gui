@@ -1192,6 +1192,22 @@ Kirigami.ApplicationWindow {
                             opacity: 0.7
                             wrapMode: Text.WordWrap
                         }
+
+                        QQC2.Button {
+                            icon.name: "system-run"
+                            text: monitor.t("settings.shutdown_try")
+                            onClicked: trial.text = monitor.tryShutdown(settings.shutdownActions[shutdownAction.currentIndex])
+                        }
+
+                        QQC2.Label {
+                            id: trial
+
+                            Layout.fillWidth: true
+                            text: monitor.t("settings.shutdown_try_note")
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.7
+                            wrapMode: Text.WordWrap
+                        }
                     }
 
                     Kirigami.Separator {

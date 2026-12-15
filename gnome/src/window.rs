@@ -15,7 +15,7 @@ use futures_util::StreamExt;
 use gtk::{gio, glib};
 use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen, APP_ID, LOCAL_HOST};
 use ups_gui_core::i18n::{t, tf};
-use ups_gui_core::launch::Requests;
+use ups_gui_core::launch::{self, Requests};
 use ups_gui_core::nut::Level;
 use ups_gui_core::samples::{self, Chart, Measure};
 use ups_gui_core::view::{self, View};
@@ -1181,15 +1181,27 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
             .position(|action| *action == saved.shutdown_action)
             .unwrap_or(0),
     );
+    let try_button = gtk::Button::builder()
+        .label(t("settings.shutdown_try_button"))
+        .valign(gtk::Align::Center)
+        .build();
+    let try_row = adw::ActionRow::builder()
+        .title(t("settings.shutdown_try"))
+        .subtitle(t("settings.shutdown_try_note"))
+        .activatable_widget(&try_button)
+        .build();
+    try_row.add_suffix(&try_button);
     // Each limit is shown with the choice it is of, the way to turn off with any of them.
     let show_limits = {
         let (charge, runtime) = (shutdown_charge.clone(), shutdown_runtime.clone());
         let (time, action) = (shutdown_time.clone(), shutdown_action.clone());
+        let trial = try_row.clone();
         move |when: ShutdownWhen| {
             charge.set_visible(when == ShutdownWhen::Charge);
             runtime.set_visible(when == ShutdownWhen::Runtime);
             time.set_visible(when == ShutdownWhen::Time);
             action.set_visible(when != ShutdownWhen::Never);
+            trial.set_visible(when != ShutdownWhen::Never);
         }
     };
     show_limits(saved.shutdown);
@@ -1217,6 +1229,7 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     shutdown_group.add(&shutdown_runtime);
     shutdown_group.add(&shutdown_time);
     shutdown_group.add(&shutdown_action);
+    shutdown_group.add(&try_row);
     page.add(&shutdown_group);
 
     // The readings and the tray icon.
@@ -1347,6 +1360,8 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
         let minutes = row.value().round().max(0.0) as u32;
         change(&|cfg| cfg.shutdown_time = minutes);
     });
+    let action_row = shutdown_action.clone();
+    try_button.connect_clicked(move |_| try_row.set_subtitle(launch::try_shutdown(chosen_of(&action_row))));
     let (change, when_row) = (Rc::clone(&on), shutdown.clone());
     shutdown_action.connect_selected_notify(move |row| {
         let action = chosen_of(row);

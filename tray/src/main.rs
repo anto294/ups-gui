@@ -10,6 +10,7 @@ mod notify;
 mod power;
 mod theme;
 mod tray;
+mod trial;
 
 use std::process::ExitCode;
 

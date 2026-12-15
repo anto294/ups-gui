@@ -10,7 +10,7 @@ use std::process::{Command, ExitCode};
 use std::thread;
 use std::time::Duration;
 
-use crate::config;
+use crate::config::{self, ShutdownAction};
 use crate::i18n::{t, tf};
 
 /// The program of the tray icon and the notifications.
@@ -37,10 +37,16 @@ const WINDOW_LOCK: &str = "ups-gui-window.lock";
 /// The socket the window listens on: a later start asks it there to come forward.
 const WINDOW_SOCKET: &str = "ups-gui-window.sock";
 
-/// The longest request the window reads: the name of a page.
+/// The socket the tray icon listens on: the window asks it there to try the shutdown.
+const TRAY_SOCKET: &str = "ups-gui-tray.sock";
+
+/// What a request to try the shutdown starts with, before the name of the way to turn off.
+const TRIAL: &str = "try ";
+
+/// The longest request read: the name of a page, or of a trial.
 const MAX_REQUEST: u64 = 64;
 
-/// How long the window waits for a request to be written, once a connection is made.
+/// How long a request is waited for once a connection is made.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 // ---------------------------
@@ -110,20 +116,23 @@ pub fn page_of(arg: &str) -> Option<&str> {
 // ---------------------------
 //   Requests
 // ---------------------------
-/// What the window is asked by later starts of ups-gui: to come forward, on a page. The window
-/// that holds the lock listens; a start that finds the lock taken asks, and ends.
+/// What one program of ups-gui is asked by another of the session, a line at a time. The window
+/// that holds the lock is asked by later starts to come forward, on a page; the tray icon is asked
+/// by the window to try the shutdown.
 pub struct Requests {
     /// The socket, in the folder of the session.
     listener: UnixListener,
+    /// Whether a line is a request there is: the others are dropped.
+    known: fn(&str) -> bool,
 }
 
 // ---------------------------
 //   Requests impl
 // ---------------------------
 impl Requests {
-    /// Starts listening at a path. The window holds the lock: a socket left there is of a
-    /// window that is gone, and is replaced.
-    fn bind(path: &Path) -> io::Result<Self> {
+    /// Starts listening at a path. The program holds its lock: a socket left there is of one that
+    /// is gone, and is replaced.
+    fn bind(path: &Path, known: fn(&str) -> bool) -> io::Result<Self> {
         match fs::remove_file(path) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
             _ => {}
@@ -131,36 +140,66 @@ impl Requests {
         let listener = UnixListener::bind(path)?;
         // The user's own: the folder of the session is, but its stand-in, the temporary one, is not.
         fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
-        Ok(Self { listener })
+        Ok(Self { listener, known })
     }
 
-    /// Hands each page asked for to `show`, from a thread of its own, for as long as the
-    /// program runs. An empty page asks only for the window to come forward.
-    pub fn serve(self, show: impl Fn(String) + Send + 'static) {
+    /// Hands each request to `take`, from a thread of its own, for as long as the program runs. To
+    /// the window it is the name of a page, or nothing only to come forward.
+    pub fn serve(self, take: impl Fn(String) + Send + 'static) {
         thread::spawn(move || {
             for stream in self.listener.incoming().flatten() {
-                if let Some(page) = read_request(&stream) {
-                    show(page);
+                if let Some(request) = read_request(&stream).filter(|line| (self.known)(line)) {
+                    take(request);
                 }
             }
         });
     }
 }
 
-/// The page one connection asks for; None for anything that is not a page, or the empty line.
+/// The line one connection sends; None when none comes.
 fn read_request(stream: &UnixStream) -> Option<String> {
     stream.set_read_timeout(Some(REQUEST_TIMEOUT)).ok()?;
     let mut line = String::new();
     BufReader::new(stream.take(MAX_REQUEST)).read_line(&mut line).ok()?;
-    let page = line.trim();
-    (page.is_empty() || PAGES.contains(&page)).then(|| page.to_string())
+    Some(line.trim().to_string())
 }
 
-/// Asks the window listening at a path to come forward on a page; false when none answers.
-fn ask(path: &Path, page: &str) -> bool {
+/// Whether a line asks for a page, or with nothing in it only for the window to come forward.
+fn is_page(line: &str) -> bool {
+    line.is_empty() || PAGES.contains(&line)
+}
+
+/// Sends a request to the program listening at a path; false when none answers.
+fn ask(path: &Path, request: &str) -> bool {
     UnixStream::connect(path)
-        .and_then(|mut stream| stream.write_all(format!("{page}\n").as_bytes()))
+        .and_then(|mut stream| stream.write_all(format!("{request}\n").as_bytes()))
         .is_ok()
+}
+
+// ---------------------------
+//   The trial of the shutdown
+// ---------------------------
+/// The requests to try the shutdown, for the tray icon, which holds its lock; None when they
+/// cannot be listened for.
+pub fn trials() -> Option<Requests> {
+    Requests::bind(&config::runtime_dir().join(TRAY_SOCKET), |line| trial_of(line).is_some()).ok()
+}
+
+/// How the computer is to turn off in the trial a request asks for.
+pub fn trial_of(request: &str) -> Option<ShutdownAction> {
+    let name = request.strip_prefix(TRIAL)?;
+    ShutdownAction::ALL.into_iter().find(|action| action.name() == name)
+}
+
+/// Asks the tray icon to try the shutdown, without turning the computer off. What comes of it is
+/// said in words: to look at the notice, or that the icon does not run.
+pub fn try_shutdown(action: ShutdownAction) -> &'static str {
+    let socket = config::runtime_dir().join(TRAY_SOCKET);
+    if ask(&socket, &format!("{TRIAL}{}", action.name())) {
+        t("trial.started")
+    } else {
+        t("trial.no_icon")
+    }
 }
 
 // ---------------------------
@@ -198,7 +237,7 @@ pub fn window_main(program: &str, run: impl FnOnce(&str, Option<Requests>) -> Re
         }
         return ExitCode::SUCCESS;
     };
-    match run(page, Requests::bind(&socket).ok()) {
+    match run(page, Requests::bind(&socket, is_page).ok()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("{program}: {e}");
@@ -246,7 +285,9 @@ mod tests {
         // A socket left by a window that is gone does not stand in the way.
         std::fs::write(&socket, "").unwrap();
         let (seen, pages) = std::sync::mpsc::channel();
-        Requests::bind(&socket).unwrap().serve(move |page| seen.send(page).unwrap());
+        Requests::bind(&socket, is_page)
+            .unwrap()
+            .serve(move |page| seen.send(page).unwrap());
         assert!(ask(&socket, "settings"));
         assert!(ask(&socket, "nowhere"));
         assert!(ask(&socket, ""));
@@ -255,6 +296,15 @@ mod tests {
         // What is not a page is dropped: the next one is the empty request, to come forward.
         assert_eq!(pages.recv_timeout(wait).as_deref(), Ok(""));
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_trial_is_asked_for_by_the_way_to_turn_off() {
+        assert_eq!(trial_of("try poweroff"), Some(ShutdownAction::PowerOff));
+        assert_eq!(trial_of("try hibernate"), Some(ShutdownAction::Hibernate));
+        assert_eq!(trial_of("try reboot"), None);
+        assert_eq!(trial_of("poweroff"), None);
+        assert_eq!(trial_of(""), None);
     }
 
     #[test]
