@@ -123,6 +123,8 @@ back = "Communication with the UPS restored"
 unprotected = "The UPS is not protecting your devices: {0}"
 protected = "The UPS protects your devices again"
 runtime_low = "About {0} of battery left"
+replace_battery = "The UPS says its battery is to be replaced: in a blackout it may not last."
+overload = "The UPS has too much load: in a blackout it may turn off at once. Unplug something from it."
 open = "Open"
 
 [window]

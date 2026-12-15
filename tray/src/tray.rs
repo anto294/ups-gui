@@ -7,7 +7,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
 
-use crate::alerts::Alerts;
+use crate::alerts::{Alerts, Conditions};
 use crate::config::{Config, ShutdownWhen};
 use crate::db;
 use crate::history;
@@ -225,6 +225,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     }
 
     let mut alerts = Alerts::new();
+    let mut conditions = Conditions::default();
     let mut blackouts = history::Recorder::new();
     let mut readings = samples::Recorder::new();
     let mut keeper = Keeper::default();
@@ -273,6 +274,11 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         if let Some(alert) = alerts.observe(&result, cfg.warn_runtime) {
             if cfg.notify {
                 notify::alert(&alert.text, alert.critical, alert.lasting);
+            }
+        }
+        for alert in conditions.observe(&result) {
+            if cfg.notify {
+                notify::device(&alert.text, alert.critical);
             }
         }
         // After the notification of this turn: the notice of the shutdown takes its place.

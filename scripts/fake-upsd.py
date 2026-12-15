@@ -8,6 +8,7 @@ ups-gui at it in the settings (standalone, the port given here), then type a com
   ol | ob | lb          on mains power, on battery, on battery and almost empty
   fsd                   NUT orders every computer of the UPS to shut down
   bypass | off          the UPS protects nothing
+  rb | over             on mains power, with the battery to replace or too much load
   charge N              the charge of the battery, in percent
   runtime N             the runtime left, in seconds
   set NAME VALUE        any variable: set input.voltage 0
@@ -106,10 +107,10 @@ def play():
 def command(words):
     """Runs a command typed by the user; False to quit."""
     states = {"ol": "OL", "ob": "OB DISCHRG", "lb": "OB DISCHRG LB", "fsd": "FSD OB DISCHRG LB",
-              "bypass": "OL BYPASS", "off": "OFF"}
+              "bypass": "OL BYPASS", "off": "OFF", "rb": "OL RB", "over": "OL OVER"}
     match words:
         case [state] if state in states:
-            put(ups_status=states[state], input_voltage="230.0" if state in ("ol", "bypass") else "0.0")
+            put(ups_status=states[state], input_voltage="230.0" if state in ("ol", "bypass", "rb", "over") else "0.0")
         case ["charge", value]:
             put(battery_charge=value)
         case ["runtime", value]:
@@ -149,7 +150,7 @@ def main():
     STATE["name"] = args.name
     with Server(("127.0.0.1", args.port), Upsd) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        print(f"fake upsd on localhost:{args.port}, UPS \"{args.name}\". Commands: ol ob lb fsd bypass off,")
+        print(f"fake upsd on localhost:{args.port}, UPS \"{args.name}\". Commands: ol ob lb fsd bypass off rb over,")
         print("charge N, runtime N, set NAME VALUE, stale, driver, fresh, none, back, play, show, quit.")
         for line in sys.stdin:
             if not command(line.split()):

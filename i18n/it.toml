@@ -122,6 +122,8 @@ back = "Comunicazione con l'UPS ripristinata"
 unprotected = "L'UPS non sta proteggendo i dispositivi: {0}"
 protected = "L'UPS protegge di nuovo i dispositivi"
 runtime_low = "Restano circa {0} di batteria"
+replace_battery = "L'UPS segnala che la batteria è da sostituire: in un blackout potrebbe non reggere."
+overload = "L'UPS è sovraccarico: in un blackout potrebbe spegnersi subito. Stacca qualcosa dall'UPS."
 open = "Apri"
 
 [window]

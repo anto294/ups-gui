@@ -22,6 +22,54 @@ pub struct Alert {
 }
 
 // ---------------------------
+//   Conditions
+// ---------------------------
+/// Good readings in a row without an overload before a new one is told again: a load that swings
+/// around the limit is one overload, not many.
+const READINGS_BEFORE_AGAIN: u32 = 20;
+
+/// Tells what is wrong with the UPS itself, whatever the power does: a battery to replace, too
+/// much load. Apart from `Alerts`, so that neither hides the notice of a blackout.
+#[derive(Default)]
+pub struct Conditions {
+    /// Whether the battery to replace was told; once each time the program runs.
+    replace_told: bool,
+    /// Good readings left before an overload is told again; 0 when the next one is.
+    overload_wait: u32,
+}
+
+// ---------------------------
+//   Conditions impl
+// ---------------------------
+impl Conditions {
+    /// Takes a reading and gives the notifications it calls for.
+    pub fn observe(&mut self, result: &Result<UpsData, String>) -> Vec<Alert> {
+        let Ok(data) = result else { return Vec::new() };
+        let mut alerts = Vec::new();
+        let mut tell = |key: &'static str| {
+            alerts.push(Alert {
+                text: t(key).to_string(),
+                critical: true,
+                lasting: false,
+            });
+        };
+        if data.has_flag("RB") && !self.replace_told {
+            self.replace_told = true;
+            tell("notify.replace_battery");
+        }
+        if data.has_flag("OVER") {
+            if self.overload_wait == 0 {
+                tell("notify.overload");
+            }
+            self.overload_wait = READINGS_BEFORE_AGAIN;
+        } else {
+            self.overload_wait = self.overload_wait.saturating_sub(1);
+        }
+        alerts
+    }
+}
+
+// ---------------------------
 //   Alerts
 // ---------------------------
 /// Decides when to notify, from one reading to the next.
@@ -183,6 +231,26 @@ mod tests {
             .text
             .contains("Communication with the UPS restored"));
         assert!(n.observe(&data("OL"), 5).is_none());
+    }
+
+    #[test]
+    fn a_battery_to_replace_and_an_overload_are_told_once_each() {
+        let mut c = Conditions::default();
+        assert_eq!(c.observe(&data("OL")), []);
+        let both = c.observe(&data("OL RB OVER"));
+        assert!(
+            both[0].text.contains("battery") && both[1].text.contains("too much load"),
+            "{both:?}"
+        );
+        assert_eq!(c.observe(&data("OB RB OVER")), []);
+        // The load swings around the limit: it is the same overload.
+        assert_eq!(c.observe(&data("OL RB")), []);
+        assert_eq!(c.observe(&data("OL RB OVER")), []);
+        assert_eq!(c.observe(&Err("no answer".into())), []);
+        for _ in 0..READINGS_BEFORE_AGAIN {
+            assert_eq!(c.observe(&data("OL RB")), []);
+        }
+        assert_eq!(c.observe(&data("OL OVER")).len(), 1);
     }
 
     #[test]

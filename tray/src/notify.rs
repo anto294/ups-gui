@@ -66,10 +66,22 @@ fn center() -> &'static Mutex<Center> {
 enum About {
     /// The program itself.
     Program,
+    /// The UPS itself, not the power: it opens the window, and takes the place of no other.
+    Device,
     /// The power: it takes the place of the lasting one, and opens the window.
     Power,
     /// The computer, about to turn off: as `Power`, with the button that leaves it on.
     Shutdown,
+}
+
+// ---------------------------
+//   About impl
+// ---------------------------
+impl About {
+    /// Whether it is of the series about the power, each of which takes the place of the one before.
+    fn is_power(self) -> bool {
+        matches!(self, Self::Power | Self::Shutdown)
+    }
 }
 
 // ---------------------------
@@ -88,7 +100,7 @@ struct Note<'a> {
 }
 
 // ---------------------------
-//   alert, shutdown, message
+//   alert, device, shutdown, message
 // ---------------------------
 /// Notifies what the UPS did. A lasting notification stays on screen until the next one about
 /// the power takes its place: the end of a blackout replaces its beginning.
@@ -98,6 +110,16 @@ pub fn alert(text: &str, critical: bool, lasting: bool) {
         critical,
         lasting,
         about: About::Power,
+    });
+}
+
+/// Notifies what is wrong with the UPS itself. It stands beside the notice of a blackout.
+pub fn device(text: &str, critical: bool) {
+    send(&Note {
+        text,
+        critical,
+        lasting: false,
+        about: About::Device,
     });
 }
 
@@ -141,14 +163,14 @@ fn send(note: &Note) {
             }
         },
     };
-    let replaces = if note.about == About::Program { 0 } else { center.lasting };
+    let replaces = if note.about.is_power() { center.lasting } else { 0 };
     match notify(&conn, note, replaces) {
         Ok(id) => {
             if center.ours.len() == REMEMBERED {
                 center.ours.pop_front();
             }
             center.ours.push_back(id);
-            if note.about != About::Program {
+            if note.about.is_power() {
                 center.lasting = if note.lasting { id } else { 0 };
             }
         }
@@ -190,7 +212,7 @@ fn notify(conn: &Connection, note: &Note, replaces: u32) -> zbus::Result<u32> {
     let open = t("notify.open");
     let actions: Vec<&str> = match note.about {
         About::Program => Vec::new(),
-        About::Power => vec![DEFAULT_ACTION, open, OPEN_ACTION, open],
+        About::Power | About::Device => vec![DEFAULT_ACTION, open, OPEN_ACTION, open],
         About::Shutdown => vec![DEFAULT_ACTION, open, STOP_ACTION, t("shutdown.stop")],
     };
     let mut hints: HashMap<&str, Value> = HashMap::new();
