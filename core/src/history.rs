@@ -370,7 +370,8 @@ mod tests {
         assert!(!r.note(&Err("no answer".into()), 1150));
         assert!(r.note(&data("OB LB", "64"), 1200));
         assert_eq!(r.blackouts[0].text(), "Ongoing, for 3 min · battery down to 64 %");
-        assert!(r.note(&data("OL CHRG", "66"), 1730));
+        // Back on mains power, the battery still below its limit.
+        assert!(r.note(&data("OL CHRG LB", "66"), 1730));
         assert!(!r.note(&data("OL CHRG", "67"), 1740));
         assert_eq!(
             r.blackouts,

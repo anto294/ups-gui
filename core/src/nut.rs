@@ -144,7 +144,9 @@ impl UpsData {
 
     /// What the power is doing.
     pub fn level(&self) -> Level {
-        if self.has_flag("LB") || self.has_flag("FSD") {
+        // With the power back both may stand for long: the battery is below its limit until it is
+        // charged again, and upsd keeps the order until it is started again.
+        if (self.has_flag("LB") || self.has_flag("FSD")) && !self.has_flag("OL") {
             Level::LowBattery
         } else if self.has_flag("OB") {
             Level::OnBattery
@@ -689,6 +691,10 @@ mod tests {
         d.vars.insert("battery.runtime".into(), "3900".into());
         assert_eq!(d.level(), Level::Online);
         assert_eq!(d.summary(), "On line, charging · 87% · 1 h 05 min");
+        for back in ["OL CHRG LB", "FSD OL CHRG"] {
+            d.vars.insert("ups.status".into(), back.into());
+            assert_eq!(d.level(), Level::Online, "{back}");
+        }
         d.vars.insert("ups.status".into(), "OB LB".into());
         assert_eq!(d.level(), Level::LowBattery);
         assert_eq!(d.model(), "u");
