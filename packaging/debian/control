@@ -1,0 +1,85 @@
+Source: ups-gui
+Section: utils
+Priority: optional
+Maintainer: anto294 <10341813+anto294@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cargo (>= 1.81),
+ rustc (>= 1.81),
+ lld,
+ pkgconf,
+ qt6-base-dev,
+ qt6-declarative-dev,
+ qt6-declarative-dev-tools,
+ libgtk-4-dev (>= 4.12),
+ libadwaita-1-dev (>= 1.5),
+ desktop-file-utils,
+ appstream,
+Standards-Version: 4.7.2
+Homepage: https://github.com/anto294/ups-gui
+Vcs-Browser: https://github.com/anto294/ups-gui
+Vcs-Git: https://github.com/anto294/ups-gui.git
+Rules-Requires-Root: no
+
+Package: ups-gui
+Architecture: linux-any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ hicolor-icon-theme,
+Recommends:
+ ups-gui-kde | ups-gui-gnome,
+Suggests:
+ nut-server,
+ nut-client,
+ gnome-shell-extension-appindicator,
+Description: monitor a UPS managed by NUT from the system tray
+ ups-gui watches a UPS managed by Network UPS Tools, on this computer or on
+ a NUT server of the network. An icon in the system tray shows the charge
+ and the state, notifications tell when the power goes and comes back, and
+ the blackouts are kept in a history.
+ .
+ It only reads and notifies: it never commands the UPS, and shutting the
+ computer down when the battery runs out stays the work of upsmon.
+ .
+ This package has the tray icon and the notifications. The window is in
+ ups-gui-kde, for KDE Plasma and LXQt, or ups-gui-gnome, for GNOME and the
+ other desktops. On GNOME the icon needs the AppIndicator extension; without
+ it the notifications and the window remain.
+
+Package: ups-gui-kde
+Architecture: linux-any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ ups-gui (= ${binary:Version}),
+ qml6-module-org-kde-desktop,
+ qml6-module-org-kde-kirigami,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-layouts,
+ qt6-svg-plugins,
+Recommends:
+ breeze-icon-theme,
+ qt6-wayland,
+Description: monitor a UPS managed by NUT - window for KDE Plasma
+ ups-gui watches a UPS managed by Network UPS Tools, from the system tray.
+ .
+ This package has its window for KDE Plasma and LXQt, made with Kirigami:
+ an overview, every variable of the UPS, the history of the blackouts,
+ graphs and the settings.
+
+Package: ups-gui-gnome
+Architecture: linux-any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ ups-gui (= ${binary:Version}),
+ adwaita-icon-theme,
+ librsvg2-common,
+Description: monitor a UPS managed by NUT - window for GNOME
+ ups-gui watches a UPS managed by Network UPS Tools, from the system tray.
+ .
+ This package has its window for GNOME and the other GTK desktops, made
+ with libadwaita: an overview, every variable of the UPS, the history of
+ the blackouts, graphs and the settings.

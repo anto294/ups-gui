@@ -1,0 +1,4 @@
+target/release/ups-gui usr/bin
+packaging/linux/io.github.anto294.ups-gui.desktop usr/share/applications
+packaging/linux/io.github.anto294.ups-gui.metainfo.xml usr/share/metainfo
+packaging/linux/io.github.anto294.ups-gui.svg usr/share/icons/hicolor/scalable/apps

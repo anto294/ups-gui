@@ -1,0 +1,75 @@
+# Maintainer: anto294 <10341813+anto294@users.noreply.github.com>
+#
+# Arch Linux packages of ups-gui: the tray icon, and one window per family of desktops. The
+# checksum is the one of the archive of the tagged version, to be filled in at each release.
+
+pkgbase=ups-gui
+pkgname=('ups-gui' 'ups-gui-kde' 'ups-gui-gnome')
+pkgver=0.1.0
+pkgrel=1
+arch=('x86_64' 'aarch64')
+url='https://github.com/anto294/ups-gui'
+license=('GPL-3.0-or-later' 'GPL-2.0-or-later' 'CC0-1.0')
+makedepends=('cargo' 'lld' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'kirigami' 'qqc2-desktop-style'
+             'gtk4' 'libadwaita')
+checkdepends=('desktop-file-utils' 'appstream')
+# The release profile strips the programs: there are no symbols for a debug package. The flags
+# of makepkg turn on an optimisation of C++ that the linker of Rust does not read.
+options=('!debug' '!lto')
+source=("$pkgbase-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgbase-$pkgver"
+  cargo fetch --locked
+}
+
+build() {
+  cd "$pkgbase-$pkgver"
+  cargo build --release --frozen
+}
+
+check() {
+  cd "$pkgbase-$pkgver"
+  cargo test --release --frozen -p ups-gui-core -p ups-gui
+  desktop-file-validate packaging/linux/io.github.anto294.ups-gui.desktop
+  appstreamcli validate --no-net packaging/linux/io.github.anto294.ups-gui.metainfo.xml
+}
+
+package_ups-gui() {
+  pkgdesc='Monitor a UPS managed by NUT: the system tray icon and the notifications'
+  depends=('glibc' 'libgcc' 'hicolor-icon-theme')
+  optdepends=('ups-gui-kde: the window for KDE Plasma and LXQt'
+              'ups-gui-gnome: the window for GNOME and the other desktops'
+              'nut: to manage a UPS connected to this computer'
+              'gnome-shell-extension-appindicator: the tray icon on GNOME')
+
+  cd "$pkgbase-$pkgver"
+  local id=io.github.anto294.ups-gui
+  install -Dm755 target/release/ups-gui -t "$pkgdir/usr/bin"
+  install -Dm644 "packaging/linux/$id.desktop" -t "$pkgdir/usr/share/applications"
+  install -Dm644 "packaging/linux/$id.metainfo.xml" -t "$pkgdir/usr/share/metainfo"
+  install -Dm644 "packaging/linux/$id.svg" -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+  install -Dm644 packaging/linux/ups-gui.1 -t "$pkgdir/usr/share/man/man1"
+}
+
+package_ups-gui-kde() {
+  pkgdesc='Monitor a UPS managed by NUT: the window for KDE Plasma'
+  depends=("ups-gui=$pkgver-$pkgrel" 'glibc' 'libgcc' 'libstdc++' 'qt6-base' 'qt6-declarative' 'qt6-svg'
+           'kirigami' 'qqc2-desktop-style')
+  optdepends=('breeze-icons: the icons of the window outside KDE Plasma'
+              'qt6-wayland: native Wayland window')
+
+  cd "$pkgbase-$pkgver"
+  install -Dm755 target/release/ups-gui-kde -t "$pkgdir/usr/bin"
+  install -Dm644 packaging/linux/ups-gui-kde.1 -t "$pkgdir/usr/share/man/man1"
+}
+
+package_ups-gui-gnome() {
+  pkgdesc='Monitor a UPS managed by NUT: the window for GNOME'
+  depends=("ups-gui=$pkgver-$pkgrel" 'glibc' 'libgcc' 'glib2' 'gtk4' 'libadwaita' 'cairo')
+
+  cd "$pkgbase-$pkgver"
+  install -Dm755 target/release/ups-gui-gnome -t "$pkgdir/usr/bin"
+  install -Dm644 packaging/linux/ups-gui-gnome.1 -t "$pkgdir/usr/share/man/man1"
+}

@@ -5,6 +5,9 @@
 #   scripts/vm-build.sh dummy   sets up a fake UPS in the VM (the dummy-ups driver) for the trials
 #   scripts/vm-build.sh         copies the sources to the VM, runs the tests and builds
 #   scripts/vm-build.sh run     builds, then starts the app in the graphical session of the VM
+#   scripts/vm-build.sh deb     builds the Debian packages of the last commit in a container of the
+#                               VM, tries them in clean ones, and brings them to dist/
+#   scripts/vm-build.sh arch    the same for the Arch Linux packages
 #
 # SSH destination: the UPS_GUI_VM variable (user@ups-gui-vm, for example).
 # More SSH options: the UPS_GUI_SSH_OPTS variable ("-i ~/.ssh/key -o IdentitiesOnly=yes", for example).
@@ -12,6 +15,8 @@ set -euo pipefail
 
 VM="${UPS_GUI_VM:-ups-gui-vm}"
 REMOTE_DIR="ups-gui"
+# A copy apart for the packages: they are made of the last commit, so it has the repository too.
+PACKAGES_DIR="ups-gui-packages"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 read -r -a SSH_OPTS <<<"${UPS_GUI_SSH_OPTS:-}"
 SSH=(ssh "${SSH_OPTS[@]}")
@@ -66,8 +71,21 @@ build | run)
             export DBUS_SESSION_BUS_ADDRESS=unix:path=\$XDG_RUNTIME_DIR/bus; $REMOTE_DIR/target/release/ups-gui"
     fi
     ;;
+deb | arch)
+    if [ "$1" = deb ]; then
+        image=docker.io/library/debian:trixie build="ci/build-deb.sh debian13" end=_*.deb
+    else
+        image=docker.io/library/archlinux:latest build=ci/build-arch.sh end=-[0-9]*.pkg.tar.zst
+    fi
+    rsync -a --delete --delete-excluded -e "${SSH[*]}" --exclude target --exclude /dist "$HERE/" "$VM:$PACKAGES_DIR/"
+    "${SSH[@]}" "$VM" "set -e; cd $PACKAGES_DIR; run='podman run --rm -v .:/src -w /src $image'; \
+        \$run $build; for w in kde gnome; do \$run ci/test-package.sh \$w dist/ups-gui$end dist/ups-gui-\${w}$end; done"
+    mkdir -p "$HERE/dist"
+    rsync -a -e "${SSH[*]}" "$VM:$PACKAGES_DIR/dist/" "$HERE/dist/"
+    echo "Packages in dist/"
+    ;;
 *)
-    sed -n '2,11p' "$0"
+    sed -n '2,14p' "$0"
     exit 2
     ;;
 esac

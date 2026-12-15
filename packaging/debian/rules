@@ -1,0 +1,29 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+# The crates of Cargo.lock are downloaded here, not in the home of who builds.
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_build:
+	cargo build --release --locked
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cargo test --release --locked -p ups-gui-core -p ups-gui
+	desktop-file-validate packaging/linux/io.github.anto294.ups-gui.desktop
+	appstreamcli validate --no-net packaging/linux/io.github.anto294.ups-gui.metainfo.xml
+endif
+
+override_dh_auto_install:
+
+# The release profile strips the programs: there are no symbols to keep apart.
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+override_dh_auto_clean:
+	rm -rf target debian/cargo-home

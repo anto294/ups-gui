@@ -37,7 +37,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 cargo build --release
 ```
 
-The programs are `target/release/ups-gui`, the tray icon, and the two windows, `target/release/ups-gui-kde` and `target/release/ups-gui-gnome`. One window is enough: `cargo build --release -p ups-gui -p ups-gui-kde` builds the icon and the window of KDE, and needs nothing of GTK. The icon looks for the window beside itself, then along `PATH`. There is no package and no install step yet; by hand, with the window of KDE:
+The programs are `target/release/ups-gui`, the tray icon, and the two windows, `target/release/ups-gui-kde` and `target/release/ups-gui-gnome`. One window is enough: `cargo build --release -p ups-gui -p ups-gui-kde` builds the icon and the window of KDE, and needs nothing of GTK. The icon looks for the window beside itself, then along `PATH`. By hand, with the window of KDE:
 
 ```sh
 install -Dm755 target/release/ups-gui target/release/ups-gui-kde -t ~/.local/bin
@@ -45,6 +45,17 @@ install -Dm644 packaging/linux/io.github.anto294.ups-gui.desktop -t ~/.local/sha
 install -Dm644 packaging/linux/io.github.anto294.ups-gui.svg -t ~/.local/share/icons/hicolor/scalable/apps
 install -Dm644 packaging/linux/io.github.anto294.ups-gui.metainfo.xml -t ~/.local/share/metainfo
 ```
+
+## Packages
+
+There is no release yet, so no package to download. The packages are three, so that no desktop gets the toolkit of another: `ups-gui`, the tray icon and the notifications, and the two windows, `ups-gui-kde` and `ups-gui-gnome`. Install the first and the window of your desktop:
+
+```sh
+sudo apt install ./ups-gui_*.deb ./ups-gui-kde_*.deb                           # Debian 13
+sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst       # Arch Linux
+```
+
+The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, and opens every page of the window there. `scripts/vm-build.sh deb` and `scripts/vm-build.sh arch` do it all in the development VM and leave the packages in `dist/`.
 
 ## Use
 
