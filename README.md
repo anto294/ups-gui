@@ -180,7 +180,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The same checks run on GitHub (`.github/workflows`) in a Debian 13 container, with Rust 1.85 too, the policy on the dependencies (`deny.toml`), the scripts and packaging files (`ci/check-files.sh`) and the packages themselves. The actions are pinned to a commit, and Dependabot keeps them and the crates current. A tag `v<version>` leaves the packages in a draft release.
+The same checks run on GitHub (`.github/workflows`) in a Debian 13 container, with Rust 1.85 too, the policy on the dependencies (`deny.toml`), the scripts and packaging files (`ci/check-files.sh`), a minute of fuzzing of the reader of what `upsd` answers (`ci/fuzz.sh`, which needs a nightly compiler and `cargo-fuzz`) and the packages themselves. The actions are pinned to a commit, and Dependabot keeps them and the crates current. A tag `v<version>` leaves the packages in a draft release.
 
 The texts are in `i18n/en.toml`, the reference, and `i18n/it.toml`; a test fails when a text the code asks for is missing or a translation has other keys.
 

@@ -446,10 +446,18 @@ pub fn fetch(host: &str, port: u16, ups: &str) -> Result<Reading, Failure> {
     stream.set_read_timeout(Some(IO_TIMEOUT)).map_err(io_err)?;
     stream.set_write_timeout(Some(IO_TIMEOUT)).map_err(io_err)?;
     let mut writer = stream.try_clone().map_err(io_err)?;
-    let mut reader = BufReader::new(stream);
+    query(&mut BufReader::new(stream), &mut writer, host, ups)
+}
+
+// ---------------------------
+//   query
+// ---------------------------
+/// The conversation of a reading, over a connection already made. It is apart from the network for
+/// the fuzz target (fuzz/), which answers in the place of a server.
+pub fn query(reader: &mut impl BufRead, writer: &mut impl Write, host: &str, ups: &str) -> Result<Reading, Failure> {
     let deadline = Instant::now() + QUERY_TIMEOUT;
 
-    let available: Vec<String> = list(&mut reader, &mut writer, "LIST UPS", deadline)
+    let available: Vec<String> = list(reader, writer, "LIST UPS", deadline)
         .map_err(|e| describe(&e, host, ups))?
         .into_iter()
         .filter(|row| row.len() >= 2 && row[0] == "UPS")
@@ -469,7 +477,7 @@ pub fn fetch(host: &str, port: u16, ups: &str) -> Result<Reading, Failure> {
         return Err(Failure::new(Cause::NotFound(available), text));
     };
 
-    let vars = list(&mut reader, &mut writer, &format!("LIST VAR {name}"), deadline)
+    let vars = list(reader, writer, &format!("LIST VAR {name}"), deadline)
         .map_err(|e| describe(&e, host, &name))?
         .into_iter()
         .filter(|row| row.len() >= 4 && row[0] == "VAR")
@@ -627,6 +635,17 @@ mod tests {
     /// A deadline far enough for a test.
     fn soon() -> Instant {
         Instant::now() + Duration::from_secs(5)
+    }
+
+    #[test]
+    fn a_reading_is_a_conversation_that_needs_no_network() {
+        let answers = "BEGIN LIST UPS\nUPS one \"The first\"\nEND LIST UPS\n\
+                       BEGIN LIST VAR one\nVAR one ups.status \"OB LB\"\nEND LIST VAR one\n";
+        let mut asked = Vec::new();
+        let reading = query(&mut answers.as_bytes(), &mut asked, "host", "").expect("a reading");
+        assert_eq!(reading.available, ["one"]);
+        assert_eq!(reading.data.get("ups.status"), Some("OB LB"));
+        assert_eq!(asked, b"LIST UPS\nLIST VAR one\nLOGOUT\n");
     }
 
     #[test]

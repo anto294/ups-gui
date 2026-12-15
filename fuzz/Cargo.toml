@@ -1,0 +1,29 @@
+# The fuzz target of what ups-gui reads from the network (cargo-fuzz, libFuzzer): from the
+# repository's root, `ci/fuzz.sh`. A crate of its own, out of the main build, so that the others need
+# no nightly compiler; CI runs it for a minute on every push and pull request.
+[package]
+name = "ups-gui-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+ups-gui-core = { path = "../core" }
+
+# Its own workspace: never a member of the main one.
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "upsd_answers"
+path = "fuzz_targets/upsd_answers.rs"
+test = false
+doc = false
+bench = false

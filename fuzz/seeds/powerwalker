@@ -1,0 +1,25 @@
+BEGIN LIST UPS
+UPS powerwalker "PowerWalker VI 1200 SHL"
+END LIST UPS
+BEGIN LIST VAR powerwalker
+VAR powerwalker battery.charge "96"
+VAR powerwalker battery.charge.low "20"
+VAR powerwalker battery.runtime "1500"
+VAR powerwalker battery.voltage "27.10"
+VAR powerwalker battery.voltage.high "26.00"
+VAR powerwalker battery.voltage.low "20.80"
+VAR powerwalker battery.voltage.nominal "24.0"
+VAR powerwalker device.type "ups"
+VAR powerwalker driver.name "nutdrv_qx"
+VAR powerwalker driver.parameter.chargetime "21600"
+VAR powerwalker driver.parameter.runtimecal "240,100,720,50"
+VAR powerwalker driver.version.data "Megatec 0.07"
+VAR powerwalker input.current.nominal "3.0"
+VAR powerwalker input.frequency "50.0"
+VAR powerwalker input.voltage "229.4"
+VAR powerwalker output.voltage "229.4"
+VAR powerwalker ups.load "21"
+VAR powerwalker ups.status "OL CHRG"
+VAR powerwalker ups.productid "5161"
+VAR powerwalker ups.vendorid "0665"
+END LIST VAR powerwalker
