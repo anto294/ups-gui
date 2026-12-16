@@ -8,7 +8,7 @@ window_help = """
 
 Uso: {0} [OPZIONI]
 
-  --page=PAGE  apre su una pagina: overview, details, history, graphs, settings, setup o about
+  --page=PAGE  apre su una pagina: overview, details, history, graphs, settings, setup, report o about
   -h, --help   mostra questo aiuto
   -V, --version"""
 unknown_option = "opzione sconosciuta {0}"
@@ -23,7 +23,8 @@ Uso: ups-gui [OPZIONI]
                configurazione guidata della finestra: sudo ups-gui --setup-nut 0665:5161 charge=30
   --upsmon-setup  scrive uno script che prepara upsmon, il servizio di NUT, a spegnere questo
                computer anche senza nessuno collegato: ups-gui --upsmon-setup | sudo sh
-  --page=PAGE  apre la finestra su una pagina: overview, details, history, graphs, settings, setup o about
+  --report     scrive un rapporto per chi cerca la causa di un problema: ups-gui --report > rapporto.txt
+  --page=PAGE  apre la finestra su una pagina: overview, details, history, graphs, settings, setup, report o about
   -h, --help   mostra questo aiuto
   -V, --version"""
 
@@ -175,6 +176,15 @@ no_program = "Manca il programma ups-gui, c'è solo la sua finestra: installalo,
 not_given = "La password non è stata data: non è cambiato niente."
 cannot_ask = "Il sistema non è riuscito a chiedere la password. In un terminale puoi eseguire: {0}"
 stopped = "La configurazione si è fermata prima della fine, senza dire perché."
+
+[report]
+title = "Segnala un problema"
+note = "Qualcosa non funziona? In questo rapporto c'è quello che serve per capire perché. Non parte da solo, e qui puoi leggerlo tutto: nomi, numeri di serie, password e indirizzi sono esclusi."
+text = "Il rapporto"
+writing = "Scrivo il rapporto…"
+save = "Salva e racconta il problema"
+saved = "Il rapporto è in {0}. Si apre una pagina nel browser: racconta lì che cosa è successo, poi trascinaci dentro il file. Serve un account GitHub, gratuito."
+not_saved = "Il rapporto non si è potuto salvare: {0}"
 
 [tray]
 connecting = "Connessione in corso…"

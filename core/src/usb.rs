@@ -3,7 +3,7 @@
 //! is needed to look, where the scanner of NUT asks for those of root.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The embedded table.
 const TABLE: &str = include_str!("../../data/usb.tsv");
@@ -66,6 +66,15 @@ impl Device {
 // ---------------------------
 //   connected
 // ---------------------------
+/// The ids of every device plugged into this computer by USB, in the order of their places: for
+/// a UPS NUT does not know.
+pub fn ids_connected() -> Vec<String> {
+    folders_in(Path::new(DEVICES))
+        .iter()
+        .filter_map(|folder| id_of(folder))
+        .collect()
+}
+
 /// The UPSes plugged into this computer by USB.
 pub fn connected() -> Vec<Device> {
     connected_in(Path::new(DEVICES))
@@ -73,30 +82,44 @@ pub fn connected() -> Vec<Device> {
 
 /// The UPSes among the devices a folder lists, in the order of their places.
 fn connected_in(devices: &Path) -> Vec<Device> {
-    let Ok(entries) = fs::read_dir(devices) else {
-        return Vec::new();
-    };
-    let mut folders: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
-    folders.sort();
     let mut found: Vec<Device> = Vec::new();
-    for folder in folders {
-        let read = |file: &str| {
-            let text = fs::read(folder.join(file)).unwrap_or_default();
-            let text = String::from_utf8_lossy(&text);
-            text.split_whitespace().collect::<Vec<_>>().join(" ")
+    for folder in folders_in(devices) {
+        let Some(mut device) = id_of(&folder).and_then(|id| Device::of(&id)) else {
+            continue;
         };
-        let id = format!("{}:{}", read("idVendor"), read("idProduct"));
-        let Some(mut device) = Device::of(&id) else { continue };
         // Two of the same kind are one line in ups.conf: which is which is for who writes it.
         if found.iter().any(|other| other.id == device.id) {
             continue;
         }
-        if let Some(name) = name(&read("manufacturer"), &read("product")) {
+        if let Some(name) = name(&read(&folder, "manufacturer"), &read(&folder, "product")) {
             device.name = name;
         }
         found.push(device);
     }
     found
+}
+
+/// The folders of the devices, in the order of their places.
+fn folders_in(devices: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(devices) else {
+        return Vec::new();
+    };
+    let mut folders: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
+    folders.sort();
+    folders
+}
+
+/// The ids of the device of a folder, "0665:5161"; None for a folder that is a part of one.
+fn id_of(folder: &Path) -> Option<String> {
+    let (vendor, product) = (read(folder, "idVendor"), read(folder, "idProduct"));
+    (!vendor.is_empty()).then(|| format!("{vendor}:{product}"))
+}
+
+/// What a file of a device says, on one line; nothing when it is not there.
+fn read(folder: &Path, file: &str) -> String {
+    let text = fs::read(folder.join(file)).unwrap_or_default();
+    let text = String::from_utf8_lossy(&text);
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The name of a device from what it says of its maker and of itself, which may be the same.

@@ -17,14 +17,15 @@ use std::process::ExitCode;
 
 use ups_gui_core::i18n::{t, tf};
 use ups_gui_core::setup as guided;
-use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, samples, shutdown, upsmon};
+use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, report, samples, shutdown, upsmon};
 
 /// The options of the command line.
-const OPTIONS: [&str; 8] = [
+const OPTIONS: [&str; 9] = [
     "--hidden",
     "--window",
     upsmon::OPTION,
     guided::OPTION,
+    report::OPTION,
     "-h",
     "--help",
     "-V",
@@ -60,6 +61,10 @@ fn main() -> ExitCode {
     }
     if has(upsmon::OPTION) {
         return upsmon_setup();
+    }
+    if has(report::OPTION) {
+        print!("{}", report::text());
+        return ExitCode::SUCCESS;
     }
     let hidden = has("--hidden");
 

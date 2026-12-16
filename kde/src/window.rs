@@ -30,6 +30,7 @@ use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen
 use ups_gui_core::i18n::{self, t, tf};
 use ups_gui_core::launch::{self, Requests};
 use ups_gui_core::nut::{self, Level};
+use ups_gui_core::report;
 use ups_gui_core::samples::{self, Measure};
 use ups_gui_core::setup::{self, Outcome, Plan, Proof};
 use ups_gui_core::upsmon;
@@ -115,6 +116,9 @@ pub mod qobject {
         // The trial at its end: "charging", "ready", "out" or "done", and what to do.
         #[qproperty(QString, proof)]
         #[qproperty(QString, proof_text, cxx_name = "proofText")]
+        // The report for an issue, empty until it is written, and what came of saving it.
+        #[qproperty(QString, report)]
+        #[qproperty(QString, report_saved, cxx_name = "reportSaved")]
         type Monitor = super::MonitorRust;
 
         /// The text of a key of i18n/, in the language of the session.
@@ -163,7 +167,8 @@ pub mod qobject {
         #[cxx_name = "tryShutdown"]
         fn try_shutdown(self: &Monitor, action: &QString) -> QString;
 
-        /// A fact for the page about the application: id, homepage, bugs, license, author or copyright.
+        /// A fact about the application: id, homepage, bugs, issue_page (where a problem is told),
+        /// license, author or copyright.
         #[qinvokable]
         fn about(self: &Monitor, what: &QString) -> QString;
 
@@ -204,6 +209,16 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "resetSetup"]
         fn reset_setup(self: Pin<&mut Monitor>);
+
+        /// Writes the report for an issue, to be read before it is saved.
+        #[qinvokable]
+        #[cxx_name = "writeReport"]
+        fn write_report(self: Pin<&mut Monitor>);
+
+        /// Saves the report where the user finds it; whether that went well.
+        #[qinvokable]
+        #[cxx_name = "saveReport"]
+        fn save_report(self: Pin<&mut Monitor>) -> bool;
 
         /// Saves the settings, given as the names `setting` knows and the value of each, as text;
         /// one that is not named stays as it is. The answer is empty, or why saving failed.
@@ -267,6 +282,8 @@ pub struct MonitorRust {
     setup_problem: QString,
     proof: QString,
     proof_text: QString,
+    report: QString,
+    report_saved: QString,
     /// The UPSes of `found`.
     devices: Vec<Device>,
     /// Where the trial at the end of the setup is, and the charge this computer shuts down at.
@@ -507,6 +524,7 @@ impl qobject::Monitor {
             "id" => config::APP_ID.to_string(),
             "homepage" => ups_gui_core::HOMEPAGE.to_string(),
             "bugs" => format!("{}/issues", ups_gui_core::HOMEPAGE),
+            "issue_page" => report::issue_page(),
             "license" => ups_gui_core::LICENSE.to_string(),
             "author" => ups_gui_core::AUTHOR.to_string(),
             "copyright" => ups_gui_core::COPYRIGHT.to_string(),
@@ -543,6 +561,33 @@ impl qobject::Monitor {
         }
         rust.saved = cfg;
         Ok(())
+    }
+}
+
+// ---------------------------
+//   Monitor: the report
+// ---------------------------
+impl qobject::Monitor {
+    /// Writes the report, on a thread of its own: the UPS and the system may take seconds.
+    fn write_report(mut self: Pin<&mut Self>) {
+        self.as_mut().set_report(QString::default());
+        self.as_mut().set_report_saved(QString::default());
+        let qt_thread = self.qt_thread();
+        thread::spawn(move || {
+            let text = report::text();
+            let _ = qt_thread.queue(move |monitor| monitor.set_report(QString::from(&text)));
+        });
+    }
+
+    /// Saves the report as it was read.
+    fn save_report(mut self: Pin<&mut Self>) -> bool {
+        let saved = report::save(&self.report().to_string());
+        let told = match &saved {
+            Ok(path) => tf("report.saved", &[&path.display()]),
+            Err(e) => tf("report.not_saved", &[e]),
+        };
+        self.as_mut().set_report_saved(QString::from(&told));
+        saved.is_ok()
     }
 }
 

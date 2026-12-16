@@ -224,12 +224,12 @@ impl Default for Config {
 //   Paths
 // ---------------------------
 /// The home folder; the root when the environment names none.
-fn home() -> PathBuf {
+pub(crate) fn home() -> PathBuf {
     std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from)
 }
 
 /// The folder of the user's settings: XDG_CONFIG_HOME, or ~/.config.
-fn xdg_config() -> PathBuf {
+pub(crate) fn xdg_config() -> PathBuf {
     match std::env::var_os("XDG_CONFIG_HOME") {
         Some(dir) if !dir.is_empty() => PathBuf::from(dir),
         _ => home().join(".config"),
