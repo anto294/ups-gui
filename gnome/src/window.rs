@@ -189,6 +189,9 @@ impl Meter {
 // ---------------------------
 //   Graph
 // ---------------------------
+/// What marks a reading of a graph, its time and its value, or none.
+type Mark = Rc<dyn Fn(Option<(u64, f64)>)>;
+
 /// One graph: a measure over time, its axis at the left, the times under it, and beside its
 /// title the last value, or the one under the pointer with its time.
 struct Graph {
@@ -196,18 +199,18 @@ struct Graph {
     measure: Measure,
     /// The whole of it: hidden when there is nothing to draw.
     whole: gtk::Box,
-    /// The last value, or the one under the pointer.
-    readout: gtk::Label,
     /// The two ends of the axis, in words.
     ends: (gtk::Label, gtk::Label),
-    /// The plot.
-    plot: gtk::DrawingArea,
     /// The times under the plot.
     times: gtk::Box,
     /// What the plot draws.
     chart: Rc<RefCell<Chart>>,
-    /// The reading under the pointer.
+    /// The plot.
+    plot: gtk::DrawingArea,
+    /// The reading marked: the one under the pointer, or the one the arrows chose.
     pointed: Rc<Cell<Option<(u64, f64)>>>,
+    /// Marks a reading of the plot, or none, and tells it in words.
+    mark: Mark,
 }
 
 // ---------------------------
@@ -221,6 +224,7 @@ impl Graph {
             .xalign(0.0)
             .hexpand(true)
             .css_classes(["heading"])
+            .accessible_role(gtk::AccessibleRole::Heading)
             .build();
         let readout = gtk::Label::builder().css_classes(["numeric"]).build();
         let head = gtk::Box::builder().spacing(6).build();
@@ -233,6 +237,8 @@ impl Graph {
                 .valign(valign)
                 .vexpand(true)
                 .css_classes(["dim-label", "caption", "numeric"])
+                // A screen reader has the plot told in words: its axis and its times are noise.
+                .accessible_role(gtk::AccessibleRole::Presentation)
                 .build()
         };
         let ends = (end(gtk::Align::Start), end(gtk::Align::End));
@@ -244,7 +250,10 @@ impl Graph {
             .content_height(PLOT_HEIGHT)
             .hexpand(true)
             .css_classes(["accent"])
+            .focusable(true)
+            .accessible_role(gtk::AccessibleRole::Img)
             .build();
+        plot.update_property(&[gtk::accessible::Property::Label(measure.title())]);
         let body = gtk::Box::builder().spacing(6).build();
         body.append(&axis);
         body.append(&plot);
@@ -271,32 +280,68 @@ impl Graph {
             draw_chart(plot, cr, (f64::from(width), f64::from(height)), &drawn.borrow(), marked.get());
         });
 
+        // Marks a reading, and tells it beside the title; none tells the last one.
+        let mark: Mark = {
+            let (read, marked, words, area) = (Rc::clone(&chart), Rc::clone(&pointed), readout.clone(), plot.clone());
+            Rc::new(move |reading| {
+                marked.set(reading);
+                words.set_label(&readout_text(measure, &read.borrow(), reading));
+                area.queue_draw();
+            })
+        };
+
         // The pointer over the plot picks the reading nearest to it.
         let motion = gtk::EventControllerMotion::new();
-        let (read, marked, words, area) = (Rc::clone(&chart), Rc::clone(&pointed), readout.clone(), plot.clone());
+        let (read, area, pick) = (Rc::clone(&chart), plot.clone(), Rc::clone(&mark));
         motion.connect_motion(move |_, x, _| {
-            let chart = read.borrow();
-            marked.set(chart.nearest(x / f64::from(area.width().max(1))));
-            words.set_label(&readout_text(measure, &chart, marked.get()));
-            area.queue_draw();
+            let reading = read.borrow().nearest(x / f64::from(area.width().max(1)));
+            pick(reading);
         });
-        let (read, marked, words, area) = (Rc::clone(&chart), Rc::clone(&pointed), readout.clone(), plot.clone());
-        motion.connect_leave(move |_| {
-            marked.set(None);
-            words.set_label(&readout_text(measure, &read.borrow(), None));
-            area.queue_draw();
-        });
+        let unpick = Rc::clone(&mark);
+        motion.connect_leave(move |_| unpick(None));
         plot.add_controller(motion);
+
+        // So do the arrows, reading by reading, once the plot has the keyboard; a screen reader
+        // tells each one.
+        let keys = gtk::EventControllerKey::new();
+        let (read, marked, pick, area) = (Rc::clone(&chart), Rc::clone(&pointed), Rc::clone(&mark), plot.clone());
+        keys.connect_key_pressed(move |_, key, _, _| {
+            let places = match key {
+                gtk::gdk::Key::Left => -1,
+                gtk::gdk::Key::Right => 1,
+                gtk::gdk::Key::Home => isize::MIN,
+                gtk::gdk::Key::End => isize::MAX,
+                _ => return glib::Propagation::Proceed,
+            };
+            let reading = read.borrow().step(marked.get().map(|(time, _)| time), places);
+            pick(reading);
+            describe(&area, &readout_text(measure, &read.borrow(), reading));
+            glib::Propagation::Stop
+        });
+        plot.add_controller(keys);
+        // The mark on the last reading shows that the plot has the keyboard.
+        let focus = gtk::EventControllerFocus::new();
+        let (read, pick) = (Rc::clone(&chart), Rc::clone(&mark));
+        focus.connect_enter(move |_| {
+            let reading = read.borrow().step(None, 0);
+            pick(reading);
+        });
+        let (read, unpick, area) = (Rc::clone(&chart), Rc::clone(&mark), plot.clone());
+        focus.connect_leave(move |_| {
+            unpick(None);
+            describe(&area, &summary_text(measure, &read.borrow()));
+        });
+        plot.add_controller(focus);
 
         Self {
             measure,
             whole,
-            readout,
             ends,
-            plot,
             times,
             chart,
+            plot,
             pointed,
+            mark,
         }
     }
 
@@ -305,10 +350,14 @@ impl Graph {
         self.whole.set_visible(!chart.is_empty());
         self.ends.0.set_label(&self.measure.end_label(chart.high));
         self.ends.1.set_label(&self.measure.end_label(chart.low));
-        self.pointed.set(None);
-        self.readout.set_label(&readout_text(self.measure, &chart, None));
+        // The arrows keep their place on the graph while it is drawn again.
+        let kept = self.pointed.get().filter(|_| self.plot.has_focus());
+        let kept = kept.and_then(|(time, _)| chart.step(Some(time), 0));
+        if kept.is_none() {
+            describe(&self.plot, &summary_text(self.measure, &chart));
+        }
         self.chart.replace(chart);
-        self.plot.queue_draw();
+        (self.mark)(kept);
 
         // Each label starts at its place along the plot; the last, now, ends at the end of it.
         while let Some(label) = self.times.first_child() {
@@ -319,6 +368,7 @@ impl Graph {
                 .label(text)
                 .xalign(0.0)
                 .css_classes(["dim-label", "caption", "numeric"])
+                .accessible_role(gtk::AccessibleRole::Presentation)
                 .build()
         };
         let Some((now, before)) = times.split_last() else { return };
@@ -351,6 +401,14 @@ fn readout_text(measure: Measure, chart: &Chart, pointed: Option<(u64, f64)>) ->
         }
         (None, Some((_, value))) => measure.label(value),
         (None, None) => String::new(),
+    }
+}
+
+/// What a whole graph says, in words; empty for one with nothing in it.
+fn summary_text(measure: Measure, chart: &Chart) -> String {
+    match (chart.last(), chart.extremes()) {
+        (Some((_, latest)), Some((lowest, highest))) => measure.summary(latest, lowest, highest),
+        _ => String::new(),
     }
 }
 

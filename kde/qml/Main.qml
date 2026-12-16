@@ -605,8 +605,26 @@ Kirigami.ApplicationWindow {
             return monitor.series(measure, minutes);
         }
         readonly property bool empty: numbers.length <= 4
-        // The reading under the pointer, by its place in the numbers; -1 for none.
+        // The reading under the pointer, or the one the arrows chose, by its place in the
+        // numbers; -1 for none.
         property int pointed: -1
+        // What the plot shows, in words: the reading pointed at with its time, or the last one.
+        readonly property string readout: {
+            if (empty) {
+                return "";
+            }
+            const at = pointed >= 0 && pointed < numbers.length ? pointed : numbers.length - 2;
+            const value = monitor.valueLabel(measure, numbers[at + 1]);
+            return pointed < 0 ? value : new Date(numbers[at] * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) + " · " + value;
+        }
+        // The whole graph in words, for who does not see it.
+        readonly property string summary: {
+            const values = numbers.filter((number, at) => at >= 4 && at % 2 === 1 && !isNaN(number));
+            return empty ? "" : monitor.summary(measure, values[values.length - 1], Math.min(...values), Math.max(...values));
+        }
+
+        // The plot has the keyboard now: its page scrolls to it.
+        signal reached
 
         // Where a time and a value fall in the plot.
         function across(time) {
@@ -627,13 +645,29 @@ Kirigami.ApplicationWindow {
             return best;
         }
 
+        // Goes to the next reading, or to the one before; a pause in them is stepped over.
+        function step(by) {
+            for (let at = pointed + by; at >= 4 && at < numbers.length; at += by) {
+                if (!isNaN(numbers[at + 1])) {
+                    pointed = at;
+                    return;
+                }
+            }
+        }
+
         visible: !empty
         spacing: Kirigami.Units.smallSpacing
         onNumbersChanged: {
-            pointed = -1;
+            // The arrows keep their place while the graph is drawn again.
+            pointed = plot.activeFocus && !empty ? nearest(across(plot.chosen)) : -1;
             plot.requestPaint();
         }
-        onPointedChanged: plot.requestPaint()
+        onPointedChanged: {
+            if (pointed >= 0) {
+                plot.chosen = numbers[pointed];
+            }
+            plot.requestPaint();
+        }
 
         RowLayout {
             Layout.fillWidth: true
@@ -645,17 +679,7 @@ Kirigami.ApplicationWindow {
             }
 
             QQC2.Label {
-                text: {
-                    if (graph.empty) {
-                        return "";
-                    }
-                    const at = graph.pointed >= 0 ? graph.pointed : graph.numbers.length - 2;
-                    const value = monitor.valueLabel(graph.measure, graph.numbers[at + 1]);
-                    if (graph.pointed < 0) {
-                        return value;
-                    }
-                    return new Date(graph.numbers[at] * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) + " · " + value;
-                }
+                text: graph.readout
             }
         }
 
@@ -663,7 +687,8 @@ Kirigami.ApplicationWindow {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
-            // The axis: its two ends, in words.
+            // The axis: its two ends, in words. A screen reader has the plot told instead, and
+            // the axis and the times would only be noise.
             ColumnLayout {
                 id: axis
 
@@ -671,6 +696,7 @@ Kirigami.ApplicationWindow {
 
                 QQC2.Label {
                     Layout.alignment: Qt.AlignRight
+                    Accessible.ignored: true
                     opacity: 0.7
                     font: Kirigami.Theme.smallFont
                     text: graph.empty ? "" : monitor.endLabel(graph.measure, graph.numbers[3])
@@ -682,6 +708,7 @@ Kirigami.ApplicationWindow {
 
                 QQC2.Label {
                     Layout.alignment: Qt.AlignRight
+                    Accessible.ignored: true
                     opacity: 0.7
                     font: Kirigami.Theme.smallFont
                     text: graph.empty ? "" : monitor.endLabel(graph.measure, graph.numbers[2])
@@ -696,6 +723,45 @@ Kirigami.ApplicationWindow {
                 readonly property color ink: Kirigami.Theme.textColor
                 readonly property color line: Kirigami.Theme.highlightColor
                 readonly property color surface: Kirigami.Theme.backgroundColor
+                // The time of the reading the arrows are on.
+                property real chosen: 0
+                // Whether the arrows were used: a screen reader tells the whole graph first, and
+                // then the readings they go over.
+                property bool told: false
+
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Chart
+                Accessible.name: graph.title
+                Accessible.description: told && graph.pointed >= 0 ? graph.readout : graph.summary
+                Accessible.focusable: true
+                // The mark on the last reading shows that the plot has the keyboard.
+                onActiveFocusChanged: {
+                    told = false;
+                    graph.pointed = activeFocus ? graph.nearest(width) : -1;
+                    if (activeFocus) {
+                        graph.reached();
+                    }
+                }
+                Keys.onPressed: event => {
+                    switch (event.key) {
+                    case Qt.Key_Left:
+                        graph.step(-2);
+                        break;
+                    case Qt.Key_Right:
+                        graph.step(2);
+                        break;
+                    case Qt.Key_Home:
+                        graph.pointed = graph.nearest(0);
+                        break;
+                    case Qt.Key_End:
+                        graph.pointed = graph.nearest(width);
+                        break;
+                    default:
+                        return;
+                    }
+                    told = true;
+                    event.accepted = true;
+                }
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: Kirigami.Units.gridUnit * 6
@@ -791,6 +857,7 @@ Kirigami.ApplicationWindow {
 
                     // The first starts at the left edge and the last ends at the right one.
                     x: index / (times.count - 1) * (parent.width - width)
+                    Accessible.ignored: true
                     opacity: 0.7
                     font: Kirigami.Theme.smallFont
                     text: modelData
@@ -835,6 +902,7 @@ Kirigami.ApplicationWindow {
 
                             checkable: true
                             autoExclusive: true
+                            Accessible.role: Accessible.RadioButton
                             checked: graphs.minutes === modelData
                             text: modelData === 60 ? monitor.t("graph.hour") : root.fill(monitor.t("graph.hours"), [modelData / 60])
                             onClicked: graphs.minutes = modelData
@@ -859,6 +927,7 @@ Kirigami.ApplicationWindow {
                     title: monitor.t("value.charge")
                     minutes: graphs.minutes
                     turn: graphs.turn
+                    onReached: graphs.ensureVisible(this)
                 }
 
                 Graph {
@@ -869,6 +938,7 @@ Kirigami.ApplicationWindow {
                     title: monitor.t("value.load")
                     minutes: graphs.minutes
                     turn: graphs.turn
+                    onReached: graphs.ensureVisible(this)
                 }
 
                 Graph {
@@ -879,6 +949,7 @@ Kirigami.ApplicationWindow {
                     title: monitor.t("value.input")
                     minutes: graphs.minutes
                     turn: graphs.turn
+                    onReached: graphs.ensureVisible(this)
                 }
             }
         }
