@@ -15,7 +15,7 @@ use ups_gui_core::setup::{self, Outcome, Plan, Proof};
 use ups_gui_core::usb::{self, Device};
 use ups_gui_core::view::View;
 
-use crate::window::{choice, combo, describe, scrolled, small_print, unspoken, Ui, MARGIN};
+use crate::window::{choice, combo, describe, scrolled, small_print, unspoken, Ui, Voice, MARGIN};
 
 /// Seconds between two looks at what is plugged in.
 const LOOK_EVERY: u32 = 2;
@@ -79,6 +79,8 @@ pub struct Wizard {
     pub page: adw::NavigationPage,
     /// The window it is in.
     ui: Rc<Ui>,
+    /// What a screen reader is to say of it.
+    voice: Voice,
     /// Where it is.
     step: Cell<Step>,
     /// The questions, and what comes of them.
@@ -265,6 +267,8 @@ impl Wizard {
             stack.add_named(&scrolled(content), Some(step.name()));
         }
         let back = gtk::Button::with_label(t("setup.back"));
+        // The button in the header has the same name, and leaves the setup.
+        describe(&back, t("setup.back_note"));
         let next = gtk::Button::builder().css_classes(["suggested-action"]).build();
         let buttons = gtk::ActionBar::new();
         buttons.pack_start(&back);
@@ -281,6 +285,7 @@ impl Wizard {
                 .child(&view)
                 .build(),
             ui: Rc::clone(ui),
+            voice: Voice::default(),
             step: Cell::new(Step::Place),
             stack,
             buttons,
@@ -348,12 +353,18 @@ impl Wizard {
                 wizard.forward();
             }
         });
+        let wizard = Rc::downgrade(self);
+        self.page.connect_shown(move |_| {
+            if let Some(wizard) = wizard.upgrade() {
+                wizard.tell();
+            }
+        });
         // A UPS plugged in while the first question is shown shows up by itself.
         let wizard = Rc::downgrade(self);
         glib::timeout_add_seconds_local(LOOK_EVERY, move || match wizard.upgrade() {
             Some(wizard) => {
-                if wizard.step.get() == Step::Place {
-                    wizard.look(false);
+                if wizard.step.get() == Step::Place && wizard.look(false) && !wizard.there.is_active() {
+                    wizard.voice.say(&wizard.page, &[&wizard.here.subtitle().unwrap_or_default()]);
                 }
                 glib::ControlFlow::Continue
             }
@@ -361,11 +372,12 @@ impl Wizard {
         });
     }
 
-    /// Looks for the UPSes plugged in. The page changes when they do, or when it is told to.
-    fn look(&self, always: bool) {
+    /// Looks for the UPSes plugged in. The page changes when they do, or when it is told to;
+    /// whether it did.
+    fn look(&self, always: bool) -> bool {
         let devices = usb::connected();
         if devices == *self.devices.borrow() && !always {
-            return;
+            return false;
         }
         self.here.set_subtitle(&match devices.as_slice() {
             [] => t("setup.searching").to_string(),
@@ -387,6 +399,7 @@ impl Wizard {
         self.not_usb.set_visible(devices.is_empty() && !there);
         self.devices.replace(devices);
         self.allow();
+        true
     }
 
     /// Lets the setup go on from the first question once that has its answer.
@@ -432,14 +445,52 @@ impl Wizard {
         self.buttons.set_revealed(step != Step::Working);
         // Leaving in the middle would not stop it, and would hide how it ends.
         self.page.set_can_pop(step != Step::Working);
+        // Hidden while it works, the button keeps its name: a screen reader would say the new one.
+        if step != Step::Working {
+            self.name_next(step);
+        }
+        self.allow();
+        // The buttons went away with the work: the keyboard finds them again.
+        if matches!(step, Step::Failed | Step::Ready) {
+            self.next.grab_focus();
+        }
+        self.tell();
+    }
+
+    /// Names the button that goes on after what it does at a step.
+    fn name_next(&self, step: Step) {
         let starts = step == Step::Review || (step == Step::Shutdown && self.there.is_active());
-        self.next.set_label(match step {
+        let label = match step {
             Step::Failed => t("setup.retry"),
             Step::Ready => t("setup.finish"),
             _ if starts => t("setup.start"),
             _ => t("setup.next"),
-        });
-        self.allow();
+        };
+        self.next.set_label(label);
+        // The name a screen reader has from the label would stay the first one.
+        self.next.reset_relation(gtk::AccessibleRelation::LabelledBy);
+        self.next.update_property(&[gtk::accessible::Property::Label(label)]);
+    }
+
+    /// Has a screen reader say the step shown: the keyboard is on a button, away from what is new.
+    fn tell(&self) {
+        if !self.page.is_mapped() {
+            return;
+        }
+        let say = |texts: &[&str]| self.voice.say_afresh(&self.page, texts);
+        match self.step.get() {
+            Step::Place => say(&[t("setup.where"), t("setup.where_note")]),
+            Step::Shutdown => say(&[t("setup.shutdown"), t("setup.shutdown_note")]),
+            Step::Review => {
+                let lines = self.plan().map(|plan| plan.lines()).unwrap_or_default();
+                let mut texts = vec![t("setup.review")];
+                texts.extend(lines.iter().map(String::as_str));
+                texts.push(t("setup.password"));
+                say(&texts);
+            }
+            Step::Working => say(&[&self.progress.label(), t("setup.working_note")]),
+            Step::Failed | Step::Ready => say(&[&self.end.1.label(), &self.end.2.label()]),
+        }
     }
 
     /// Goes on from the step shown.
@@ -532,7 +583,10 @@ impl Wizard {
         glib::spawn_future_local(async move {
             while let Some(news) = told.next().await {
                 match news {
-                    News::Step(step) => wizard.progress.set_label(&step),
+                    News::Step(step) => {
+                        wizard.progress.set_label(&step);
+                        wizard.voice.say_afresh(&wizard.page, &[&step]);
+                    }
                     News::End(outcome) => {
                         let cfg = follow(&outcome);
                         return wizard.finish(&outcome, cfg, charge);
@@ -582,8 +636,8 @@ impl Wizard {
         if self.step.get() != Step::Ready {
             return;
         }
-        let (proof, limit) = self.proof.get();
-        let proof = proof.next(view.level, view.charge, limit);
+        let (before, limit) = self.proof.get();
+        let proof = before.next(view.level, view.charge, limit);
         self.proof.set((proof, limit));
         let state = if view.charge_text.is_empty() {
             view.status.clone()
@@ -603,7 +657,12 @@ impl Wizard {
             Proof::Out => now.add_css_class("warning"),
             Proof::Charging | Proof::Ready => {}
         }
-        describe(&self.page, proof.text());
-        trial.set_visible(true);
+        if !trial.is_visible() {
+            trial.set_visible(true);
+            self.voice
+                .say(&self.page, &[&state, t("setup.proof"), t("setup.proof_note"), proof.text()]);
+        } else if proof != before {
+            self.voice.say(&self.page, &[proof.text()]);
+        }
     }
 }

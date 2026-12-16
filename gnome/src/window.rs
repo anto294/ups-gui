@@ -8,13 +8,13 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::mpsc::{self, Sender};
 use std::thread;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use adw::prelude::*;
 use futures_util::StreamExt;
 use gtk::{gio, glib};
 use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen, APP_ID, LOCAL_HOST};
-use ups_gui_core::i18n::{t, tf};
+use ups_gui_core::i18n::{spoken, t, tf};
 use ups_gui_core::launch::{self, Requests};
 use ups_gui_core::nut::{self, Level};
 use ups_gui_core::samples::{self, Chart, Measure};
@@ -515,6 +515,43 @@ pub fn describe(widget: &impl IsA<gtk::Accessible>, text: &str) {
     // A row of libadwaita is described by its subtitle, and that would win.
     widget.reset_relation(gtk::AccessibleRelation::DescribedBy);
     widget.update_property(&[gtk::accessible::Property::Description(text)]);
+}
+
+/// What a screen reader is to say with the keyboard elsewhere: what changed in a page. Not at
+/// once, or it would be lost: the keyboard that moves to another button cuts it short, and Orca
+/// takes one announcement in a tenth of a second.
+#[derive(Clone, Default)]
+pub struct Voice(Rc<RefCell<Vec<String>>>);
+
+impl Voice {
+    /// How long it waits for more to say.
+    const PAUSE: Duration = Duration::from_millis(250);
+
+    /// Has a widget say some texts, one after the other, after those still to be said.
+    pub fn say(&self, widget: &impl IsA<gtk::Widget>, texts: &[&str]) {
+        let waits = !self.0.borrow().is_empty();
+        self.0.borrow_mut().extend(texts.iter().map(ToString::to_string));
+        if waits {
+            return;
+        }
+        let (texts, widget) = (Rc::clone(&self.0), widget.as_ref().downgrade());
+        glib::timeout_add_local_once(Self::PAUSE, move || {
+            let whole = spoken(&texts.take());
+            if let Some(widget) = widget.upgrade().filter(|_| !whole.is_empty()) {
+                widget.announce(&whole, gtk::AccessibleAnnouncementPriority::Medium);
+            }
+        });
+    }
+
+    /// The same, in the place of those still to be said.
+    pub fn say_afresh(&self, widget: &impl IsA<gtk::Widget>, texts: &[&str]) {
+        let waits = !self.0.borrow().is_empty();
+        if waits {
+            *self.0.borrow_mut() = texts.iter().map(ToString::to_string).collect();
+        } else {
+            self.say(widget, texts);
+        }
+    }
 }
 
 /// Leaves a widget out of what a screen reader tells: it is an ornament, or says in a picture
