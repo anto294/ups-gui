@@ -1,0 +1,483 @@
+//! The guided setup: from a UPS just plugged in to a computer that shuts down by itself in a
+//! blackout, with no terminal and no file to edit. The windows ask the questions; here are the
+//! plan, in plain words, what carries it out, the settings that follow and the trial at the end.
+//!
+//! NUT is set up by `ups-gui --setup-nut` (tray/src/setup.rs), which the system starts as root
+//! once its own window has had the password.
+
+use std::io::{BufRead, BufReader, Read};
+use std::process::{Command, Stdio};
+
+use crate::config::{Config, ShutdownWhen, LOCAL_HOST, SHUTDOWN_CHARGES};
+use crate::i18n::{self, t, tf};
+use crate::nut::{self, Cause, Level};
+use crate::usb::Device;
+use crate::{guide, launch};
+
+/// The option of ups-gui that sets NUT up, as root.
+pub const OPTION: &str = "--setup-nut";
+
+/// What the charge to shut down at follows, among the words of the command.
+const CHARGE: &str = "charge=";
+
+/// What the language to speak follows, after those words: as root the one of the system stands in
+/// for that of the session.
+const LANGUAGE: &str = "lang=";
+
+/// The port upsd listens on once it is set up.
+pub const UPSD_PORT: u16 = 3493;
+
+/// The program that asks for the password, and runs another as root.
+const ASKS_PASSWORD: &str = "pkexec";
+
+/// What it ends with when the password is not given.
+const NOT_GIVEN: i32 = 126;
+
+/// What it ends with when it cannot ask for it.
+const CANNOT_ASK: i32 = 127;
+
+/// The charge offered to shut down at, in percent.
+const USUAL_CHARGE: u8 = 30;
+
+/// The one offered where the charge is guessed from the voltage, which falls fast at the end.
+const GUESSED_CHARGE: u8 = 50;
+
+/// How far above the charge the computer shuts down at the battery has to be for the trial.
+const TRIAL_MARGIN: u8 = 20;
+
+// ---------------------------
+//   Plan
+// ---------------------------
+/// What the setup is to do on this computer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Plan {
+    /// The UPS.
+    pub device: Device,
+    /// The charge the computer shuts down at in a blackout, in percent; None to leave it on.
+    pub charge: Option<u8>,
+}
+
+// ---------------------------
+//   Plan impl
+// ---------------------------
+impl Plan {
+    /// The plan the words after the option name: "0665:5161", then "charge=30" or nothing. None
+    /// when they are anything else: what follows is done as root.
+    pub fn from_words(words: &[String]) -> Option<Self> {
+        let (id, charge) = match words {
+            [id] => (id, None),
+            [id, charge] => {
+                let charge: u8 = charge.strip_prefix(CHARGE)?.parse().ok()?;
+                if !(SHUTDOWN_CHARGES.0..=SHUTDOWN_CHARGES.1).contains(&charge) {
+                    return None;
+                }
+                (id, Some(charge))
+            }
+            _ => return None,
+        };
+        Some(Self {
+            device: Device::of(id)?,
+            charge,
+        })
+    }
+
+    /// Those words.
+    fn words(&self) -> Vec<String> {
+        [OPTION.to_string(), self.device.id.to_string()]
+            .into_iter()
+            .chain(self.charge.map(|charge| format!("{CHARGE}{charge}")))
+            .collect()
+    }
+
+    /// The same as a command, for who would rather run it in a terminal.
+    pub fn command(&self) -> String {
+        format!("sudo {} {}", launch::TRAY_PROGRAM, self.words().join(" "))
+    }
+
+    /// What is going to be done, in plain words, to be read before the password is given.
+    pub fn lines(&self) -> Vec<String> {
+        self.lines_for(nut::upsd_installed(), nut::conf_dir())
+    }
+
+    /// The same for a computer with NUT or without it, that keeps its files there.
+    fn lines_for(&self, installed: bool, conf: &str) -> Vec<String> {
+        (!installed)
+            .then(|| t("setup.will_install").to_string())
+            .into_iter()
+            .chain([
+                tf("setup.will_write", &[&conf]),
+                t("setup.will_start").to_string(),
+                match self.charge {
+                    Some(charge) => tf("setup.will_shut_down", &[&charge]),
+                    None => t("setup.will_not_shut_down").to_string(),
+                },
+            ])
+            .collect()
+    }
+}
+
+/// Takes the language, when there is one, off the end of the words after the option name, and
+/// speaks it.
+pub fn speak(words: &[String]) -> &[String] {
+    match words.split_last() {
+        Some((last, rest)) if last.starts_with(LANGUAGE) => {
+            i18n::speak(&last[LANGUAGE.len()..]);
+            rest
+        }
+        _ => words,
+    }
+}
+
+/// The charge to offer for a UPS: higher where the charge is a guess.
+pub fn usual_charge(device: Option<&Device>) -> u8 {
+    if device.is_some_and(Device::guesses_charge) {
+        GUESSED_CHARGE
+    } else {
+        USUAL_CHARGE
+    }
+}
+
+// ---------------------------
+//   Outcome
+// ---------------------------
+/// What came of the setup. With a name and a problem, the UPS works and the shutdown does not.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Outcome {
+    /// The name NUT knows the UPS by; empty when it was not set up.
+    pub ups: String,
+    /// What went wrong, in words; empty when nothing did.
+    pub problem: String,
+}
+
+/// The line that gives the name of the UPS, among those that tell each step: as in ups.conf.
+pub fn name_line(ups: &str) -> String {
+    format!("[{ups}]")
+}
+
+/// The name a line gives, when it is that one.
+fn name_in(line: &str) -> Option<&str> {
+    line.strip_prefix('[')?.strip_suffix(']')
+}
+
+// ---------------------------
+//   run
+// ---------------------------
+/// Carries a plan out: the system asks for the password, and each step is told as it starts. It
+/// returns when all is done, which takes a minute or more.
+pub fn run(plan: &Plan, step: impl FnMut(&str)) -> Outcome {
+    let failed = |problem: String| Outcome {
+        ups: String::new(),
+        problem,
+    };
+    let Some(program) = launch::tray_program() else {
+        return failed(t("setup.no_program").to_string());
+    };
+    let mut command = Command::new(ASKS_PASSWORD);
+    // Without a window to ask in it would ask in a terminal no one may be looking at.
+    command
+        .arg("--disable-internal-agent")
+        .arg(program)
+        .args(plan.words())
+        .arg(format!("{LANGUAGE}{}", i18n::language()));
+    carry_out(command, step, &plan.command()).unwrap_or_else(|_| failed(tf("setup.cannot_ask", &[&plan.command()])))
+}
+
+/// Runs the command of a setup, and reads what it tells.
+fn carry_out(mut command: Command, mut step: impl FnMut(&str), by_hand: &str) -> std::io::Result<Outcome> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut outcome = Outcome::default();
+    if let Some(told) = child.stdout.take() {
+        for line in BufReader::new(told).lines().map_while(Result::ok) {
+            match name_in(&line) {
+                Some(name) => outcome.ups = name.to_string(),
+                None => step(&line),
+            }
+        }
+    }
+    let mut errors = String::new();
+    if let Some(mut told) = child.stderr.take() {
+        let _ = told.read_to_string(&mut errors);
+    }
+    let status = child.wait()?;
+    outcome.problem = match status.code() {
+        Some(0) => String::new(),
+        Some(NOT_GIVEN) => t("setup.not_given").to_string(),
+        Some(CANNOT_ASK) => tf("setup.cannot_ask", &[&by_hand]),
+        _ => last_line(&errors).unwrap_or_else(|| t("setup.stopped").to_string()),
+    };
+    Ok(outcome)
+}
+
+/// The last line with something in it.
+pub fn last_line(text: &str) -> Option<String> {
+    text.lines().map(str::trim).rfind(|line| !line.is_empty()).map(str::to_string)
+}
+
+// ---------------------------
+//   look
+// ---------------------------
+/// Looks for a UPS on the NUT server of another computer: empty when there is one, or what is
+/// missing there.
+pub fn look(host: &str, port: u16) -> String {
+    match nut::fetch(host, port, "") {
+        Ok(_) => String::new(),
+        // In the words of a NAS, which is what most have: its settings have a switch for this.
+        Err(failure) if matches!(failure.cause, Cause::NoServer | Cause::Denied) => tf("setup.no_server", &[&host.trim()]),
+        Err(failure) => {
+            let there = Config {
+                host: host.trim().to_string(),
+                port,
+                ..Config::default()
+            };
+            let guide = guide::guide(&failure, &there);
+            std::iter::once(guide.title)
+                .chain(guide.steps)
+                .map(|line| if line.ends_with('.') { line } else { format!("{line}.") })
+                .collect::<Vec<_>>()
+                .join(" ")
+        }
+    }
+}
+
+// ---------------------------
+//   The settings that follow
+// ---------------------------
+/// The settings once NUT is set up here. upsmon shuts the computer down, and ups-gui does not do
+/// it a second time; where upsmon did not start, ups-gui does it in its place.
+pub fn settings_here(cfg: &Config, plan: &Plan, outcome: &Outcome) -> Config {
+    Config {
+        host: LOCAL_HOST.to_string(),
+        port: UPSD_PORT,
+        ups: outcome.ups.clone(),
+        shutdown: match plan.charge {
+            Some(_) if !outcome.problem.is_empty() => ShutdownWhen::Charge,
+            _ => ShutdownWhen::Never,
+        },
+        shutdown_charge: plan.charge.unwrap_or(cfg.shutdown_charge),
+        ..cfg.clone()
+    }
+    .checked()
+}
+
+/// The settings for a UPS of another computer, where ups-gui does the shutdown: upsmon would
+/// need a password of that server.
+pub fn settings_there(cfg: &Config, host: &str, port: u16, charge: Option<u8>) -> Config {
+    Config {
+        host: host.trim().to_string(),
+        port,
+        ups: String::new(),
+        shutdown: if charge.is_some() {
+            ShutdownWhen::Charge
+        } else {
+            ShutdownWhen::Never
+        },
+        shutdown_charge: charge.unwrap_or(cfg.shutdown_charge),
+        ..cfg.clone()
+    }
+    .checked()
+}
+
+// ---------------------------
+//   Proof
+// ---------------------------
+/// Where the trial at the end is: the plug of the UPS is pulled for a moment, and put back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Proof {
+    /// The battery is too low for it.
+    #[default]
+    Charging,
+    /// The plug is to be pulled.
+    Ready,
+    /// The power is out: the plug is to be put back.
+    Out,
+    /// The power is back: everything works.
+    Done,
+}
+
+// ---------------------------
+//   Proof impl
+// ---------------------------
+impl Proof {
+    /// Where the trial is after a reading, with the charge the computer shuts down at.
+    #[must_use]
+    pub fn next(self, level: Level, charge: Option<u8>, limit: Option<u8>) -> Self {
+        let on_battery = matches!(level, Level::OnBattery | Level::LowBattery);
+        match self {
+            Self::Done => Self::Done,
+            _ if on_battery => Self::Out,
+            Self::Out if level == Level::Online => Self::Done,
+            Self::Out => Self::Out,
+            // A trial must not end in a true shutdown.
+            Self::Charging | Self::Ready => {
+                let least = limit.unwrap_or(USUAL_CHARGE).saturating_add(TRIAL_MARGIN).min(95);
+                if charge.is_none_or(|charge| charge >= least) {
+                    Self::Ready
+                } else {
+                    Self::Charging
+                }
+            }
+        }
+    }
+
+    /// The name the windows know it by.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Charging => "charging",
+            Self::Ready => "ready",
+            Self::Out => "out",
+            Self::Done => "done",
+        }
+    }
+
+    /// What to do, or what was seen.
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Charging => t("setup.proof_charging"),
+            Self::Ready => t("setup.proof_ready"),
+            Self::Out => t("setup.proof_out"),
+            Self::Done => t("setup.proof_done"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fake::{FakeUpsd, HOST};
+
+    /// The plan for a UPS on nutdrv_qx.
+    fn plan(charge: Option<u8>) -> Plan {
+        Plan {
+            device: Device::of("0665:5161").unwrap(),
+            charge,
+        }
+    }
+
+    #[test]
+    fn a_plan_is_read_back_from_its_words_and_from_nothing_else() {
+        for plan in [plan(None), plan(Some(30))] {
+            assert_eq!(Plan::from_words(&plan.words()[1..]), Some(plan));
+        }
+        assert_eq!(plan(Some(30)).command(), "sudo ups-gui --setup-nut 0665:5161 charge=30");
+        for words in [
+            "",
+            "0627:0001",
+            "0665:5161 charge=",
+            "0665:5161 charge=99",
+            "0665:5161 charge=30 more",
+            "0665:5161 30",
+            "x;reboot",
+        ] {
+            let words: Vec<String> = words.split(' ').map(str::to_string).collect();
+            assert_eq!(Plan::from_words(&words), None, "{words:?}");
+        }
+        assert_eq!(Plan::from_words(&[]), None);
+        // The language is no part of the plan.
+        let words = ["0665:5161".to_string(), "lang=it".to_string()];
+        assert_eq!(Plan::from_words(&words), None);
+        assert_eq!(Plan::from_words(speak(&words)), Some(plan(None)));
+        assert_eq!(speak(&words[..1]), &words[..1]);
+    }
+
+    #[test]
+    fn what_will_be_done_is_said_first() {
+        let lines = plan(Some(30)).lines_for(false, "/etc/nut");
+        assert_eq!(lines.len(), 4);
+        assert!(lines[0].starts_with("Install NUT"));
+        assert!(lines[1].contains("/etc/nut") && lines[1].contains("copy"));
+        assert!(lines[3].contains("30 %"));
+        let lines = plan(None).lines_for(true, "/etc/ups");
+        assert_eq!(lines.len(), 3);
+        assert!(lines[2].contains("not shut"));
+        assert_eq!(usual_charge(Some(&plan(None).device)), 50);
+        assert_eq!(usual_charge(Device::of("051d:0002").as_ref()), 30);
+        assert_eq!(usual_charge(None), 30);
+    }
+
+    #[test]
+    fn the_steps_the_name_and_the_problem_are_read_from_the_setup() {
+        let run = |script: &str| {
+            let mut command = Command::new("sh");
+            command.args(["-c", script]);
+            let mut steps = Vec::new();
+            let outcome = carry_out(command, |step| steps.push(step.to_string()), "by hand").unwrap();
+            (steps, outcome.ups, outcome.problem)
+        };
+        let (steps, ups, problem) = run("echo one; echo '[ups]'; echo two");
+        assert_eq!(
+            (steps.join(" ").as_str(), ups.as_str(), problem.as_str()),
+            ("one two", "ups", "")
+        );
+        let (_, ups, problem) = run("echo '[ups]'; echo noise >&2; echo 'no service' >&2; echo >&2; exit 1");
+        assert_eq!((ups.as_str(), problem.as_str()), ("ups", "no service"));
+        assert!(run("exit 126").2.contains("password"));
+        assert!(run("exit 127").2.contains("by hand"));
+        assert_eq!(run("exit 1").2, t("setup.stopped"));
+    }
+
+    #[test]
+    fn a_server_is_looked_at_before_it_is_taken() {
+        let mut fake = FakeUpsd::with_ups("nas");
+        let port = fake.port();
+        assert_eq!(look(HOST, port), "");
+        fake.fail(Some("DATA-STALE"));
+        assert!(look(HOST, port).contains("driver of the UPS does not answer. "));
+        fake.stop();
+        assert!(look(HOST, port).starts_with("127.0.0.1 does not answer"));
+    }
+
+    #[test]
+    fn the_shutdown_is_done_once_and_by_who_can() {
+        let before = Config {
+            host: "nas".into(),
+            shutdown: ShutdownWhen::Time,
+            ..Config::default()
+        };
+        let mut outcome = Outcome {
+            ups: "ups".into(),
+            problem: String::new(),
+        };
+        let cfg = settings_here(&before, &plan(Some(40)), &outcome);
+        assert!(cfg.is_local());
+        assert_eq!(
+            (cfg.ups.as_str(), cfg.shutdown, cfg.shutdown_charge),
+            ("ups", ShutdownWhen::Never, 40)
+        );
+        // upsmon did not start.
+        outcome.problem = "no service".into();
+        let cfg = settings_here(&before, &plan(Some(40)), &outcome);
+        assert_eq!(cfg.shutdown, ShutdownWhen::Charge);
+        assert_eq!(settings_here(&before, &plan(None), &outcome).shutdown, ShutdownWhen::Never);
+
+        let cfg = settings_there(&before, " nas.lan ", 3493, Some(25));
+        assert_eq!(
+            (cfg.host.as_str(), cfg.shutdown, cfg.shutdown_charge),
+            ("nas.lan", ShutdownWhen::Charge, 25)
+        );
+        assert_eq!(settings_there(&before, "nas", 3493, None).shutdown, ShutdownWhen::Never);
+    }
+
+    #[test]
+    fn the_trial_waits_for_the_plug_and_for_a_charged_battery() {
+        let mut proof = Proof::default().next(Level::Online, Some(60), Some(50));
+        assert_eq!(proof, Proof::Charging);
+        for (level, charge, then) in [
+            (Level::Online, 70, Proof::Ready),
+            (Level::Unknown, 70, Proof::Ready),
+            (Level::OnBattery, 65, Proof::Out),
+            (Level::Unknown, 65, Proof::Out),
+            (Level::LowBattery, 65, Proof::Out),
+            (Level::Online, 60, Proof::Done),
+            (Level::OnBattery, 60, Proof::Done),
+        ] {
+            proof = proof.next(level, Some(charge), Some(50));
+            assert_eq!(proof, then);
+        }
+        assert_eq!(Proof::default().next(Level::Online, None, None), Proof::Ready);
+        assert_eq!(Proof::default().next(Level::Online, Some(100), Some(95)), Proof::Ready);
+    }
+}

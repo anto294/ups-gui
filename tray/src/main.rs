@@ -1,6 +1,6 @@
 //! ups-gui: a monitor for a UPS managed by NUT. This is its resident program: the system tray
 //! icon, the periodic readings, the notifications, and the shutdown of this computer in a
-//! blackout when the settings ask for it.
+//! blackout when the settings ask for it. Started as root with --setup-nut it sets NUT up.
 //!
 //! The window is another program, one per family of desktops (ups-gui-kde, ups-gui-gnome), that
 //! the icon starts on request: none of the toolkits of a window is loaded here.
@@ -8,6 +8,7 @@
 mod icon;
 mod notify;
 mod power;
+mod setup;
 mod theme;
 mod tray;
 mod trial;
@@ -15,10 +16,20 @@ mod trial;
 use std::process::ExitCode;
 
 use ups_gui_core::i18n::{t, tf};
+use ups_gui_core::setup as guided;
 use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, samples, shutdown, upsmon};
 
 /// The options of the command line.
-const OPTIONS: [&str; 7] = ["--hidden", "--window", upsmon::OPTION, "-h", "--help", "-V", "--version"];
+const OPTIONS: [&str; 8] = [
+    "--hidden",
+    "--window",
+    upsmon::OPTION,
+    guided::OPTION,
+    "-h",
+    "--help",
+    "-V",
+    "--version",
+];
 
 // ---------------------------
 //   main
@@ -26,6 +37,10 @@ const OPTIONS: [&str; 7] = ["--hidden", "--window", upsmon::OPTION, "-h", "--hel
 /// Reads the command line and takes the role it asks for.
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // As root, and with words of its own after it: nothing else of the command line is read.
+    if args.first().is_some_and(|first| first == guided::OPTION) {
+        return setup::run(&args[1..]);
+    }
     let has = |flag: &str| args.iter().any(|a| a == flag);
 
     let page = args.iter().find_map(|a| launch::page_of(a)).unwrap_or_default();

@@ -29,6 +29,7 @@ Depends:
  hicolor-icon-theme,
 Recommends:
  ups-gui-kde | ups-gui-gnome,
+ pkexec,
 Suggests:
  nut-server,
  nut-client,

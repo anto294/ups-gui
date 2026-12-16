@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks what the compiler does not see, in a Debian 13 container: the scripts, the desktop entry,
-# the AppStream data, the icon and the manual pages.
+# the AppStream data, the icon, the polkit action and the manual pages.
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
@@ -21,7 +21,7 @@ id=io.github.anto294.ups-gui
 desktop-file-validate "packaging/linux/$id.desktop"
 # No network: the address of a screenshot is of a file of this repository, checked below.
 appstreamcli validate --no-net --explain "packaging/linux/$id.metainfo.xml"
-xmllint --noout "packaging/linux/$id.svg"
+xmllint --nonet --noout "packaging/linux/$id.svg" "packaging/linux/$id.policy"
 mandoc -T lint -W warning packaging/linux/ups-gui.1
 
 # The pictures the AppStream data and the README show are in the repository.

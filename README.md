@@ -56,7 +56,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 
 ## Requirements
 
-- A running `upsd` with the UPS configured, on this computer or on another. ups-gui does not set NUT up.
+- A running `upsd` with the UPS configured, on this computer or on another. `ups-gui --setup-nut` sets NUT up for a UPS plugged in by USB, see [below](#setting-nut-up).
 - To build: Rust 1.85 or later. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers; on Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`. The window of GNOME needs the development files of GTK 4 and libadwaita; on Debian 13: `apt install libgtk-4-dev libadwaita-1-dev`.
 - To run `ups-gui`, the tray icon and the notifications: D-Bus only.
 - To run `ups-gui-kde`: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`.
@@ -101,6 +101,7 @@ The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` an
 ups-gui            the tray icon, and the window
 ups-gui --hidden   the tray icon only (what the start at login runs)
 ups-gui --window   the window only
+ups-gui --setup-nut 0665:5161 charge=30    set NUT up, as root, see below
 ups-gui --upsmon-setup    write the script that sets upsmon up, see below
 ups-gui --page=settings   the window on a page: overview, details, history, graphs, settings or about
 ```
@@ -127,6 +128,21 @@ The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 | `icon` | `auto` | The tray icon: `auto`, `light`, `dark` or `contrast`. |
 | `model` | empty | The model, by its name in the models table; empty to let the table tell it. |
 | `advanced` | `false` | The advanced interface; `false` for the easy one. |
+
+### Setting NUT up
+
+For a UPS plugged into this computer by USB, told by its ids from the table NUT has of them (`data/usb.tsv`), one command sets NUT up:
+
+```sh
+sudo ups-gui --setup-nut 0665:5161 charge=30    # the USB ids of the UPS, as lsusb shows them
+```
+
+It:
+
+1. installs NUT, where it is missing, with the program of the distribution;
+2. adds the UPS to `ups.conf`, unless it is there already, and sets the mode in `nut.conf`. Each file it changes is kept beside itself as it was before, named `*.before-ups-gui`;
+3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were;
+4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in).
 
 ### Shutdown in a blackout
 
@@ -183,7 +199,7 @@ These UPSes do not measure their charge either. The driver guesses it from the v
 A Cargo workspace of four crates:
 
 - `core/`: what every part shares, with no toolkit in it: the client of `upsd`, the models table, the settings, the texts, when to notify, when to shut down, what a window shows.
-- `tray/`: `ups-gui`, the tray icon and the notifications.
+- `tray/`: `ups-gui`, the tray icon and the notifications, and the part of the guided setup that runs as root (`tray/src/setup.rs`).
 - `kde/`: `ups-gui-kde`, the window of KDE: QML (`kde/qml/Main.qml`) over a QObject written in Rust (`kde/src/window.rs`) through [cxx-qt](https://github.com/KDAB/cxx-qt), with a few lines of C++ that start the Qt application (`kde/cpp/`).
 - `gnome/`: `ups-gui-gnome`, the window of GNOME: GTK 4 and libadwaita through [gtk4-rs](https://gtk-rs.org) (`gnome/src/window.rs`).
 
@@ -209,7 +225,7 @@ scripts/fake-upsd.py --port 3500    # then, in the settings of ups-gui: standalo
 
 It takes commands as it runs: `ob` for a blackout, `lb` for a battery almost empty, `fsd` for the order of NUT to shut down, `ol` for the power back, `stale` for a driver that lost its UPS, `none` for a server with no UPS, `play` for a whole blackout by itself. The top of the file has them all.
 
-`scripts/update-db.py` writes the models table, `data/models.tsv`, again from NUT's two lists.
+`scripts/update-db.py` writes the models table, `data/models.tsv`, again from NUT's two lists, and `scripts/update-usb.py` the table of the USB ids, `data/usb.tsv`, from the udev rules an installed NUT has.
 
 ## Contributing
 
@@ -225,4 +241,4 @@ See [SECURITY.md](SECURITY.md). Please do not open a public issue for a vulnerab
 
 ## License
 
-[GPL-3.0-or-later](LICENSE). The models table is derived from the hardware compatibility list and the devices dumps library of Network UPS Tools (GPL-2.0-or-later). Tux, in the app icon, is the Linux mascot first drawn by Larry Ewing.
+[GPL-3.0-or-later](LICENSE). The models table is derived from the hardware compatibility list and the devices dumps library of Network UPS Tools (GPL-2.0-or-later), and the table of the USB ids from its udev rules. Tux, in the app icon, is the Linux mascot first drawn by Larry Ewing.
