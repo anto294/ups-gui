@@ -34,7 +34,7 @@ ups-gui never commands the UPS. Shutting the computer down when the battery runs
 
 ## Status
 
-Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The window has been tried on GNOME too (Debian 13), and the guided setup with that UPS on Debian 13 and on Arch Linux. The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension, which Ubuntu comes with. Without a tray the notifications still arrive, and the window opens from the applications of the desktop.
+Early: 0.1.0 is the first release. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The window has been tried on GNOME too (Debian 13), and the guided setup with that UPS on Debian 13 and on Arch Linux. The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension, which Ubuntu comes with. Without a tray the notifications still arrive, and the window opens from the applications of the desktop.
 
 ## What it does
 
@@ -81,7 +81,7 @@ install -Dm644 packaging/linux/io.github.anto294.ups-gui.metainfo.xml -t ~/.loca
 
 ## Packages
 
-There is no release yet, so no package to download. The packages are three, so that no desktop gets the toolkit of another: `ups-gui`, the tray icon and the notifications, and the two windows, `ups-gui-kde` and `ups-gui-gnome`. Install the first and the window of your desktop:
+Download them from the [latest release](https://github.com/anto294/ups-gui/releases/latest). They are three, so that no desktop gets the toolkit of another: `ups-gui`, the tray icon and the notifications, and the two windows, `ups-gui-kde` and `ups-gui-gnome`. Install the first and the window of your desktop:
 
 ```sh
 # Debian 13 and Ubuntu, with GNOME
