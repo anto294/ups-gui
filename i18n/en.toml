@@ -130,6 +130,7 @@ overload = "The UPS has too much load: in a blackout it may turn off at once. Un
 open = "Open"
 
 [window]
+menu = "Main menu"
 search = "Search…"
 overview = "Overview"
 details = "Details"

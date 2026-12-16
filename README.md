@@ -51,6 +51,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 - **Easy and advanced.** The easy interface, the default, shows the essentials in plain words: whether the power is there, the battery, and how long it lasts. The advanced one has every value and every setting.
 - **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
 - **Models table.** 1818 UPS models from NUT's hardware compatibility list and devices dumps library are built in. A UPS that does not report its own name is told by what it does report (USB ids, driver, firmware family, nominal current and battery voltage). The table also gives the nominal power, so the load is shown in W or VA, and an estimate of the runtime for a UPS that reports none. Every value the UPS did not report itself is marked with ≈.
+- **Keyboard and screen readers.** Every page works without a pointer, and a screen reader such as Orca tells each value with its name.
 - **English and Italian**, by the language of the session.
 
 ## Requirements
