@@ -26,6 +26,7 @@ esac
 id=io.github.anto294.ups-gui
 test -f "/usr/share/applications/$id.desktop"
 test -f "/usr/share/metainfo/$id.metainfo.xml"
+test -f "/usr/share/polkit-1/actions/$id.policy"
 test -f "/usr/share/icons/hicolor/scalable/apps/$id.svg"
 # A container may leave the manual pages out of what it unpacks: the list of the package has them.
 "${list[@]}" ups-gui | grep -q 'man1/ups-gui\.1'

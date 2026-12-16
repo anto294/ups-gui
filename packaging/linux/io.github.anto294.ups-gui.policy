@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The guided setup of ups-gui runs /usr/bin/ups-gui as root, with the option named at the end:
+     this is what the system says when it asks for the password. Any other use of ups-gui through
+     pkexec is not covered. -->
+<policyconfig>
+  <vendor>ups-gui</vendor>
+  <vendor_url>https://github.com/anto294/ups-gui</vendor_url>
+  <icon_name>io.github.anto294.ups-gui</icon_name>
+  <action id="io.github.anto294.ups-gui.setup-nut">
+    <description>Set NUT up for a UPS</description>
+    <description xml:lang="it">Configurare NUT per un UPS</description>
+    <message>Authentication is required to set the UPS up</message>
+    <message xml:lang="it">Serve l'autenticazione per configurare l'UPS</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/ups-gui</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--setup-nut</annotate>
+  </action>
+</policyconfig>

@@ -42,6 +42,7 @@ package_ups-gui() {
   optdepends=('ups-gui-kde: the window for KDE Plasma and LXQt'
               'ups-gui-gnome: the window for GNOME and the other desktops'
               'nut: to manage a UPS connected to this computer'
+              'polkit: to ask for the password in the guided setup'
               'gnome-shell-extension-appindicator: the tray icon on GNOME')
 
   cd "$pkgbase-$pkgver"
@@ -50,6 +51,7 @@ package_ups-gui() {
   install -Dm644 "packaging/linux/$id.desktop" -t "$pkgdir/usr/share/applications"
   install -Dm644 "packaging/linux/$id.metainfo.xml" -t "$pkgdir/usr/share/metainfo"
   install -Dm644 "packaging/linux/$id.svg" -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+  install -Dm644 "packaging/linux/$id.policy" -t "$pkgdir/usr/share/polkit-1/actions"
   install -Dm644 packaging/linux/ups-gui.1 -t "$pkgdir/usr/share/man/man1"
 }
 

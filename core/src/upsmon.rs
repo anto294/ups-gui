@@ -1,6 +1,6 @@
 //! The setup of upsmon, the part of NUT that shuts this computer down as a service, with no one
-//! logged in. ups-gui does not touch the settings of NUT: it writes a script the user reads and
-//! runs, for the UPS and the limit of the settings.
+//! logged in. It is a script, for the UPS and the limit of the settings: the user reads it and
+//! runs it, or the guided setup does (tray/src/setup.rs).
 
 use crate::config::{Config, ShutdownWhen};
 use crate::i18n::{t, tf};

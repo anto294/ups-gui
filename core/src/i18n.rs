@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 
 /// The English texts: the reference.
 const ENGLISH: &str = include_str!("../../i18n/en.toml");
@@ -13,14 +13,35 @@ const ENGLISH: &str = include_str!("../../i18n/en.toml");
 /// The translations there are: the language code a locale starts with, and the embedded file.
 const TRANSLATIONS: &[(&str, &str)] = &[("it", include_str!("../../i18n/it.toml"))];
 
+/// The code of the reference.
+const ENGLISH_CODE: &str = "en";
+
+/// The language told by who started the program, when the environment does not have it.
+static TOLD: OnceLock<String> = OnceLock::new();
+
 /// Every text by its key, in the language of the session.
 static TEXTS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
     let mut texts = parse(ENGLISH);
-    if let Some(file) = translation(&locale()) {
+    if let Some((_, file)) = translation(TOLD.get().unwrap_or(&locale())) {
         texts.extend(parse(file));
     }
     texts
 });
+
+// ---------------------------
+//   The language
+// ---------------------------
+/// The code of the language the texts are in: "en", "it".
+pub fn language() -> &'static str {
+    translation(&locale()).map_or(ENGLISH_CODE, |(code, _)| code)
+}
+
+/// Has the texts in a language, by its code, whatever the environment says: a program started as
+/// root has that of the system. It counts before the first text is asked for; a code of no
+/// translation is English.
+pub fn speak(code: &str) {
+    let _ = TOLD.set(code.to_string());
+}
 
 // ---------------------------
 //   t
@@ -82,17 +103,17 @@ fn locale() -> String {
 // ---------------------------
 //   translation
 // ---------------------------
-/// The translation for a locale, if there is one: "it_IT.UTF-8" gives Italian. A list of
-/// languages in order of preference, as LANGUAGE holds ("de:it:en"), gives the first there is
-/// a text for: Italian here, and nothing, which is English, for "en:it".
-fn translation(locale: &str) -> Option<&'static str> {
+/// The code and the file of the translation for a locale, if there is one: "it_IT.UTF-8" gives
+/// Italian. A list of languages in order of preference, as LANGUAGE holds ("de:it:en"), gives
+/// the first there is a text for: Italian here, and nothing, which is English, for "en:it".
+fn translation(locale: &str) -> Option<(&'static str, &'static str)> {
     for wanted in locale.split(':') {
         let language = wanted.split(['_', '.', '@']).next().unwrap_or_default();
-        if language == "en" || language == "C" {
+        if language == ENGLISH_CODE || language == "C" {
             return None;
         }
-        if let Some((_, file)) = TRANSLATIONS.iter().find(|(code, _)| *code == language) {
-            return Some(file);
+        if let Some(found) = TRANSLATIONS.iter().find(|(code, _)| *code == language) {
+            return Some(*found);
         }
     }
     None
@@ -132,9 +153,12 @@ mod tests {
         include_str!("launch.rs"),
         include_str!("nut.rs"),
         include_str!("samples.rs"),
+        include_str!("setup.rs"),
+        include_str!("upsmon.rs"),
         include_str!("view.rs"),
         include_str!("../../tray/src/main.rs"),
         include_str!("../../tray/src/notify.rs"),
+        include_str!("../../tray/src/setup.rs"),
         include_str!("../../tray/src/tray.rs"),
         include_str!("../../kde/src/window.rs"),
         include_str!("shutdown.rs"),

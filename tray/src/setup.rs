@@ -1,0 +1,561 @@
+//! `ups-gui --setup-nut`: sets NUT up for a UPS plugged in by USB, as root. The windows start it
+//! through pkexec, and it can be run with sudo.
+//!
+//! It takes the ids of a UPS NUT knows, a charge and a language, and nothing else: no path, no name and no
+//! text of the user who asks ever reaches a file or a command of root. It tells each step on the
+//! standard output, and the name it gave the UPS as `[name]`. When the UPS does not answer in the
+//! end, the files of NUT are put back as they were.
+
+use std::fs;
+use std::io::{self, Write};
+use std::os::unix::fs::{chown, MetadataExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use ups_gui_core::config::{Config, ShutdownWhen, LOCAL_HOST};
+use ups_gui_core::i18n::{t, tf};
+use ups_gui_core::nut::{self, Level};
+use ups_gui_core::setup::{self, Plan};
+use ups_gui_core::upsmon;
+use ups_gui_core::usb::{self, Device};
+
+/// The name given to the UPS; with a number after it when it is taken.
+const NAME: &str = "ups";
+
+/// What the copy of a file, as it was before the first change, has at the end of its name.
+const BEFORE: &str = ".before-ups-gui";
+
+/// The group of the files of NUT, which may hold passwords: root writes, NUT reads, no one else.
+const GROUP: &str = "nut";
+
+/// How long the UPS is waited for: some drivers take half a minute to know it.
+const ANSWER: Duration = Duration::from_secs(75);
+
+/// The folders the programs of the system are in.
+const PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+/// The services of NUT to start with the computer, by the names its versions gave them. One that
+/// is not there is passed over.
+const UNITS: [&str; 5] = [
+    "nut-driver-enumerator.service",
+    "nut-driver-enumerator.path",
+    "nut-driver.target",
+    "nut-server.service",
+    "nut.target",
+];
+
+/// How each distribution installs NUT: its program, what brings its lists up to date where that
+/// can be done by itself, and what installs.
+const INSTALLERS: [(&str, &[&str], &[&str]); 3] = [
+    (
+        "apt-get",
+        &["-o", "DPkg::Lock::Timeout=120", "update"],
+        &["-o", "DPkg::Lock::Timeout=120", "install", "-y", "nut-server", "nut-client"],
+    ),
+    // New lists with old packages are an update by half, which Arch Linux does not support.
+    ("pacman", &[], &["-S", "--noconfirm", "--needed", "nut"]),
+    ("dnf", &[], &["install", "-y", "nut"]),
+];
+
+// ---------------------------
+//   run
+// ---------------------------
+/// Carries out the plan of those words.
+pub fn run(words: &[String]) -> ExitCode {
+    let Some(plan) = Plan::from_words(setup::speak(words)) else {
+        eprintln!("ups-gui: {}", t("setup.usage"));
+        return ExitCode::from(2);
+    };
+    match carry_out(&plan) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(problem) => {
+            eprintln!("{problem}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Tells a step, at once: who reads it is another program. When that one is gone, as with its
+/// window closed, the setup goes on to its end all the same.
+fn say(step: &str) {
+    let mut out = io::stdout();
+    let _ = writeln!(out, "{step}").and_then(|()| out.flush());
+}
+
+/// Every step, in order; the error is for the user.
+fn carry_out(plan: &Plan) -> Result<(), String> {
+    if !fs::metadata("/proc/self").is_ok_and(|me| me.uid() == 0) {
+        return Err(tf("setup.root", &[&plan.command()]));
+    }
+    if !Path::new("/run/systemd/system").is_dir() {
+        return Err(t("setup.systemd").to_string());
+    }
+    // With the name it gives itself, which is only shown.
+    let device = usb::connected()
+        .into_iter()
+        .find(|device| device.id == plan.device.id)
+        .ok_or_else(|| tf("setup.not_plugged", &[&plan.device.name]))?;
+    if !nut::upsd_installed() {
+        say(t("setup.step_install"));
+        install()?;
+    }
+
+    say(t("setup.step_write"));
+    let mut files = Files::new(Path::new(nut::conf_dir()));
+    let name = match write(&mut files, &device) {
+        Ok(name) => name,
+        Err(e) => {
+            files.undo();
+            return Err(tf("setup.not_written", &[&e]));
+        }
+    };
+
+    say(t("setup.step_start"));
+    start(&device, &name);
+
+    say(t("setup.step_answer"));
+    if !answers(&name) {
+        if files.undo() {
+            leave(&name);
+        }
+        return Err(tf("setup.no_answer", &[&device.name]));
+    }
+    say(&setup::name_line(&name));
+
+    if let Some(charge) = plan.charge {
+        say(t("setup.step_shutdown"));
+        shut_down_at(&name, charge)?;
+    }
+    Ok(())
+}
+
+// ---------------------------
+//   The programs of the system
+// ---------------------------
+/// A program of the system, with nothing of who asks but the language.
+fn program(name: &str, args: &[&str]) -> Command {
+    let mut command = Command::new(name);
+    command.args(args).env("PATH", PATH).stdin(Stdio::null());
+    command
+}
+
+/// Runs a program to its end: whether it went well, and the last thing it complained of.
+fn outcome(command: &mut Command) -> Result<(), String> {
+    match command.output() {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => {
+            Err(setup::last_line(&String::from_utf8_lossy(&output.stderr)).unwrap_or_else(|| output.status.to_string()))
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Runs a program whose failure is told by what comes after it.
+fn attempt(name: &str, args: &[&str]) -> bool {
+    outcome(&mut program(name, args)).is_ok()
+}
+
+/// Installs NUT with the program of this distribution.
+fn install() -> Result<(), String> {
+    let found = INSTALLERS
+        .iter()
+        .find(|(name, _, _)| std::env::split_paths(PATH).any(|dir| dir.join(name).is_file()));
+    let Some((name, update, install)) = found else {
+        return Err(t("setup.no_installer").to_string());
+    };
+    let run = |args: &[&str]| outcome(program(name, args).env("DEBIAN_FRONTEND", "noninteractive"));
+    let mut done = run(install);
+    if done.is_err() && !update.is_empty() {
+        // Lists never read, or too old.
+        done = run(update).and_then(|()| run(install));
+    }
+    done.map_err(|e| tf("setup.not_installed", &[&e]))
+}
+
+/// Starts NUT, now and with the computer, for a UPS of that name.
+fn start(device: &Device, name: &str) {
+    // The rules of NUT give it the UPS when this is plugged in: it already is.
+    if let Some((vendor, product)) = device.id.split_once(':') {
+        attempt("udevadm", &["control", "--reload"]);
+        attempt(
+            "udevadm",
+            &[
+                "trigger",
+                "--action=add",
+                "--subsystem-match=usb",
+                &format!("--attr-match=idVendor={vendor}"),
+                &format!("--attr-match=idProduct={product}"),
+            ],
+        );
+        attempt("udevadm", &["settle", "--timeout=10"]);
+    }
+    for unit in UNITS {
+        attempt("systemctl", &["enable", "--quiet", unit]);
+    }
+    // Not waited for: a driver that does not find its UPS tries for a minute and a half.
+    if attempt("systemctl", &["cat", "nut-driver@.service"]) {
+        attempt("systemctl", &["restart", "nut-driver-enumerator.service"]);
+        attempt("systemctl", &["restart", "--no-block", &format!("nut-driver@{name}.service")]);
+    } else {
+        attempt("systemctl", &["restart", "--no-block", "nut-driver.service"]);
+    }
+    attempt("systemctl", &["restart", "--no-block", "nut-server.service"]);
+}
+
+/// Has NUT go back to the files it had, without the driver of a UPS that did not answer: it would
+/// try for ever.
+fn leave(name: &str) {
+    attempt(
+        "systemctl",
+        &["disable", "--quiet", "--now", &format!("nut-driver@{name}.service")],
+    );
+    attempt("systemctl", &["restart", "nut-driver-enumerator.service"]);
+    attempt("systemctl", &["restart", "--no-block", "nut-server.service"]);
+}
+
+/// Whether the UPS answers through upsd, waiting for it.
+fn answers(name: &str) -> bool {
+    let until = Instant::now() + ANSWER;
+    while Instant::now() < until {
+        // A driver that is still getting to know its UPS gives a state with nothing in it.
+        if nut::fetch(LOCAL_HOST, setup::UPSD_PORT, name).is_ok_and(|reading| reading.data.level() != Level::Unknown) {
+            return true;
+        }
+        thread::sleep(Duration::from_secs(1));
+    }
+    false
+}
+
+/// Has upsmon shut this computer down at a charge, with the script of `--upsmon-setup`.
+fn shut_down_at(name: &str, charge: u8) -> Result<(), String> {
+    let cfg = Config {
+        ups: name.to_string(),
+        shutdown: ShutdownWhen::Charge,
+        shutdown_charge: charge,
+        ..Config::default()
+    };
+    let script = upsmon::script(&cfg)?;
+    let mut shell = program("sh", &[])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    if let Some(mut input) = shell.stdin.take() {
+        input.write_all(script.as_bytes()).map_err(|e| e.to_string())?;
+    }
+    let output = shell.wait_with_output().map_err(|e| e.to_string())?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let told = setup::last_line(&String::from_utf8_lossy(&output.stderr));
+    Err(told.unwrap_or_else(|| t("setup.stopped").to_string()))
+}
+
+// ---------------------------
+//   Files
+// ---------------------------
+/// The files of NUT, and how to put them back.
+struct Files {
+    /// Their folder.
+    dir: PathBuf,
+    /// Those changed, with what each held; None for one that was not there.
+    changed: Vec<(PathBuf, Option<String>)>,
+    /// The copies made beside them.
+    copies: Vec<PathBuf>,
+}
+
+// ---------------------------
+//   Files impl
+// ---------------------------
+impl Files {
+    /// The files of a folder, none of them changed.
+    fn new(dir: &Path) -> Self {
+        Self {
+            dir: dir.to_path_buf(),
+            changed: Vec::new(),
+            copies: Vec::new(),
+        }
+    }
+
+    /// What a file holds; None when it is not there.
+    fn read(&self, name: &str) -> io::Result<Option<String>> {
+        match fs::read_to_string(self.dir.join(name)) {
+            Ok(text) => Ok(Some(text)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Writes a file. One that is there keeps its owner and its rights, and the first time a copy
+    /// beside it; a new one is for root and NUT alone.
+    fn write(&mut self, name: &str, text: &str) -> io::Result<()> {
+        let path = self.dir.join(name);
+        let before = self.read(name)?;
+        if before.is_some() {
+            let copy = self.dir.join(format!("{name}{BEFORE}"));
+            if !copy.exists() {
+                fs::copy(&path, &copy)?;
+                let owner = fs::metadata(&path)?;
+                chown(&copy, Some(owner.uid()), Some(owner.gid()))?;
+                self.copies.push(copy);
+            }
+        }
+        let new = before.is_none();
+        self.changed.push((path.clone(), before));
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o640)
+            .open(&path)?;
+        if new {
+            chown(&path, None, Some(self.group()?))?;
+        }
+        file.write_all(text.as_bytes())
+    }
+
+    /// The group of NUT; where there is none by that name, the one of the folder.
+    fn group(&self) -> io::Result<u32> {
+        let groups = fs::read_to_string("/etc/group").unwrap_or_default();
+        match group_in(&groups, GROUP) {
+            Some(id) => Ok(id),
+            None => Ok(fs::metadata(&self.dir)?.gid()),
+        }
+    }
+
+    /// Puts every file back as it was, and takes the copies away; whether there was any to.
+    fn undo(&mut self) -> bool {
+        let any = !self.changed.is_empty();
+        for (path, before) in self.changed.drain(..).rev() {
+            let _ = match before {
+                Some(text) => fs::write(path, text),
+                None => fs::remove_file(path),
+            };
+        }
+        for copy in self.copies.drain(..) {
+            let _ = fs::remove_file(copy);
+        }
+        any
+    }
+}
+
+/// The number of a group in the list of them.
+fn group_in(groups: &str, name: &str) -> Option<u32> {
+    groups
+        .lines()
+        .map(|line| line.split(':').collect::<Vec<_>>())
+        .find(|fields| fields.first() == Some(&name))
+        .and_then(|fields| fields.get(2)?.parse().ok())
+}
+
+// ---------------------------
+//   write
+// ---------------------------
+/// Puts the UPS in the files of NUT; the answer is its name there.
+fn write(files: &mut Files, device: &Device) -> io::Result<String> {
+    fs::create_dir_all(&files.dir)?;
+    let ups_conf = files.read("ups.conf")?.unwrap_or_default();
+    let name = if let Some(name) = section_of(&ups_conf, device) {
+        name
+    } else {
+        let (name, text) = with_ups(&ups_conf, device);
+        files.write("ups.conf", &text)?;
+        name
+    };
+    let nut_conf = files.read("nut.conf")?.unwrap_or_default();
+    if let Some(text) = with_mode(&nut_conf) {
+        files.write("nut.conf", &text)?;
+    }
+    // upsd does not start without them, and what it does with empty ones is what is wanted here:
+    // it listens on this computer alone, and has no users.
+    for name in ["upsd.conf", "upsd.users"] {
+        if files.read(name)?.is_none() {
+            files.write(name, "")?;
+        }
+    }
+    Ok(name)
+}
+
+/// The sections of ups.conf: the name of each, and its settings.
+fn sections(ups_conf: &str) -> Vec<(String, Vec<(String, String)>)> {
+    let mut sections: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    for line in ups_conf.lines().map(str::trim) {
+        if let Some(name) = line.strip_prefix('[') {
+            let name = name.split(']').next().unwrap_or_default().trim().to_string();
+            sections.push((name, Vec::new()));
+        } else if let (Some((_, settings)), Some((key, value))) = (sections.last_mut(), line.split_once('=')) {
+            // A value may be quoted, and may have a comment after it.
+            let value = value.trim();
+            let value = match value.strip_prefix('"') {
+                Some(quoted) => quoted.split('"').next().unwrap_or_default(),
+                None => value.split('#').next().unwrap_or_default().trim(),
+            };
+            settings.push((key.trim().to_lowercase(), value.to_lowercase()));
+        }
+    }
+    sections
+}
+
+/// The name of the section ups.conf has for a UPS already: one with its ids or, where none are
+/// given, one that has its driver look for it. It is left as it is: who wrote it knew more.
+fn section_of(ups_conf: &str, device: &Device) -> Option<String> {
+    let (vendor, product) = device.id.split_once(':')?;
+    sections(ups_conf).into_iter().find_map(|(name, settings)| {
+        let get = |key: &str| settings.iter().find(|(k, _)| k == key).map(|(_, value)| value.as_str());
+        let same = match (get("vendorid"), get("productid")) {
+            (None, None) => get("driver") == Some(device.driver) && get("port") == Some("auto"),
+            (theirs, other) => theirs.is_none_or(|id| id == vendor) && other.is_none_or(|id| id == product),
+        };
+        same.then_some(name)
+    })
+}
+
+/// ups.conf with a UPS added at its end, and the name given to it: one that is free.
+fn with_ups(ups_conf: &str, device: &Device) -> (String, String) {
+    let taken = sections(ups_conf);
+    // Among one name more than there are sections, one is free.
+    let name = (2..taken.len() + 2)
+        .map(|number| format!("{NAME}{number}"))
+        .fold(NAME.to_string(), |name, next| {
+            if taken.iter().any(|(theirs, _)| *theirs == name) {
+                next
+            } else {
+                name
+            }
+        });
+    let gap = match ups_conf {
+        "" => "",
+        text if text.ends_with('\n') => "\n",
+        _ => "\n\n",
+    };
+    let ids = device.ids().map_or_else(String::new, |(vendor, product)| {
+        format!("    vendorid = {vendor}\n    productid = {product}\n")
+    });
+    let text = format!(
+        "{ups_conf}{gap}[{name}]\n    # Written by the guided setup of ups-gui.\n    driver = {}\n    port = auto\n{ids}",
+        device.driver
+    );
+    (name, text)
+}
+
+/// nut.conf with the mode of a computer that has its own UPS; None when its mode already starts
+/// the driver and the server.
+fn with_mode(nut_conf: &str) -> Option<String> {
+    let mode = |line: &str| {
+        let value = line.trim().strip_prefix("MODE=")?;
+        Some(value.trim_matches(['"', '\'', ' ']).to_lowercase())
+    };
+    if nut_conf
+        .lines()
+        .filter_map(mode)
+        .next_back()
+        .is_some_and(|mode| ["standalone", "netserver", "manual"].contains(&mode.as_str()))
+    {
+        return None;
+    }
+    let kept = nut_conf.lines().filter(|line| mode(line).is_none());
+    let lines: Vec<&str> = kept.chain(["MODE=standalone", ""]).collect();
+    Some(lines.join("\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The UPS of the trials: its driver takes its ids.
+    fn device() -> Device {
+        Device::of("0665:5161").unwrap()
+    }
+
+    #[test]
+    fn a_ups_is_added_after_what_is_there() {
+        let (name, text) = with_ups("", &device());
+        assert_eq!(name, "ups");
+        assert_eq!(
+            text,
+            "[ups]\n    # Written by the guided setup of ups-gui.\n    driver = nutdrv_qx\n    port = auto\n    \
+             vendorid = 0665\n    productid = 5161\n"
+        );
+        let there = "maxretry = 3\n[ups]\ndriver = dummy-ups\nport = a.dev\n[ups2]\ndriver=snmp-ups";
+        let (name, text) = with_ups(there, &device());
+        assert_eq!(name, "ups3");
+        assert!(text.starts_with(&format!("{there}\n\n[ups3]\n")));
+        // One whose driver would not start with the ids.
+        let (_, text) = with_ups("", &Device::of("0592:0002").unwrap());
+        assert!(text.contains("bcmxcp_usb") && !text.contains("vendorid"));
+        // What was written is found again: run twice, the setup adds one UPS.
+        let (name, text) = with_ups(there, &device());
+        assert_eq!(section_of(&text, &device()), Some(name));
+    }
+
+    #[test]
+    fn a_ups_someone_described_is_left_as_it_is() {
+        let of = |text: &str| section_of(text, &device());
+        assert_eq!(
+            of("[mine]\n driver = nutdrv_qx\n port = auto # usb\n"),
+            Some("mine".to_string())
+        );
+        assert_eq!(
+            of("[a]\ndriver = \"blazer_usb\"\nport = \"auto\"\nvendorid = \"0665\"\nproductid = \"5161\""),
+            Some("a".to_string())
+        );
+        assert_eq!(of("[a]\ndriver = nutdrv_qx\nport = auto\nvendorid = 06da\n"), None);
+        assert_eq!(of("[a]\ndriver = nutdrv_qx\nport = /dev/ttyS0\n"), None);
+        assert_eq!(of("# [a]\n# driver = nutdrv_qx\n# port = auto\n"), None);
+        assert_eq!(of(""), None);
+    }
+
+    #[test]
+    fn the_mode_is_written_only_where_nothing_would_start() {
+        assert_eq!(with_mode("").as_deref(), Some("MODE=standalone\n"));
+        assert_eq!(
+            with_mode("# MODE=netserver\nMODE=none\nX=1").as_deref(),
+            Some("# MODE=netserver\nX=1\nMODE=standalone\n")
+        );
+        for mode in ["MODE=standalone", "MODE=\"netserver\"\n", "MODE=none\nMODE='manual'"] {
+            assert_eq!(with_mode(mode), None, "{mode}");
+        }
+    }
+
+    #[test]
+    fn the_files_are_put_back_as_they_were() {
+        let dir = std::env::temp_dir().join(format!("ups-gui-setup-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("ups.conf"), "maxretry = 3\n").unwrap();
+        fs::write(dir.join("nut.conf"), "MODE=none\n").unwrap();
+        let list = || {
+            let mut names: Vec<String> = fs::read_dir(&dir)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        // Only root gives a file away: the group here is the one the test runs with.
+        let mut files = Files::new(&dir);
+        for (name, text) in [("ups.conf", "new"), ("nut.conf", "new"), ("ups.conf", "newer")] {
+            files.write(name, text).unwrap();
+        }
+        assert_eq!(fs::read_to_string(dir.join("ups.conf")).unwrap(), "newer");
+        assert_eq!(
+            fs::read_to_string(dir.join("ups.conf.before-ups-gui")).unwrap(),
+            "maxretry = 3\n"
+        );
+        assert_eq!(list().len(), 4);
+        assert!(files.undo());
+        assert!(!files.undo());
+        assert_eq!(list(), ["nut.conf", "ups.conf"]);
+        assert_eq!(fs::read_to_string(dir.join("ups.conf")).unwrap(), "maxretry = 3\n");
+        assert_eq!(fs::read_to_string(dir.join("nut.conf")).unwrap(), "MODE=none\n");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_group_of_nut_is_read_by_its_name() {
+        assert_eq!(group_in("root:x:0:\nnut:x:117:\n", GROUP), Some(117));
+        assert_eq!(group_in("root:x:0:\nnutty:x:5:\nnut", GROUP), None);
+    }
+}

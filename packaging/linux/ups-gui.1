@@ -47,6 +47,25 @@ Start the tray icon only, without opening the window. This is what the start at 
 .B \-\-window
 Open the window only.
 .TP
+.BI \-\-setup\-nut " ids " [charge= percent ]
+Set NUT up, as root, for a UPS plugged into this computer by USB:
+.I ids
+are those of its maker and of its product, as
+.BR lsusb (8)
+shows them.
+It installs NUT when it is missing, adds the UPS to
+.BR ups.conf (5),
+starts NUT now and with the computer, and waits for the UPS to answer; when it does not, the files are put back as they were.
+With
+.B charge=
+it also has
+.BR upsmon (8)
+shut this computer down in a blackout at that charge.
+A copy of each file it changes is kept beside it, named
+.IR *.before\-ups\-gui .
+The guided setup of the window runs it, once the system has asked for the password. By hand:
+.B "sudo ups\-gui \-\-setup\-nut 0665:5161 charge=30"
+.TP
 .B \-\-upsmon\-setup
 Write to the standard output a shell script that sets
 .BR upsmon (8)
@@ -72,10 +91,10 @@ The windows take
 Done.
 .TP
 .B 1
-The window could not open, or none is installed; or upsmon cannot be set up from here.
+The window could not open, or none is installed; or NUT, or upsmon, could not be set up.
 .TP
 .B 2
-An option is not known.
+An option is not known, or what follows it is not what it takes.
 .SH FILES
 .TP
 .I ~/.config/ups-gui/config.toml
