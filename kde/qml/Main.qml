@@ -181,6 +181,28 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // A text that can be selected and copied, with the keyboard too.
+    component Copyable: Kirigami.SelectableLabel {
+        id: copyable
+
+        leftInset: -Kirigami.Units.smallSpacing
+        rightInset: leftInset
+        topInset: leftInset
+        bottomInset: leftInset
+        background: FocusFrame {
+            visible: copyable.contentItem.activeFocus
+        }
+        // The text itself is what has the keyboard, not the control around it.
+        Component.onCompleted: contentItem.activeFocusOnTab = true
+    }
+
+    // The frame around what has the keyboard, where the style draws none.
+    component FocusFrame: Rectangle {
+        color: "transparent"
+        radius: Kirigami.Units.cornerRadius
+        border.color: Kirigami.Theme.focusColor
+    }
+
     // A list whose rows are read, not chosen. The arrows go over them all the same, for a screen
     // reader and for who has no pointer; a frame shows the row they are on.
     component Reading: ListView {
@@ -205,13 +227,10 @@ Kirigami.ApplicationWindow {
         Accessible.name: spoken
         Accessible.focusable: true
 
-        Rectangle {
+        FocusFrame {
             anchors.fill: parent
             anchors.margins: 1
             visible: readingRow.activeFocus
-            color: "transparent"
-            radius: Kirigami.Units.cornerRadius
-            border.color: Kirigami.Theme.focusColor
         }
     }
 
@@ -331,7 +350,7 @@ Kirigami.ApplicationWindow {
                                 text: (index + 1) + "."
                             }
 
-                            Kirigami.SelectableLabel {
+                            Copyable {
                                 Layout.fillWidth: true
                                 text: modelData
                             }
@@ -1395,21 +1414,33 @@ Kirigami.ApplicationWindow {
                     Repeater {
                         model: setup.plan.slice(0, -1)
 
-                        RowLayout {
+                        QQC2.Control {
                             id: will
 
                             required property int index
                             required property string modelData
 
                             Layout.fillWidth: true
+                            padding: Kirigami.Units.smallSpacing
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: modelData
 
-                            QQC2.Label {
-                                Layout.alignment: Qt.AlignTop
-                                text: (will.index + 1) + "."
+                            background: FocusFrame {
+                                visible: will.activeFocus
                             }
 
-                            Paragraph {
-                                text: will.modelData
+                            contentItem: RowLayout {
+                                QQC2.Label {
+                                    Layout.alignment: Qt.AlignTop
+                                    text: (will.index + 1) + "."
+                                    Accessible.ignored: true
+                                }
+
+                                Paragraph {
+                                    text: will.modelData
+                                    Accessible.ignored: true
+                                }
                             }
                         }
                     }
@@ -1424,7 +1455,7 @@ Kirigami.ApplicationWindow {
                         text: monitor.t("setup.by_hand")
                     }
 
-                    Kirigami.SelectableLabel {
+                    Copyable {
                         Layout.fillWidth: true
                         visible: byHand.checked
                         font.family: "monospace"
@@ -1473,7 +1504,7 @@ Kirigami.ApplicationWindow {
                         text: setup.verdict()
                     }
 
-                    Kirigami.SelectableLabel {
+                    Copyable {
                         Layout.fillWidth: true
                         visible: monitor.setupProblem !== ""
                         textFormat: Text.PlainText
