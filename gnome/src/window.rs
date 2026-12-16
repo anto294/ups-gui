@@ -22,6 +22,7 @@ use ups_gui_core::upsmon;
 use ups_gui_core::view::{self, View};
 use ups_gui_core::{db, AUTHOR, COPYRIGHT, HOMEPAGE, VERSION};
 
+use crate::report;
 use crate::setup::Wizard;
 
 /// The size the window opens at.
@@ -736,6 +737,7 @@ impl Ui {
         let menu = gio::Menu::new();
         menu.append(Some(t("window.history")), Some("win.history"));
         menu.append(Some(t("window.settings")), Some("win.settings"));
+        menu.append(Some(t("report.title")), Some("win.report"));
         menu.append(Some(&tf("window.about", &[&t("app.name")])), Some("win.about"));
         let header = adw::HeaderBar::new();
         header.pack_end(
@@ -806,7 +808,7 @@ impl Ui {
         content.append(&self.footer);
 
         // A failed reading: under what is missing, the steps that put it right, another way
-        // out, the failure as it was told, and the way to the settings.
+        // out, the failure as it was told, and the ways to the settings and to the report.
         let to_settings = gtk::Button::builder()
             .label(t("guide.settings"))
             .action_name("win.settings")
@@ -822,6 +824,14 @@ impl Ui {
         way_out.append(&self.error);
         way_out.append(&self.to_setup);
         way_out.append(&to_settings);
+        way_out.append(
+            &gtk::Button::builder()
+                .label(t("report.title"))
+                .action_name("win.report")
+                .halign(gtk::Align::Center)
+                .css_classes(["pill"])
+                .build(),
+        );
         self.failure.set_child(Some(&way_out));
 
         self.phases.add_named(&connecting, Some("connecting"));
@@ -992,6 +1002,7 @@ impl Ui {
         action("graphs", |ui| ui.open("graphs"));
         action("settings", |ui| ui.open("settings"));
         action("setup", |ui| ui.open("setup"));
+        action("report", |ui| ui.open("report"));
         action("about", |ui| ui.open("about"));
         app.set_accels_for_action("win.settings", &["<Primary>comma"]);
         app.set_accels_for_action("window.close", &["<Primary>q", "<Primary>w"]);
@@ -1024,6 +1035,10 @@ impl Ui {
                     }
                 });
                 self.wizard.replace(Some(wizard));
+            }
+            "report" if self.pages.visible_page().and_then(|page| page.tag()).as_deref() != Some(page) => {
+                self.pages.pop_to_tag("overview");
+                self.pages.push(&report::page());
             }
             // One dialog at a time: a second request leaves the one that is open.
             "settings" if self.window.visible_dialog().is_none() => settings(self).present(Some(&self.window)),

@@ -152,7 +152,7 @@ impl Blackout {
 //   The file
 // ---------------------------
 /// The file of the blackouts.
-fn path() -> PathBuf {
+pub(crate) fn path() -> PathBuf {
     config::state_dir().join(FILE)
 }
 

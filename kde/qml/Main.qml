@@ -88,6 +88,7 @@ Kirigami.ApplicationWindow {
             "graphs": graphsPage,
             "settings": settingsPage,
             "setup": setupPage,
+            "report": reportPage,
             "about": aboutPage
         };
         if (pages[page] !== undefined) {
@@ -222,6 +223,12 @@ Kirigami.ApplicationWindow {
                     onTriggered: root.pageStack.layers.push(settingsPage)
                 },
                 Kirigami.Action {
+                    icon.name: "tools-report-bug"
+                    text: monitor.t("report.title")
+                    displayHint: Kirigami.DisplayHint.AlwaysHide
+                    onTriggered: root.openPage("report")
+                },
+                Kirigami.Action {
                     icon.name: "help-about"
                     text: root.fill(monitor.t("window.about"), [monitor.t("app.name")])
                     // In the menu of the page, where the desktop's applications keep it.
@@ -334,6 +341,13 @@ Kirigami.ApplicationWindow {
                         icon.name: "configure"
                         text: monitor.t("guide.settings")
                         onClicked: root.openPage("settings")
+                    }
+
+                    QQC2.Button {
+                        Layout.alignment: Qt.AlignHCenter
+                        icon.name: "tools-report-bug"
+                        text: monitor.t("report.title")
+                        onClicked: root.openPage("report")
                     }
                 }
 
@@ -1416,6 +1430,67 @@ Kirigami.ApplicationWindow {
                         type: monitor.proof === "done" ? Kirigami.MessageType.Positive : monitor.proof === "out" ? Kirigami.MessageType.Warning : Kirigami.MessageType.Information
                         text: monitor.proofText
                     }
+                }
+            }
+        }
+    }
+
+    // ---------------------------
+    //   Report
+    // ---------------------------
+    // The report for an issue: what it says, to be read first, and the button that saves it and
+    // opens the page where a problem is told.
+    Component {
+        id: reportPage
+
+        Kirigami.ScrollablePage {
+            title: monitor.t("report.title")
+
+            Component.onCompleted: monitor.writeReport()
+
+            // Over the page, in sight however far it is scrolled.
+            header: Kirigami.InlineMessage {
+                position: Kirigami.InlineMessage.Position.Header
+                visible: monitor.reportSaved !== ""
+                text: monitor.reportSaved
+            }
+
+            footer: QQC2.ToolBar {
+                position: QQC2.ToolBar.Footer
+
+                contentItem: RowLayout {
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    QQC2.Button {
+                        icon.name: "document-save"
+                        text: monitor.t("report.save")
+                        enabled: monitor.report !== ""
+                        onClicked: {
+                            if (monitor.saveReport()) {
+                                Qt.openUrlExternally(monitor.about("issue_page"));
+                            }
+                        }
+                    }
+                }
+            }
+
+            ColumnLayout {
+                spacing: Kirigami.Units.largeSpacing
+
+                Paragraph {
+                    text: monitor.t("report.note")
+                }
+
+                QQC2.TextArea {
+                    Layout.fillWidth: true
+                    Accessible.name: monitor.t("report.text")
+                    readOnly: true
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.Wrap
+                    font.family: "monospace"
+                    text: monitor.report === "" ? monitor.t("report.writing") : monitor.report
                 }
             }
         }

@@ -73,9 +73,14 @@ up to shut this computer down in a blackout, with no one logged in too, for the 
 To run it:
 .B "ups-gui \-\-upsmon\-setup | sudo sh"
 .TP
+.B \-\-report
+Write to the standard output a report for who looks into a problem: the versions, the state of NUT, the values of the UPS, the settings, the last blackouts and the last messages.
+Names, serial numbers, passwords and addresses are left out.
+The window has the same report, to be read and saved.
+.TP
 .BI \-\-page= page
 Open the window on a page:
-.BR overview ", " details ", " history ", " graphs ", " settings ", " setup " or " about .
+.BR overview ", " details ", " history ", " graphs ", " settings ", " setup ", " report " or " about .
 .TP
 .BR \-h ", " \-\-help
 Show the options, then quit.

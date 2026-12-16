@@ -10,7 +10,7 @@ window_help = """
 
 Usage: {0} [OPTIONS]
 
-  --page=PAGE  open on a page: overview, details, history, graphs, settings, setup or about
+  --page=PAGE  open on a page: overview, details, history, graphs, settings, setup, report or about
   -h, --help   show this help
   -V, --version"""
 help = """
@@ -24,7 +24,8 @@ Usage: ups-gui [OPTIONS]
                runs it: sudo ups-gui --setup-nut 0665:5161 charge=30
   --upsmon-setup  write a script that sets upsmon, the service of NUT, up to shut this computer
                down with no one logged in too: ups-gui --upsmon-setup | sudo sh
-  --page=PAGE  open the window on a page: overview, details, history, graphs, settings, setup or about
+  --report     write a report for who looks into a problem: ups-gui --report > report.txt
+  --page=PAGE  open the window on a page: overview, details, history, graphs, settings, setup, report or about
   -h, --help   show this help
   -V, --version"""
 
@@ -176,6 +177,15 @@ no_program = "The program ups-gui is not installed, only its window: install it,
 not_given = "The password was not given: nothing was changed."
 cannot_ask = "The system could not ask for the password. In a terminal you can run: {0}"
 stopped = "The setup stopped before its end, without saying why."
+
+[report]
+title = "Report a problem"
+note = "Does something not work? This report has what it takes to find out why. It is not sent by itself, and you can read all of it here: names, serial numbers, passwords and addresses are left out."
+text = "The report"
+writing = "Writing the report…"
+save = "Save and tell the problem"
+saved = "The report is in {0}. A page opens in your browser: say there what happened, then drag the file into it. It takes a free GitHub account."
+not_saved = "The report could not be saved: {0}"
 
 [tray]
 connecting = "Connecting…"

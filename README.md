@@ -49,6 +49,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 - **Shutdown in a blackout**, off unless chosen in the settings: at a charge of the battery, at a runtime left, after a time on battery, or when NUT orders it (FSD). The computer shuts down or hibernates. A notice with a countdown comes first, and can be stopped.
 - **A check on the shutdown.** The window says whether this computer will shut down by itself when the battery runs out, by `upsmon` or by ups-gui, and at which limit, and warns when nothing will, or when something would get in the way.
 - **A guide when nothing answers.** At the first start, or when a reading fails, the window says what is missing and the steps that put it right: NUT not installed, `upsd` not running or not listening, a server that does not answer, no UPS in `upsd`, a UPS of another name, a driver that lost its UPS. Where the guided setup puts it right, its button is there, and the easy interface leaves the commands out.
+- **A report for a problem.** "Report a problem", in the menu, shows one text with what it takes to find out why something does not work, to be read, saved and dragged into an issue: see [Reporting a problem](#reporting-a-problem).
 - **Easy and advanced.** The easy interface, the default, shows the essentials in plain words: whether the power is there, the battery, and how long it lasts. The advanced one has every value and every setting.
 - **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
 - **Models table.** 1818 UPS models from NUT's hardware compatibility list and devices dumps library are built in. A UPS that does not report its own name is told by what it does report (USB ids, driver, firmware family, nominal current and battery voltage). The table also gives the nominal power, so the load is shown in W or VA, and an estimate of the runtime for a UPS that reports none. Every value the UPS did not report itself is marked with ≈.
@@ -104,7 +105,8 @@ ups-gui --hidden   the tray icon only (what the start at login runs)
 ups-gui --window   the window only
 ups-gui --setup-nut 0665:5161 charge=30    set NUT up, as root, see below
 ups-gui --upsmon-setup    write the script that sets upsmon up, see below
-ups-gui --page=settings   the window on a page: overview, details, history, graphs, settings, setup or about
+ups-gui --report          write the report for a problem, see below
+ups-gui --page=settings   the window on a page: overview, details, history, graphs, settings, setup, report or about
 ```
 
 `packaging/linux/ups-gui.1` is the manual page.
@@ -214,6 +216,12 @@ Many UPSes on `nutdrv_qx` or `blazer_usb` report no runtime. NUT estimates it on
 With `chargetime` set, ups-gui also shows the time left to a full charge.
 
 These UPSes do not measure their charge either. The driver guesses it from the voltage of the battery, which tells little until the battery is well down; with `runtimecal` it counts the charge and the runtime down by the clock instead, from the load. Either way ups-gui marks them with ≈: they are estimates, as good as the two runtimes given.
+
+## Reporting a problem
+
+"Report a problem", in the menu of the window and where the UPS does not answer, shows a report, saves it in the folder of the downloads as `ups-gui-report.txt` and opens [the page of the issues](https://github.com/anto294/ups-gui/issues/new?template=bug.yml): say there what happened, and drag the file into it. In a terminal, `ups-gui --report > ups-gui-report.txt` writes the same.
+
+It has the versions of ups-gui and of the system, the desktop, the settings, what there is of NUT and whether it runs, the ids of the USB devices, every value of the UPS, the last blackouts and readings, and the last messages of ups-gui and of NUT. Your name and that of the computer, serial numbers, passwords and network addresses are left out. Nothing is sent by ups-gui: read it first.
 
 ## Development
 

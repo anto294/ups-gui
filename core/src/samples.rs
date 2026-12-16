@@ -134,7 +134,7 @@ impl Measure {
 //   The file
 // ---------------------------
 /// Where the readings are kept.
-fn path() -> PathBuf {
+pub(crate) fn path() -> PathBuf {
     config::state_dir().join(FILE)
 }
 
