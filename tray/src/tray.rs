@@ -279,6 +279,10 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
+        let slept = wakes.slept();
+        if slept {
+            blackouts.sleep();
+        }
         if let Some(worse) = blackouts.observe(&result, now) {
             if cfg.notify {
                 notify::device(&worse.text(), worse.is_worn());
@@ -296,7 +300,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             }
         }
         // After the notification of this turn: the notice of the shutdown takes its place.
-        if wakes.slept() {
+        if slept {
             // Back from the hibernation, or from any sleep: a countdown starts again whole, for who
             // turned the computer on to read its notice.
             if keeper.counting() {

@@ -228,6 +228,8 @@ fn save(blackouts: &[Blackout]) -> io::Result<()> {
 pub struct Recorder {
     /// The blackouts on file, oldest first.
     blackouts: Vec<Blackout>,
+    /// Whether the computer slept since the last good reading.
+    slept: bool,
 }
 
 // ---------------------------
@@ -238,7 +240,15 @@ impl Recorder {
     pub fn new() -> Self {
         Self {
             blackouts: fs::read_to_string(path()).map(|text| parse(&text)).unwrap_or_default(),
+            slept: false,
         }
+    }
+
+    /// The computer slept, its hibernation in a blackout included: a blackout under way ends
+    /// where it was last seen. Counted as time on battery, the sleep would make the battery look
+    /// better than it is, and the next blackout look worse.
+    pub fn sleep(&mut self) {
+        self.slept = true;
     }
 
     /// Takes a reading, at a time in seconds since 1970, and writes the file when the reading
@@ -273,9 +283,10 @@ impl Recorder {
         let on_battery = matches!(data.level(), Level::OnBattery | Level::LowBattery);
 
         // A blackout left open and not seen for long is one ups-gui lost sight of.
+        let slept = std::mem::take(&mut self.slept);
         let mut changed = false;
         if let Some(open) = self.blackouts.last_mut().filter(|b| b.state == State::Open) {
-            if now.saturating_sub(open.end) > STALE {
+            if slept || now.saturating_sub(open.end) > STALE {
                 open.state = State::Cut;
             } else if on_battery {
                 open.go_on(data, now);
@@ -357,7 +368,10 @@ mod tests {
 
     /// A recorder with nothing on file, that writes none.
     fn recorder() -> Recorder {
-        Recorder { blackouts: Vec::new() }
+        Recorder {
+            blackouts: Vec::new(),
+            slept: false,
+        }
     }
 
     #[test]
@@ -450,6 +464,27 @@ mod tests {
         assert!(r.note(&data("OB", "70"), 5000));
         assert_eq!(r.blackouts.len(), 2);
         assert_eq!((r.blackouts[0].state, r.blackouts[1].state), (State::Cut, State::Open));
+    }
+
+    #[test]
+    fn a_sleep_is_no_time_on_battery() {
+        let mut r = recorder();
+        r.note(&data("OB", "100"), 1000);
+        r.note(&data("OB", "30"), 1300);
+        // Hibernated, and on again five minutes later: the first reading may fail, the network
+        // being still to come.
+        r.sleep();
+        assert!(!r.note(&Err("no answer".into()), 1600));
+        assert!(r.note(&data("OL CHRG", "28"), 1605));
+        assert_eq!(r.blackouts.len(), 1);
+        assert_eq!((r.blackouts[0].end, r.blackouts[0].state), (1300, State::Cut));
+        assert_eq!(r.blackouts[0].lowest, Some(30));
+        // A sleep outside a blackout changes nothing of the next one.
+        r.sleep();
+        assert!(!r.note(&data("OL", "90"), 5000));
+        r.note(&data("OB", "90"), 5010);
+        r.note(&data("OL", "80"), 5100);
+        assert_eq!((r.blackouts[1].end, r.blackouts[1].state), (5100, State::Closed));
     }
 
     #[test]
