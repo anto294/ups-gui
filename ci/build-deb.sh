@@ -4,11 +4,16 @@
 #
 #   ci/build-deb.sh <suffix>
 #
-# <suffix> names the distribution in the version (debian13): 0.1.0-1~debian13. A commit that is
-# no release comes before the release it leads to: 0.1.0~git20261215.d49b5d4-1~debian13.
+# <suffix> names the distribution in the version (debian13, ubuntu24.04, ubuntu26.04):
+# 0.1.0-1~debian13. A commit that is no release comes before the release it leads to:
+# 0.1.0~git20261215.d49b5d4-1~debian13.
 set -euo pipefail
 
 suffix="$1"
+case "$suffix" in
+  # No Kirigami for Qt 6 there: the window of GNOME only.
+  ubuntu24.04) export DEB_BUILD_PROFILES=pkg.ups-gui.nokde ;;
+esac
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update

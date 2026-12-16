@@ -34,7 +34,7 @@ ups-gui never commands the UPS. Shutting the computer down when the battery runs
 
 ## Status
 
-Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The window has been tried on GNOME too (Debian 13). The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension. Without a tray the notifications still arrive, and the window opens from the applications of the desktop.
+Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The window has been tried on GNOME too (Debian 13), and the guided setup with that UPS on Debian 13 and on Arch Linux. The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension, which Ubuntu comes with. Without a tray the notifications still arrive, and the window opens from the applications of the desktop.
 
 ## What it does
 
@@ -84,9 +84,16 @@ install -Dm644 packaging/linux/io.github.anto294.ups-gui.metainfo.xml -t ~/.loca
 There is no release yet, so no package to download. The packages are three, so that no desktop gets the toolkit of another: `ups-gui`, the tray icon and the notifications, and the two windows, `ups-gui-kde` and `ups-gui-gnome`. Install the first and the window of your desktop:
 
 ```sh
-sudo apt install ./ups-gui_*.deb ./ups-gui-kde_*.deb                           # Debian 13
-sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst       # Arch Linux
+# Debian 13 and Ubuntu, with GNOME
+sudo apt install ./ups-gui_*.deb ./ups-gui-gnome_*.deb
+# Debian 13 and Ubuntu 26.04, with KDE Plasma
+sudo apt install ./ups-gui_*.deb ./ups-gui-kde_*.deb
+# Arch Linux, with GNOME, then with KDE Plasma
+sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-gnome-[0-9]*.pkg.tar.zst
+sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst
 ```
+
+A `.deb` is for the system its name ends with, such as `~ubuntu24.04`. Ubuntu 24.04 has no Kirigami for Qt 6, so there the window is that of GNOME, on Kubuntu too.
 
 To build the Arch Linux packages from source, each release also has its `PKGBUILD`, the one for the AUR, in `ups-gui-<version>-aur.tar.gz`. It builds both windows, so it needs the toolkits of both:
 
@@ -95,7 +102,7 @@ tar xf ups-gui-*-aur.tar.gz && cd ups-gui && makepkg -s
 sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst
 ```
 
-The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, and opens every page of the window there. `scripts/vm-build.sh deb` and `scripts/vm-build.sh arch` do it all in the development VM and leave the packages in `dist/`.
+The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, and opens every page of the window there. `scripts/vm-build.sh` with `deb`, `ubuntu24.04`, `ubuntu26.04` or `arch` does it all in the development VM and leaves the packages in `dist/`.
 
 ## Use
 

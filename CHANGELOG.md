@@ -30,5 +30,5 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Both windows work with the keyboard alone and tell a screen reader every value and every setting by its name, and each step of the guided setup as it comes.
 - English and Italian, by the language of the session.
 - Start at login, from the settings.
-- Packages for Debian 13 and Arch Linux: the tray icon, and one for each window.
+- Packages for Debian 13, Ubuntu 26.04 and Arch Linux: the tray icon, and one for each window. For Ubuntu 24.04 the icon and the window of GNOME: it has no Kirigami for Qt 6.
 - A manual page, `man ups-gui`, for the icon and the two windows.
