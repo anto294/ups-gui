@@ -22,6 +22,8 @@ use ups_gui_core::upsmon;
 use ups_gui_core::view::{self, View};
 use ups_gui_core::{db, AUTHOR, COPYRIGHT, HOMEPAGE, VERSION};
 
+use crate::setup::Wizard;
+
 /// The size the window opens at.
 const DEFAULT_SIZE: (i32, i32) = (480, 600);
 
@@ -29,7 +31,7 @@ const DEFAULT_SIZE: (i32, i32) = (480, 600);
 const CONTENT_WIDTH: i32 = 560;
 
 /// The space around the content.
-const MARGIN: i32 = 18;
+pub const MARGIN: i32 = 18;
 
 /// How wide the bars of the charge and of the load are.
 const BAR_WIDTH: i32 = 140;
@@ -73,7 +75,7 @@ const SCREENSHOT_TRIES: u32 = 5;
 //   Ui
 // ---------------------------
 /// The window and the parts of it that a reading changes.
-struct Ui {
+pub struct Ui {
     /// The window itself.
     window: adw::ApplicationWindow,
     /// The pages: the overview, and over it the details.
@@ -90,6 +92,12 @@ struct Ui {
     aside: gtk::Label,
     /// The failure as upsd, or the network, told it.
     error: gtk::Label,
+    /// The button of the guided setup, where that is the way out.
+    to_setup: gtk::Button,
+    /// The guided setup, while it is open.
+    wizard: RefCell<Option<Rc<Wizard>>>,
+    /// Whether the first reading came.
+    greeted: Cell<bool>,
     /// A warning over the overview: nothing will shut this computer down.
     warning: adw::Banner,
     /// The battery, as an icon of the desktop theme.
@@ -485,7 +493,7 @@ fn draw_chart(
 //   Small widgets
 // ---------------------------
 /// The content of a page: scrolled, and no wider than is good to read.
-fn scrolled(content: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
+pub fn scrolled(content: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
     let clamp = adw::Clamp::builder()
         .maximum_size(CONTENT_WIDTH)
         .margin_top(MARGIN)
@@ -502,7 +510,7 @@ fn scrolled(content: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
 
 /// Has a screen reader say a text after the name of a widget: the value of a row, which is drawn
 /// beside it, or what a graph shows.
-fn describe(widget: &impl IsA<gtk::Accessible>, text: &str) {
+pub fn describe(widget: &impl IsA<gtk::Accessible>, text: &str) {
     // A row of libadwaita is described by its subtitle, and that would win.
     widget.reset_relation(gtk::AccessibleRelation::DescribedBy);
     widget.update_property(&[gtk::accessible::Property::Description(text)]);
@@ -510,12 +518,12 @@ fn describe(widget: &impl IsA<gtk::Accessible>, text: &str) {
 
 /// Leaves a widget out of what a screen reader tells: it is an ornament, or says in a picture
 /// what is said in words beside it.
-fn unspoken(widget: &impl IsA<gtk::Accessible>) {
+pub fn unspoken(widget: &impl IsA<gtk::Accessible>) {
     widget.set_accessible_role(gtk::AccessibleRole::Presentation);
 }
 
 /// A line of small print: it wraps, and starts where the text does.
-fn small_print() -> gtk::Label {
+pub fn small_print() -> gtk::Label {
     gtk::Label::builder()
         .wrap(true)
         .xalign(0.0)
@@ -531,7 +539,7 @@ fn next_arrow() -> gtk::Image {
 }
 
 /// A row that is one of the choices of a group: a title, a note, and a radio button before them.
-fn choice(title: &str, note: &str, chosen: bool, group: Option<&gtk::CheckButton>) -> (adw::ActionRow, gtk::CheckButton) {
+pub fn choice(title: &str, note: &str, chosen: bool, group: Option<&gtk::CheckButton>) -> (adw::ActionRow, gtk::CheckButton) {
     let button = gtk::CheckButton::builder().valign(gtk::Align::Center).active(chosen).build();
     button.set_group(group);
     let row = adw::ActionRow::builder().title(title).subtitle(note).build();
@@ -541,7 +549,7 @@ fn choice(title: &str, note: &str, chosen: bool, group: Option<&gtk::CheckButton
 }
 
 /// A row that picks one of a list of texts.
-fn combo(title: &str, texts: &[&str], selected: usize) -> adw::ComboRow {
+pub fn combo(title: &str, texts: &[&str], selected: usize) -> adw::ComboRow {
     let row = adw::ComboRow::builder()
         .title(title)
         .model(&gtk::StringList::new(texts))
@@ -660,6 +668,14 @@ impl Ui {
             steps_shown: RefCell::default(),
             aside: gtk::Label::builder().xalign(0.0).wrap(true).build(),
             error: small_print(),
+            to_setup: gtk::Button::builder()
+                .label(t("setup.open"))
+                .action_name("win.setup")
+                .halign(gtk::Align::Center)
+                .css_classes(["pill", "suggested-action"])
+                .build(),
+            wizard: RefCell::default(),
+            greeted: Cell::default(),
             warning: adw::Banner::new(""),
             icon: gtk::Image::builder().pixel_size(64).build(),
             status: gtk::Label::builder()
@@ -804,6 +820,7 @@ impl Ui {
         way_out.append(&self.steps);
         way_out.append(&self.aside);
         way_out.append(&self.error);
+        way_out.append(&self.to_setup);
         way_out.append(&to_settings);
         self.failure.set_child(Some(&way_out));
 
@@ -974,6 +991,7 @@ impl Ui {
         action("history", |ui| ui.open("history"));
         action("graphs", |ui| ui.open("graphs"));
         action("settings", |ui| ui.open("settings"));
+        action("setup", |ui| ui.open("setup"));
         action("about", |ui| ui.open("about"));
         app.set_accels_for_action("win.settings", &["<Primary>comma"]);
         app.set_accels_for_action("window.close", &["<Primary>q", "<Primary>w"]);
@@ -989,6 +1007,23 @@ impl Ui {
                     self.pages.pop_to_tag("overview");
                     self.pages.push_by_tag(page);
                 }
+            }
+            // Asked for again, the one that is open stays where it is.
+            "setup" if self.pages.visible_page().and_then(|page| page.tag()).as_deref() != Some(page) => {
+                // The preferences, which it can be opened from, would stay over it.
+                if let Some(dialog) = self.window.visible_dialog() {
+                    dialog.close();
+                }
+                self.pages.pop_to_tag("overview");
+                let wizard = Wizard::new(self);
+                self.pages.push(&wizard.page);
+                let ui = Rc::downgrade(self);
+                wizard.page.connect_hidden(move |_| {
+                    if let Some(ui) = ui.upgrade() {
+                        ui.wizard.replace(None);
+                    }
+                });
+                self.wizard.replace(Some(wizard));
             }
             // One dialog at a time: a second request leaves the one that is open.
             "settings" if self.window.visible_dialog().is_none() => settings(self).present(Some(&self.window)),
@@ -1016,6 +1051,7 @@ impl Ui {
             self.aside.set_label(&view.guide.aside);
             self.aside.set_visible(!view.guide.aside.is_empty());
             self.error.set_label(error);
+            self.to_setup.set_visible(view.guide.setup);
             self.phases.set_visible_child_name("error");
             return;
         }
@@ -1048,6 +1084,9 @@ impl Ui {
 
         if let Some(available) = &view.available {
             self.available.replace(available.clone());
+        }
+        if let Some(wizard) = self.wizard.borrow().as_ref() {
+            wizard.observe(&view);
         }
         self.updated.set(Some(Instant::now()));
         self.last.replace(Some(view));
@@ -1171,19 +1210,33 @@ impl Ui {
     /// Changes the settings, saves them and hands them to the reading thread, which reads again
     /// at once. A failure is told in the dialog the change came from.
     fn change(&self, dialog: &adw::PreferencesDialog, edit: impl FnOnce(&mut Config)) {
-        let mut cfg = self.saved.borrow().clone();
+        let mut cfg = self.saved();
         edit(&mut cfg);
         let cfg = cfg.checked();
         if cfg == *self.saved.borrow() {
             return;
         }
-        match cfg.save() {
-            Ok(()) => {
-                let _ = self.apply.send(cfg.clone());
-                self.saved.replace(cfg);
-            }
-            Err(e) => dialog.add_toast(adw::Toast::new(&tf("settings.save_failed", &[&e]))),
+        if let Err(e) = self.adopt(cfg) {
+            dialog.add_toast(adw::Toast::new(&e));
         }
+    }
+
+    /// The settings on disk.
+    pub fn saved(&self) -> Config {
+        self.saved.borrow().clone()
+    }
+
+    /// Writes settings to the disk and hands them to the reading thread.
+    pub fn adopt(&self, cfg: Config) -> Result<(), String> {
+        cfg.save().map_err(|e| tf("settings.save_failed", &[&e]))?;
+        let _ = self.apply.send(cfg.clone());
+        self.saved.replace(cfg);
+        Ok(())
+    }
+
+    /// The guided setup is over: the overview is back.
+    pub fn leave_setup(&self) {
+        self.pages.pop_to_tag("overview");
     }
 }
 
@@ -1199,6 +1252,19 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     dialog.add(&page);
     // What only the advanced interface shows.
     let mut advanced_only: Vec<gtk::Widget> = Vec::new();
+
+    // The guided setup, for who would rather be asked.
+    let guided = adw::PreferencesGroup::new();
+    let guided_row = adw::ActionRow::builder()
+        .title(t("setup.open"))
+        .subtitle(t("setup.open_note"))
+        .activatable(true)
+        .build();
+    guided_row.add_suffix(&next_arrow());
+    let window = Rc::clone(ui);
+    guided_row.connect_activated(move |_| window.open("setup"));
+    guided.add(&guided_row);
+    page.add(&guided);
 
     // The interface: easy or advanced.
     let interface = adw::PreferencesGroup::builder().title(t("settings.interface")).build();
@@ -1616,9 +1682,16 @@ fn activate(app: &adw::Application, page: &str, requests: Option<Requests>) {
         view::watch(saved, &changes, |view| readings.unbounded_send(view).is_ok());
     });
     let showing = Rc::clone(&ui);
+    // The very first start, with nothing set up yet: the guided setup opens by itself.
+    let first = page.is_empty() && config::first_start();
     glib::spawn_future_local(async move {
         while let Some(view) = shown.next().await {
+            let greeted = showing.greeted.replace(true);
+            let offered = view.error.is_some() && view.guide.setup;
             showing.show(view);
+            if first && offered && !greeted {
+                showing.open("setup");
+            }
         }
     });
 

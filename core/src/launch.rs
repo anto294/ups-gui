@@ -29,7 +29,7 @@ const QT_DESKTOPS: [&str; 3] = ["KDE", "LXQt", "DDE"];
 pub const PAGE_OPTION: &str = "--page=";
 
 /// The pages of a window; the overview is the first, and the one under the others.
-pub const PAGES: [&str; 6] = ["overview", "details", "history", "graphs", "settings", "about"];
+pub const PAGES: [&str; 7] = ["overview", "details", "history", "graphs", "settings", "setup", "about"];
 
 /// The lock of the window: one per session, whichever window it is.
 const WINDOW_LOCK: &str = "ups-gui-window.lock";

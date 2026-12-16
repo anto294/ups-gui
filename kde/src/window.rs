@@ -10,7 +10,13 @@
 #![allow(unsafe_code)]
 // Also for the generated code: it compares the f64 of a property with ==, and `save` takes one
 // argument per setting. An invokable is a method of the QObject even when it reads nothing of it.
-#![allow(clippy::float_cmp, clippy::too_many_arguments, clippy::unused_self)]
+// Its properties are as many as the interface needs, whatever their type.
+#![allow(
+    clippy::float_cmp,
+    clippy::struct_excessive_bools,
+    clippy::too_many_arguments,
+    clippy::unused_self
+)]
 
 use std::pin::Pin;
 use std::sync::mpsc::{self, Sender};
@@ -21,11 +27,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QList, QString, QStringList};
 use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen};
-use ups_gui_core::i18n::{self, t};
+use ups_gui_core::i18n::{self, t, tf};
 use ups_gui_core::launch::{self, Requests};
 use ups_gui_core::nut::{self, Level};
 use ups_gui_core::samples::{self, Measure};
+use ups_gui_core::setup::{self, Outcome, Plan, Proof};
 use ups_gui_core::upsmon;
+use ups_gui_core::usb::{self, Device};
 use ups_gui_core::view::{self, View};
 
 #[cxx_qt::bridge]
@@ -58,6 +66,8 @@ pub mod qobject {
         #[qproperty(QString, problem)]
         #[qproperty(QStringList, steps)]
         #[qproperty(QString, aside)]
+        // Whether the guided setup is the way out of it.
+        #[qproperty(bool, setup_offered, cxx_name = "setupOffered")]
         // The state in words, and as a level: "online", "battery", "low", "unprotected" or "unknown".
         #[qproperty(QString, status)]
         #[qproperty(QString, level)]
@@ -96,6 +106,15 @@ pub mod qobject {
         #[qproperty(QStringList, available)]
         #[qproperty(QStringList, candidates)]
         #[qproperty(QString, auto_model, cxx_name = "autoModel")]
+        // For the guided setup: the UPSes plugged in by USB, then how far it is, "", "working",
+        // "done", "partly" or "failed", the step it is at, and what went wrong.
+        #[qproperty(QStringList, found)]
+        #[qproperty(QString, setup_phase, cxx_name = "setupPhase")]
+        #[qproperty(QString, setup_step, cxx_name = "setupStep")]
+        #[qproperty(QString, setup_problem, cxx_name = "setupProblem")]
+        // The trial at its end: "charging", "ready", "out" or "done", and what to do.
+        #[qproperty(QString, proof)]
+        #[qproperty(QString, proof_text, cxx_name = "proofText")]
         type Monitor = super::MonitorRust;
 
         /// The text of a key of i18n/, in the language of the session.
@@ -104,8 +123,8 @@ pub mod qobject {
 
         /// A saved setting as text: host, port, ups, interval, notify, warn_runtime, shutdown,
         /// shutdown_charge, shutdown_runtime, shutdown_time, shutdown_action, icon, model, advanced,
-        /// autostart; also local, by_nut (whether upsmon does the shutdown), upsmon_command, and the
-        /// ends of the ranges of the numbers.
+        /// autostart; also local, by_nut (whether upsmon does the shutdown), first_start,
+        /// upsmon_command, and the ends of the ranges of the numbers.
         #[qinvokable]
         fn setting(self: &Monitor, name: &QString) -> QString;
 
@@ -148,6 +167,44 @@ pub mod qobject {
         #[qinvokable]
         fn about(self: &Monitor, what: &QString) -> QString;
 
+        /// Looks for the UPSes plugged into this computer by USB, for the guided setup.
+        #[qinvokable]
+        #[cxx_name = "findUps"]
+        fn find_ups(self: Pin<&mut Monitor>);
+
+        /// The charge to offer for shutting down, in percent, with the UPS found at that place;
+        /// -1 is a UPS of another computer.
+        #[qinvokable]
+        #[cxx_name = "usualCharge"]
+        fn usual_charge(self: &Monitor, at: i32) -> i32;
+
+        /// Whether the charge of the UPS found at that place is a guess.
+        #[qinvokable]
+        #[cxx_name = "guessesCharge"]
+        fn guesses_charge(self: &Monitor, at: i32) -> bool;
+
+        /// What the setup is going to do for the UPS found at that place, with the charge to shut
+        /// down at, or 0 not to: the steps in plain words, and last the command that does the same.
+        #[qinvokable]
+        #[cxx_name = "setupPlan"]
+        fn setup_plan(self: &Monitor, at: i32, charge: i32) -> QStringList;
+
+        /// Sets NUT up for the UPS found at that place, with the charge to shut down at, or 0.
+        #[qinvokable]
+        #[cxx_name = "startSetup"]
+        fn start_setup(self: Pin<&mut Monitor>, at: i32, charge: i32);
+
+        /// Looks for a UPS on the NUT server of another computer and, when there is one, saves
+        /// the settings for it, with the charge to shut down at, or 0.
+        #[qinvokable]
+        #[cxx_name = "joinServer"]
+        fn join_server(self: Pin<&mut Monitor>, host: &QString, charge: i32);
+
+        /// Takes the guided setup back to its start.
+        #[qinvokable]
+        #[cxx_name = "resetSetup"]
+        fn reset_setup(self: Pin<&mut Monitor>);
+
         /// Saves the settings, given as the names `setting` knows and the value of each, as text;
         /// one that is not named stays as it is. The answer is empty, or why saving failed.
         #[qinvokable]
@@ -179,6 +236,7 @@ pub struct MonitorRust {
     problem: QString,
     steps: QStringList,
     aside: QString,
+    setup_offered: bool,
     status: QString,
     level: QString,
     charging: bool,
@@ -203,6 +261,16 @@ pub struct MonitorRust {
     available: QStringList,
     candidates: QStringList,
     auto_model: QString,
+    found: QStringList,
+    setup_phase: QString,
+    setup_step: QString,
+    setup_problem: QString,
+    proof: QString,
+    proof_text: QString,
+    /// The UPSes of `found`.
+    devices: Vec<Device>,
+    /// Where the trial at the end of the setup is, and the charge this computer shuts down at.
+    trial: (Proof, Option<u8>),
     /// The settings on disk.
     saved: Config,
     /// Sends saved settings to the reading thread.
@@ -295,6 +363,7 @@ impl qobject::Monitor {
             self.as_mut().set_problem(QString::from(&view.guide.title));
             self.as_mut().set_steps(list(&view.guide.steps));
             self.as_mut().set_aside(QString::from(&view.guide.aside));
+            self.as_mut().set_setup_offered(view.guide.setup);
             self.as_mut().set_phase(QString::from("error"));
             return;
         }
@@ -321,6 +390,15 @@ impl qobject::Monitor {
         self.as_mut().set_candidates(list(&view.candidates));
         self.as_mut().set_auto_model(QString::from(&view.auto_model));
         self.as_mut().set_phase(QString::from("ok"));
+        let (proof, limit) = self.rust().trial;
+        self.as_mut().show_proof(proof.next(view.level, view.charge, limit), limit);
+    }
+
+    /// Shows where the trial at the end of the setup is.
+    fn show_proof(mut self: Pin<&mut Self>, proof: Proof, limit: Option<u8>) {
+        self.as_mut().rust_mut().trial = (proof, limit);
+        self.as_mut().set_proof(QString::from(proof.name()));
+        self.as_mut().set_proof_text(QString::from(proof.text()));
     }
 
     /// The text of a key of i18n/; the key itself when there is none.
@@ -355,6 +433,7 @@ impl qobject::Monitor {
             "upsmon_command" => upsmon::COMMAND.to_string(),
             "local" => saved.is_local().to_string(),
             "by_nut" => (saved.is_local() && nut::upsmon_running()).to_string(),
+            "first_start" => config::first_start().to_string(),
             "advanced" => saved.advanced.to_string(),
             _ => String::new(),
         };
@@ -449,17 +528,137 @@ impl qobject::Monitor {
                 edit(&mut cfg, &name, value);
             }
         }
-        let cfg = cfg.checked();
-        if let Err(e) = config::store(&cfg, autostart) {
-            return QString::from(&e);
+        match self.as_mut().adopt(cfg.checked(), autostart) {
+            Ok(()) => QString::default(),
+            Err(e) => QString::from(&e),
         }
+    }
+
+    /// Writes settings to the disk and hands them to the reading thread.
+    fn adopt(mut self: Pin<&mut Self>, cfg: Config, autostart: bool) -> Result<(), String> {
+        config::store(&cfg, autostart)?;
         let mut rust = self.as_mut().rust_mut();
         if let Some(apply) = &rust.apply {
             let _ = apply.send(cfg.clone());
         }
         rust.saved = cfg;
-        QString::default()
+        Ok(())
     }
+}
+
+// ---------------------------
+//   Monitor: the guided setup
+// ---------------------------
+impl qobject::Monitor {
+    /// Looks for the UPSes plugged in by USB. The list changes only when they do, so that the one
+    /// chosen stays chosen.
+    fn find_ups(mut self: Pin<&mut Self>) {
+        let devices = usb::connected();
+        if devices != self.rust().devices {
+            let names: Vec<String> = devices.iter().map(|device| device.name.clone()).collect();
+            self.as_mut().rust_mut().devices = devices;
+            self.as_mut().set_found(list(&names));
+        }
+    }
+
+    /// The UPS found at a place.
+    fn device(&self, at: i32) -> Option<&Device> {
+        self.rust().devices.get(usize::try_from(at).ok()?)
+    }
+
+    /// The charge to offer for shutting down.
+    fn usual_charge(&self, at: i32) -> i32 {
+        i32::from(setup::usual_charge(self.device(at)))
+    }
+
+    /// Whether the charge of a UPS is a guess.
+    fn guesses_charge(&self, at: i32) -> bool {
+        self.device(at).is_some_and(Device::guesses_charge)
+    }
+
+    /// The plan for a UPS and a charge; None when the UPS is no longer there.
+    fn plan(&self, at: i32, charge: i32) -> Option<Plan> {
+        Some(Plan {
+            device: self.device(at)?.clone(),
+            charge: limit(charge),
+        })
+    }
+
+    /// What the setup is going to do, and the command that does the same.
+    fn setup_plan(&self, at: i32, charge: i32) -> QStringList {
+        self.plan(at, charge).map_or_else(QStringList::default, |plan| {
+            let mut lines = plan.lines();
+            lines.push(plan.command());
+            list(&lines)
+        })
+    }
+
+    /// Sets NUT up, on a thread of its own: it takes a minute or more.
+    fn start_setup(mut self: Pin<&mut Self>, at: i32, charge: i32) {
+        let Some(plan) = self.plan(at, charge) else { return };
+        self.as_mut().set_setup_step(QString::from(t("setup.password")));
+        self.as_mut().set_setup_phase(QString::from("working"));
+        let qt_thread = self.qt_thread();
+        thread::spawn(move || {
+            let outcome = setup::run(&plan, |step| {
+                let step = step.to_string();
+                let _ = qt_thread.queue(move |monitor| monitor.set_setup_step(QString::from(&step)));
+            });
+            let _ = qt_thread.queue(move |monitor| {
+                let cfg = setup::settings_here(&monitor.rust().saved, &plan, &outcome);
+                monitor.end_setup(cfg, plan.charge, &outcome);
+            });
+        });
+    }
+
+    /// Looks for a UPS on another computer, on a thread of its own: the network may be slow.
+    fn join_server(mut self: Pin<&mut Self>, host: &QString, charge: i32) {
+        let (host, charge) = (host.to_string(), limit(charge));
+        self.as_mut().set_setup_step(QString::from(t("setup.looking")));
+        self.as_mut().set_setup_phase(QString::from("working"));
+        let qt_thread = self.qt_thread();
+        thread::spawn(move || {
+            let problem = setup::look(&host, setup::UPSD_PORT);
+            let _ = qt_thread.queue(move |monitor| {
+                let cfg = setup::settings_there(&monitor.rust().saved, &host, setup::UPSD_PORT, charge);
+                let ups = if problem.is_empty() { host } else { String::new() };
+                monitor.end_setup(cfg, charge, &Outcome { ups, problem });
+            });
+        });
+    }
+
+    /// The end of the setup: with a UPS that answers, the settings for it are saved, and the icon
+    /// is there from the next login on.
+    fn end_setup(mut self: Pin<&mut Self>, cfg: Config, charge: Option<u8>, outcome: &Outcome) {
+        let (mut phase, mut problem) = match (outcome.ups.is_empty(), outcome.problem.is_empty()) {
+            (true, _) => ("failed", outcome.problem.clone()),
+            (false, true) => ("done", String::new()),
+            (false, false) => ("partly", tf("setup.partly_note", &[&outcome.problem])),
+        };
+        if phase != "failed" {
+            self.as_mut().show_proof(Proof::default(), charge);
+            if let Err(e) = self.as_mut().adopt(cfg, true) {
+                (phase, problem) = ("failed", e);
+            }
+        }
+        self.as_mut().set_setup_problem(QString::from(&problem));
+        self.as_mut().set_setup_phase(QString::from(phase));
+    }
+
+    /// Takes the setup back to its start.
+    fn reset_setup(mut self: Pin<&mut Self>) {
+        if *self.setup_phase() == QString::from("working") {
+            // Left and opened again: it goes on, and its page shows how far it is.
+            return;
+        }
+        self.as_mut().set_setup_problem(QString::default());
+        self.as_mut().set_setup_phase(QString::default());
+    }
+}
+
+/// The charge to shut down at as the interface gives it, where 0 is not to.
+fn limit(charge: i32) -> Option<u8> {
+    u8::try_from(charge).ok().filter(|charge| *charge > 0)
 }
 
 // ---------------------------
