@@ -93,7 +93,7 @@ impl View {
                 data.plain_state().0
             },
             level: data.level(),
-            charging: data.has_flag("CHRG"),
+            charging: data.is_charging(),
             note: if cfg.advanced { data.model() } else { data.plain_state().1 },
             advanced: cfg.advanced,
             charge: percent("battery.charge"),
