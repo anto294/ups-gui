@@ -1292,8 +1292,8 @@ Kirigami.ApplicationWindow {
 
                         QQC2.Label {
                             Layout.fillWidth: true
-                            visible: settings.shutdownChoice !== "never"
-                            text: settings.shutdownChoice === "fsd" ? monitor.t("settings.shutdown_fsd_note") : monitor.t("settings.shutdown_limit_note")
+                            visible: settings.shutdownChoice !== "never" || monitor.setting("by_nut") === "true"
+                            text: settings.shutdownChoice === "never" ? monitor.t("settings.shutdown_by_nut") : settings.shutdownChoice === "fsd" ? monitor.t("settings.shutdown_fsd_note") : monitor.t("settings.shutdown_limit_note")
                             font: Kirigami.Theme.smallFont
                             opacity: 0.7
                             wrapMode: Text.WordWrap

@@ -101,7 +101,7 @@ impl View {
             load: percent("ups.load").filter(|_| cfg.advanced),
             charge_text: data.charge_text().unwrap_or_default(),
             load_text: data.load_text().unwrap_or_default(),
-            rows: rows(data, cfg.advanced, ready.text(cfg)),
+            rows: rows(data, cfg.advanced, ready.text(cfg, data)),
             history: Vec::new(),
             health: String::new(),
             warning: ready.warning(cfg, data),
