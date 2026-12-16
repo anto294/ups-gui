@@ -139,7 +139,7 @@ The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 
 The first three do not wait for their limit if the UPS says its battery is almost empty (`LB`) or NUT gives its order.
 
-With `shutdown_action = "hibernate"` what is open is saved to the disk and comes back when the computer is turned on. It needs a swap as large as the memory in use, and a system set up to resume from it; where hibernating fails, the computer shuts down.
+With `shutdown_action = "hibernate"` what is open is saved to the disk and comes back when the computer is turned on. It needs a swap as large as the memory in use, and a system set up to resume from it; where hibernating fails, the computer shuts down. Turned on again with the power still out and the limit still reached, it gives its notice and hibernates again.
 
 A notice says it first: 30 seconds before at the limit chosen, 10 when the battery is almost empty, 5 on the order of NUT, since the UPS is about to cut its output. Its button, or the panel of the icon, stops the shutdown; a more pressing reason starts it again. With the UPS on mains power (no `OB`) the computer is never shut down: the power back calls the shutdown off, an order of NUT included. The notice is given even with the notifications turned off.
 
