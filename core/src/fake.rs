@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
+use std::os::fd::OwnedFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -59,12 +60,15 @@ impl FakeUpsd {
         let thread = thread::spawn(move || {
             for stream in listener.incoming() {
                 if stop.load(Ordering::Relaxed) {
-                    return;
+                    break;
                 }
                 if let Ok(stream) = stream {
                     serve(stream, &answers);
                 }
             }
+            // Closing it is not enough: a process another test is starting has a copy of it for a
+            // moment, and the port would still take connections.
+            let _ = TcpStream::from(OwnedFd::from(listener)).shutdown(Shutdown::Both);
         });
         Self {
             port,
