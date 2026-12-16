@@ -26,6 +26,10 @@ const MAX_ROWS: usize = 4096;
 /// the driver guesses it from the voltage of the battery.
 const GUESSING_DRIVERS: [&str; 3] = ["nutdrv_qx", "blazer_usb", "blazer_ser"];
 
+/// The charge, in percent, from which a battery on mains power is not taken as charging by itself:
+/// a full one is let down a little before the UPS charges it again.
+const TOPPED_UP: f64 = 95.0;
+
 /// The flags of ups.status and the text of each, in the order they are shown.
 const STATUS_TEXTS: &[(&str, &str)] = &[
     ("OL", "status.ol"),
@@ -160,11 +164,20 @@ impl UpsData {
         }
     }
 
+    /// Whether the battery is charging. Many UPSes never say it, those of the Megatec family among
+    /// them: on mains power, a battery below [`TOPPED_UP`] is taken as charging.
+    pub fn is_charging(&self) -> bool {
+        self.has_flag("CHRG")
+            || (self.level() == Level::Online
+                && !self.has_flag("DISCHRG")
+                && self.number("battery.charge").is_some_and(|charge| charge < TOPPED_UP))
+    }
+
     /// The state in words: "On line, charging". A state with no known flag is shown as upsd gives it.
     pub fn status_text(&self) -> String {
         let parts: Vec<&str> = STATUS_TEXTS
             .iter()
-            .filter(|(flag, _)| self.has_flag(flag))
+            .filter(|(flag, _)| self.has_flag(flag) || (*flag == "CHRG" && self.is_charging()))
             .map(|(_, key)| t(key))
             .collect();
         if parts.is_empty() {
@@ -250,7 +263,7 @@ impl UpsData {
     /// it means. A state with none of the flags known keeps the words upsd has for it.
     pub fn plain_state(&self) -> (String, String) {
         let (title, note) = match self.level() {
-            Level::Online if self.has_flag("CHRG") => (t("easy.online"), t("easy.online_charging_note")),
+            Level::Online if self.is_charging() => (t("easy.online"), t("easy.online_charging_note")),
             Level::Online => (t("easy.online"), t("easy.online_note")),
             Level::OnBattery => (t("easy.battery"), t("easy.battery_note")),
             Level::LowBattery => (t("easy.low"), t("easy.low_note")),
@@ -717,6 +730,24 @@ mod tests {
         d.vars.insert("ups.status".into(), "OB LB".into());
         assert_eq!(d.level(), Level::LowBattery);
         assert_eq!(d.model(), "u");
+    }
+
+    #[test]
+    fn a_ups_that_never_says_it_charges_is_seen_charging() {
+        let charging = |status: &str, charge: &str| {
+            let mut d = UpsData::default();
+            d.vars.insert("ups.status".into(), status.into());
+            d.vars.insert("battery.charge".into(), charge.into());
+            (d.is_charging(), d.status_text())
+        };
+        assert_eq!(charging("OL", "73"), (true, "On line, charging".to_string()));
+        // A full battery is let down a little before it is charged again, unless the UPS says so.
+        assert_eq!(charging("OL", "97"), (false, "On line".to_string()));
+        assert!(charging("OL CHRG", "97").0);
+        // Not on battery, not while the UPS says the opposite, not without a charge to go by.
+        for (status, charge) in [("OB", "73"), ("OL DISCHRG", "73"), ("OL BYPASS", "73"), ("OL", "")] {
+            assert!(!charging(status, charge).0, "{status} {charge}");
+        }
     }
 
     #[test]

@@ -78,7 +78,7 @@ impl ksni::Tray for UpsTray {
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         let (level, charge, charging) = match &self.state {
-            Some(Ok(d)) => (Some(d.level()), d.charge_percent(), d.has_flag("CHRG")),
+            Some(Ok(d)) => (Some(d.level()), d.charge_percent(), d.is_charging()),
             // No reading yet, or none that came: the barred battery.
             _ => (None, None, false),
         };
