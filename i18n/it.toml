@@ -129,6 +129,7 @@ overload = "L'UPS è sovraccarico: in un blackout potrebbe spegnersi subito. Sta
 open = "Apri"
 
 [window]
+menu = "Menu principale"
 search = "Cerca…"
 overview = "Panoramica"
 details = "Dettagli"

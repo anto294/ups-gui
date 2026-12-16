@@ -171,6 +171,7 @@ impl Meter {
         let row = adw::ActionRow::builder().use_markup(false).build();
         row.add_suffix(&bar);
         row.add_suffix(&text);
+        unspoken(&bar);
         Self { row, bar, text }
     }
 
@@ -181,6 +182,7 @@ impl Meter {
         self.row.set_title(title);
         self.bar.set_fraction(f64::from(percent) / 100.0);
         self.text.set_label(text);
+        describe(&self.row, text);
     }
 }
 
@@ -440,6 +442,20 @@ fn scrolled(content: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
         .build()
 }
 
+/// Has a screen reader say a text after the name of a widget: the value of a row, which is drawn
+/// beside it, or what a graph shows.
+fn describe(widget: &impl IsA<gtk::Accessible>, text: &str) {
+    // A row of libadwaita is described by its subtitle, and that would win.
+    widget.reset_relation(gtk::AccessibleRelation::DescribedBy);
+    widget.update_property(&[gtk::accessible::Property::Description(text)]);
+}
+
+/// Leaves a widget out of what a screen reader tells: it is an ornament, or says in a picture
+/// what is said in words beside it.
+fn unspoken(widget: &impl IsA<gtk::Accessible>) {
+    widget.set_accessible_role(gtk::AccessibleRole::Presentation);
+}
+
 /// A line of small print: it wraps, and starts where the text does.
 fn small_print() -> gtk::Label {
     gtk::Label::builder()
@@ -447,6 +463,13 @@ fn small_print() -> gtk::Label {
         .xalign(0.0)
         .css_classes(["dim-label", "caption"])
         .build()
+}
+
+/// The arrow at the end of a row that opens a page.
+fn next_arrow() -> gtk::Image {
+    let arrow = gtk::Image::from_icon_name("go-next-symbolic");
+    unspoken(&arrow);
+    arrow
 }
 
 /// A row that is one of the choices of a group: a title, a note, and a radio button before them.
@@ -461,11 +484,18 @@ fn choice(title: &str, note: &str, chosen: bool, group: Option<&gtk::CheckButton
 
 /// A row that picks one of a list of texts.
 fn combo(title: &str, texts: &[&str], selected: usize) -> adw::ComboRow {
-    adw::ComboRow::builder()
+    let row = adw::ComboRow::builder()
         .title(title)
         .model(&gtk::StringList::new(texts))
         .selected(u32::try_from(selected).unwrap_or(0))
-        .build()
+        .build();
+    let tell = |row: &adw::ComboRow| {
+        let chosen = row.selected_item().and_downcast::<gtk::StringObject>();
+        describe(row, &chosen.map(|chosen| chosen.string()).unwrap_or_default());
+    };
+    tell(&row);
+    row.connect_selected_notify(tell);
+    row
 }
 
 /// The other way to shut down, NUT's own service: the command that sets it up, with a button that
@@ -483,6 +513,9 @@ fn upsmon_group() -> adw::PreferencesGroup {
         .activatable_widget(&copy)
         .build();
     row.add_suffix(&copy);
+    // The row gives the button it activates its own title, the command, for a name.
+    copy.reset_relation(gtk::AccessibleRelation::LabelledBy);
+    copy.update_property(&[gtk::accessible::Property::Label(t("upsmon.copy"))]);
     let copied = row.downgrade();
     copy.connect_clicked(move |button| {
         button.clipboard().set_text(upsmon::COMMAND);
@@ -571,7 +604,12 @@ impl Ui {
             error: small_print(),
             warning: adw::Banner::new(""),
             icon: gtk::Image::builder().pixel_size(64).build(),
-            status: gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["title-1"]).build(),
+            status: gtk::Label::builder()
+                .xalign(0.0)
+                .wrap(true)
+                .css_classes(["title-1"])
+                .accessible_role(gtk::AccessibleRole::Heading)
+                .build(),
             note: gtk::Label::builder()
                 .xalign(0.0)
                 .wrap(true)
@@ -630,6 +668,7 @@ impl Ui {
             &gtk::MenuButton::builder()
                 .icon_name("open-menu-symbolic")
                 .menu_model(&menu)
+                .tooltip_text(t("window.menu"))
                 .primary(true)
                 .build(),
         );
@@ -659,6 +698,8 @@ impl Ui {
             .build();
         words.append(&self.status);
         words.append(&self.note);
+        // The words beside it say the state.
+        unspoken(&self.icon);
         let head = gtk::Box::builder().spacing(MARGIN).build();
         head.append(&self.icon);
         head.append(&words);
@@ -671,14 +712,14 @@ impl Ui {
             .activatable(true)
             .action_name("win.details")
             .build();
-        details.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        details.add_suffix(&next_arrow());
         self.more.add(&details);
         let graphs = adw::ActionRow::builder()
             .title(t("window.graphs"))
             .activatable(true)
             .action_name("win.graphs")
             .build();
-        graphs.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        graphs.add_suffix(&next_arrow());
         self.more.add(&graphs);
 
         let content = gtk::Box::builder()
@@ -729,6 +770,9 @@ impl Ui {
             .placeholder_text(t("window.search"))
             .hexpand(true)
             .build();
+        search.update_property(&[gtk::accessible::Property::Label(t("window.search"))]);
+        self.variables
+            .update_property(&[gtk::accessible::Property::Label(t("window.details"))]);
         let search_bar = adw::Clamp::builder()
             .maximum_size(CONTENT_WIDTH)
             .margin_bottom(6)
@@ -779,6 +823,8 @@ impl Ui {
         list.append(&self.blackouts);
         self.history.add_named(&scrolled(&list), Some("list"));
         self.blackouts.set_valign(gtk::Align::Start);
+        self.blackouts
+            .update_property(&[gtk::accessible::Property::Label(t("window.history"))]);
 
         let page = adw::ToolbarView::new();
         page.add_top_bar(&adw::HeaderBar::new());
@@ -968,8 +1014,9 @@ impl Ui {
                 shown.push((row, text));
             }
         }
-        for ((_, label), (_, text)) in shown.iter().zip(rows) {
+        for ((row, label), (_, text)) in shown.iter().zip(rows) {
             label.set_label(text);
+            describe(row, text);
         }
     }
 

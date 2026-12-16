@@ -123,6 +123,58 @@ Kirigami.ApplicationWindow {
         to: 100
     }
 
+    // An amount that can be typed. A screen reader takes the name from the box, or from the
+    // field in it, which is what has the keyboard: the label of the form is not tied to either.
+    component Amount: QQC2.SpinBox {
+        id: amount
+
+        required property string label
+
+        Kirigami.FormData.label: label + ":"
+        Accessible.name: label
+        editable: true
+
+        Binding {
+            target: amount.contentItem ? amount.contentItem.Accessible : null
+            property: "name"
+            value: amount.label
+        }
+    }
+
+    // A list whose rows are read, not chosen. The arrows go over them all the same, for a screen
+    // reader and for who has no pointer; a frame shows the row they are on.
+    component Reading: ListView {
+        currentIndex: -1
+        activeFocusOnTab: true
+        Accessible.role: Accessible.List
+        onActiveFocusChanged: {
+            if (activeFocus && currentIndex < 0 && count > 0) {
+                currentIndex = 0;
+            }
+        }
+    }
+
+    component ReadingRow: Item {
+        id: readingRow
+
+        // The row in words, for a screen reader.
+        required property string spoken
+
+        width: ListView.view.width
+        Accessible.role: Accessible.ListItem
+        Accessible.name: spoken
+        Accessible.focusable: true
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            visible: readingRow.activeFocus
+            color: "transparent"
+            radius: Kirigami.Units.cornerRadius
+            border.color: Kirigami.Theme.focusColor
+        }
+    }
+
     // ---------------------------
     //   Overview
     // ---------------------------
@@ -318,10 +370,12 @@ Kirigami.ApplicationWindow {
 
                         Bar {
                             value: monitor.charge
+                            Accessible.ignored: true
                         }
 
                         QQC2.Label {
                             text: monitor.chargeText
+                            Accessible.name: monitor.t(monitor.advanced ? "value.charge" : "easy.charge") + ": " + text
                         }
                     }
 
@@ -331,10 +385,12 @@ Kirigami.ApplicationWindow {
 
                         Bar {
                             value: monitor.load
+                            Accessible.ignored: true
                         }
 
                         QQC2.Label {
                             text: monitor.loadText
+                            Accessible.name: monitor.t("value.load") + ": " + text
                         }
                     }
 
@@ -347,6 +403,7 @@ Kirigami.ApplicationWindow {
 
                             Kirigami.FormData.label: modelData + ":"
                             text: index < monitor.values.length ? monitor.values[index] : ""
+                            Accessible.name: modelData + ": " + text
                         }
                     }
                 }
@@ -410,17 +467,16 @@ Kirigami.ApplicationWindow {
                 }
             }
 
-            ListView {
+            Reading {
                 model: details.shown
-                currentIndex: -1
+                Accessible.name: details.title
 
-                // The rows are read, not chosen: plain items, that take neither the pointer nor the keyboard.
-                delegate: Item {
+                delegate: ReadingRow {
                     id: row
 
                     required property int modelData
 
-                    width: ListView.view.width
+                    spoken: name.text + ": " + value.text
                     implicitHeight: line.implicitHeight + Kirigami.Units.mediumSpacing * 2
 
                     RowLayout {
@@ -432,6 +488,9 @@ Kirigami.ApplicationWindow {
                         spacing: Kirigami.Units.largeSpacing
 
                         QQC2.Label {
+                            id: name
+
+                            Accessible.ignored: true
                             Layout.preferredWidth: Math.round(row.width * 0.5)
                             text: monitor.keys[row.modelData] ?? ""
                             font.family: "monospace"
@@ -439,6 +498,9 @@ Kirigami.ApplicationWindow {
                         }
 
                         QQC2.Label {
+                            id: value
+
+                            Accessible.ignored: true
                             Layout.fillWidth: true
                             text: monitor.vars[row.modelData] ?? ""
                             elide: Text.ElideRight
@@ -456,11 +518,13 @@ Kirigami.ApplicationWindow {
         id: historyPage
 
         Kirigami.ScrollablePage {
+            id: history
+
             title: monitor.t("window.history")
 
-            ListView {
+            Reading {
                 model: monitor.historyTimes.length
-                currentIndex: -1
+                Accessible.name: history.title
 
                 Kirigami.PlaceholderMessage {
                     anchors.centerIn: parent
@@ -480,13 +544,12 @@ Kirigami.ApplicationWindow {
                     wrapMode: Text.WordWrap
                 }
 
-                // The blackouts are read, not chosen: plain items, as the rows of the details.
-                delegate: Item {
+                delegate: ReadingRow {
                     id: blackout
 
                     required property int index
 
-                    width: ListView.view.width
+                    spoken: date.text + ": " + what.text
                     implicitHeight: lines.implicitHeight + Kirigami.Units.largeSpacing * 2
 
                     ColumnLayout {
@@ -499,12 +562,18 @@ Kirigami.ApplicationWindow {
 
                         // The date as the session writes dates.
                         QQC2.Label {
+                            id: date
+
+                            Accessible.ignored: true
                             Layout.fillWidth: true
                             text: new Date(Number(monitor.historyTimes[blackout.index] ?? 0)).toLocaleString(Qt.locale(), Locale.ShortFormat)
                             elide: Text.ElideRight
                         }
 
                         QQC2.Label {
+                            id: what
+
+                            Accessible.ignored: true
                             Layout.fillWidth: true
                             text: monitor.historyTexts[blackout.index] ?? ""
                             opacity: 0.7
@@ -982,6 +1051,7 @@ Kirigami.ApplicationWindow {
                             id: easy
 
                             text: monitor.t("settings.easy")
+                            Accessible.description: monitor.t("settings.easy_note")
                             checked: !settings.advanced
                             onToggled: settings.advanced = !checked
                         }
@@ -999,6 +1069,7 @@ Kirigami.ApplicationWindow {
                             id: advancedChoice
 
                             text: monitor.t("settings.advanced")
+                            Accessible.description: monitor.t("settings.advanced_note")
                             checked: settings.advanced
                             onToggled: settings.advanced = checked
                         }
@@ -1025,6 +1096,7 @@ Kirigami.ApplicationWindow {
                             id: standalone
 
                             text: monitor.t("settings.standalone")
+                            Accessible.description: monitor.t("settings.standalone_note")
                             checked: !settings.remote
                             onToggled: settings.remote = !checked
                         }
@@ -1042,6 +1114,7 @@ Kirigami.ApplicationWindow {
                             id: client
 
                             text: monitor.t("settings.client")
+                            Accessible.description: monitor.t("settings.client_note")
                             checked: settings.remote
                             onToggled: settings.remote = checked
                         }
@@ -1060,19 +1133,19 @@ Kirigami.ApplicationWindow {
                         id: host
 
                         Kirigami.FormData.label: monitor.t("settings.server") + ":"
+                        Accessible.name: monitor.t("settings.server")
                         enabled: settings.remote
                         text: monitor.setting("local") === "true" ? "" : monitor.setting("host")
                         placeholderText: settings.remote ? monitor.t("settings.server_hint") : "localhost"
                     }
 
-                    QQC2.SpinBox {
+                    Amount {
                         id: port
 
-                        Kirigami.FormData.label: monitor.t("settings.port") + ":"
+                        label: monitor.t("settings.port")
                         visible: settings.advanced
                         from: 1
                         to: 65535
-                        editable: true
                         value: parseInt(monitor.setting("port"))
                         // A port is a number, not an amount: no thousands separator.
                         textFromValue: value => String(value)
@@ -1081,6 +1154,8 @@ Kirigami.ApplicationWindow {
 
                     QQC2.ComboBox {
                         Kirigami.FormData.label: monitor.t("settings.ups") + ":"
+                        Accessible.name: monitor.t("settings.ups")
+                        Accessible.description: displayText
                         visible: settings.advanced
                         Layout.fillWidth: true
                         model: [monitor.t("settings.first")].concat(settings.upses)
@@ -1095,6 +1170,8 @@ Kirigami.ApplicationWindow {
 
                     QQC2.ComboBox {
                         Kirigami.FormData.label: monitor.t("settings.model") + ":"
+                        Accessible.name: monitor.t("settings.model")
+                        Accessible.description: displayText
                         visible: settings.advanced
                         Layout.fillWidth: true
                         model: [monitor.autoModel === "" ? monitor.t("settings.model_auto") : root.fill(monitor.t("settings.model_auto_found"), [monitor.autoModel])].concat(settings.models)
@@ -1122,6 +1199,8 @@ Kirigami.ApplicationWindow {
                         QQC2.ComboBox {
                             id: shutdown
 
+                            Accessible.name: monitor.t("settings.shutdown")
+                            Accessible.description: displayText
                             Layout.fillWidth: true
                             model: [monitor.t("settings.shutdown_never"), monitor.t("settings.shutdown_charge"), monitor.t("settings.shutdown_runtime"), monitor.t("settings.shutdown_time"), monitor.t("settings.shutdown_fsd")]
                             Component.onCompleted: currentIndex = Math.max(0, settings.shutdowns.indexOf(monitor.setting("shutdown")))
@@ -1139,41 +1218,38 @@ Kirigami.ApplicationWindow {
                         }
                     }
 
-                    QQC2.SpinBox {
+                    Amount {
                         id: shutdownCharge
 
-                        Kirigami.FormData.label: monitor.t("settings.shutdown_level") + ":"
+                        label: monitor.t("settings.shutdown_level")
                         visible: settings.shutdownChoice === "charge"
                         from: parseInt(monitor.setting("min_shutdown_charge"))
                         to: parseInt(monitor.setting("max_shutdown_charge"))
                         stepSize: 5
-                        editable: true
                         value: parseInt(monitor.setting("shutdown_charge"))
                         textFromValue: value => value + " %"
                         valueFromText: text => parseInt(text) || 30
                     }
 
-                    QQC2.SpinBox {
+                    Amount {
                         id: shutdownRuntime
 
-                        Kirigami.FormData.label: monitor.t("settings.shutdown_left") + ":"
+                        label: monitor.t("settings.shutdown_left")
                         visible: settings.shutdownChoice === "runtime"
                         from: 1
                         to: parseInt(monitor.setting("max_shutdown_runtime"))
-                        editable: true
                         value: parseInt(monitor.setting("shutdown_runtime"))
                         textFromValue: value => value + " min"
                         valueFromText: text => parseInt(text) || 1
                     }
 
-                    QQC2.SpinBox {
+                    Amount {
                         id: shutdownTime
 
-                        Kirigami.FormData.label: monitor.t("settings.shutdown_after") + ":"
+                        label: monitor.t("settings.shutdown_after")
                         visible: settings.shutdownChoice === "time"
                         from: 1
                         to: parseInt(monitor.setting("max_shutdown_time"))
-                        editable: true
                         value: parseInt(monitor.setting("shutdown_time"))
                         textFromValue: value => value + " min"
                         valueFromText: text => parseInt(text) || 1
@@ -1188,6 +1264,8 @@ Kirigami.ApplicationWindow {
                         QQC2.ComboBox {
                             id: shutdownAction
 
+                            Accessible.name: monitor.t("settings.shutdown_action")
+                            Accessible.description: displayText
                             Layout.fillWidth: true
                             model: [monitor.t("settings.shutdown_poweroff"), monitor.t("settings.shutdown_hibernate")]
                             Component.onCompleted: currentIndex = Math.max(0, settings.shutdownActions.indexOf(monitor.setting("shutdown_action")))
@@ -1231,6 +1309,7 @@ Kirigami.ApplicationWindow {
                             QQC2.TextField {
                                 id: upsmonCommand
 
+                                Accessible.name: monitor.t("upsmon.title")
                                 Layout.fillWidth: true
                                 readOnly: true
                                 text: monitor.setting("upsmon_command")
@@ -1268,14 +1347,13 @@ Kirigami.ApplicationWindow {
                         Kirigami.FormData.isSection: true
                     }
 
-                    QQC2.SpinBox {
+                    Amount {
                         id: interval
 
-                        Kirigami.FormData.label: monitor.t("settings.interval") + ":"
+                        label: monitor.t("settings.interval")
                         visible: settings.advanced
                         from: 1
                         to: 300
-                        editable: true
                         value: parseInt(monitor.setting("interval"))
                         textFromValue: value => value + " s"
                         valueFromText: text => parseInt(text) || 5
@@ -1285,6 +1363,8 @@ Kirigami.ApplicationWindow {
                         id: iconStyle
 
                         Kirigami.FormData.label: monitor.t("settings.icon") + ":"
+                        Accessible.name: monitor.t("settings.icon")
+                        Accessible.description: displayText
                         visible: settings.advanced
                         Layout.fillWidth: true
                         model: [monitor.t("settings.icon_auto"), monitor.t("settings.icon_light"), monitor.t("settings.icon_dark"), monitor.t("settings.icon_contrast")]
@@ -1298,15 +1378,14 @@ Kirigami.ApplicationWindow {
                         checked: monitor.setting("notify") === "true"
                     }
 
-                    QQC2.SpinBox {
+                    Amount {
                         id: warnRuntime
 
-                        Kirigami.FormData.label: monitor.t("settings.warn_runtime") + ":"
+                        label: monitor.t("settings.warn_runtime")
                         visible: settings.advanced
                         enabled: notify.checked
                         from: 0
                         to: parseInt(monitor.setting("max_warn_runtime"))
-                        editable: true
                         value: parseInt(monitor.setting("warn_runtime"))
                         textFromValue: value => value === 0 ? monitor.t("settings.warn_never") : value + " min"
                         valueFromText: text => parseInt(text) || 0
