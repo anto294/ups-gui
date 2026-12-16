@@ -218,6 +218,19 @@ impl Keeper {
         }
     }
 
+    /// Starts again after a sleep of the computer, its hibernation or any other: a countdown runs
+    /// again whole, for who turned the computer on to read its notice. The answer is what to say of
+    /// the one that was under way, unless the next reading starts another; None when there was none.
+    pub fn wake(&mut self) -> Option<&'static str> {
+        let before = std::mem::take(self);
+        before.countdown?;
+        Some(t(if before.tried {
+            "shutdown.woke"
+        } else {
+            "shutdown.called_off"
+        }))
+    }
+
     /// Whether the countdown runs.
     pub fn counting(&self) -> bool {
         self.countdown.is_some()
@@ -418,6 +431,26 @@ mod tests {
         );
         assert_eq!(keeper.observe(&data("OB", 1), &choice(ShutdownWhen::Never), 200), Step::Idle);
         assert_eq!(keeper.pause(&choice(ShutdownWhen::Never)), 300);
+    }
+
+    #[test]
+    fn a_hibernation_that_took_place_is_not_one_called_off() {
+        let cfg = choice(ShutdownWhen::Charge);
+        let mut keeper = Keeper::default();
+        assert_eq!(keeper.wake(), None);
+        // Put to sleep by other hands during the countdown.
+        keeper.observe(&data("OB", 30), &cfg, 0);
+        assert_eq!(keeper.wake(), Some(t("shutdown.called_off")));
+        // Hibernated at its end, and turned on again with the power still out: it counts again whole.
+        assert!(matches!(keeper.observe(&data("OB", 30), &cfg, 10), Step::Announce(_)));
+        assert_eq!(keeper.observe(&data("OB", 30), &cfg, 40), Step::Now { again: false });
+        assert_eq!(keeper.wake(), Some(t("shutdown.woke")));
+        let step = keeper.observe(&data("OB", 30), &cfg, 41);
+        assert!(announces(&step, "30 seconds"), "{step:?}");
+        assert_eq!(keeper.observe(&data("OB", 30), &cfg, 71), Step::Now { again: false });
+        // Turned on again with the power back.
+        assert_eq!(keeper.wake(), Some(t("shutdown.woke")));
+        assert_eq!(keeper.observe(&data("OL", 30), &cfg, 72), Step::Idle);
     }
 
     #[test]

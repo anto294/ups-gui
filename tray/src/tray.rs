@@ -300,16 +300,14 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             }
         }
         // After the notification of this turn: the notice of the shutdown takes its place.
-        if slept {
-            // Back from the hibernation, or from any sleep: a countdown starts again whole, for who
-            // turned the computer on to read its notice.
-            if keeper.counting() {
-                notify::alert(t("shutdown.called_off"), false, false);
-            }
-            keeper = Keeper::default();
-        }
+        let woken = if slept { keeper.wake() } else { None };
         match keeper.observe(&result, &cfg, started.elapsed().as_secs()) {
-            Step::Idle => {}
+            // The notice left on screen by the sleep is gone by: this takes its place.
+            Step::Idle => {
+                if let Some(text) = woken {
+                    notify::alert(text, false, false);
+                }
+            }
             Step::Announce(notice) => {
                 // The real one takes the place of a trial.
                 trial = None;
