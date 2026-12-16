@@ -1032,6 +1032,9 @@ Kirigami.ApplicationWindow {
             property string chosenUps: monitor.setting("ups")
             // The interface chosen: the advanced one, or the easy one.
             property bool advanced: monitor.setting("advanced") === "true"
+            // How wide the fields are where there is room. A form takes the width of its longest
+            // text before it wraps: with the notes as long as they are it would run off the page.
+            readonly property real fieldWidth: Kirigami.Units.gridUnit * 20
             // Why the last save failed.
             property string failure: ""
 
@@ -1117,6 +1120,8 @@ Kirigami.ApplicationWindow {
                     ColumnLayout {
                         Kirigami.FormData.label: monitor.t("settings.interface") + ":"
                         Kirigami.FormData.buddyFor: easy
+                        Layout.preferredWidth: settings.fieldWidth
+                        Layout.fillWidth: true
 
                         QQC2.RadioButton {
                             id: easy
@@ -1162,6 +1167,8 @@ Kirigami.ApplicationWindow {
                     ColumnLayout {
                         Kirigami.FormData.label: monitor.t("settings.mode") + ":"
                         Kirigami.FormData.buddyFor: standalone
+                        Layout.preferredWidth: settings.fieldWidth
+                        Layout.fillWidth: true
 
                         QQC2.RadioButton {
                             id: standalone
@@ -1228,6 +1235,7 @@ Kirigami.ApplicationWindow {
                         Accessible.name: monitor.t("settings.ups")
                         Accessible.description: displayText
                         visible: settings.advanced
+                        Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
                         model: [monitor.t("settings.first")].concat(settings.upses)
                         currentIndex: settings.upses.indexOf(settings.chosenUps) + 1
@@ -1244,6 +1252,7 @@ Kirigami.ApplicationWindow {
                         Accessible.name: monitor.t("settings.model")
                         Accessible.description: displayText
                         visible: settings.advanced
+                        Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
                         model: [monitor.autoModel === "" ? monitor.t("settings.model_auto") : root.fill(monitor.t("settings.model_auto_found"), [monitor.autoModel])].concat(settings.models)
                         currentIndex: settings.models.indexOf(settings.chosenModel) + 1
@@ -1253,6 +1262,7 @@ Kirigami.ApplicationWindow {
                     Kirigami.SearchField {
                         id: modelSearch
 
+                        Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
                         visible: settings.advanced
                         placeholderText: monitor.t("settings.model_search")
@@ -1265,6 +1275,7 @@ Kirigami.ApplicationWindow {
                     ColumnLayout {
                         Kirigami.FormData.label: monitor.t("settings.shutdown") + ":"
                         Kirigami.FormData.buddyFor: shutdown
+                        Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
 
                         QQC2.ComboBox {
@@ -1329,6 +1340,7 @@ Kirigami.ApplicationWindow {
                     ColumnLayout {
                         Kirigami.FormData.label: monitor.t("settings.shutdown_action") + ":"
                         Kirigami.FormData.buddyFor: shutdownAction
+                        Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
                         visible: settings.shutdownChoice !== "never"
 
@@ -1371,10 +1383,14 @@ Kirigami.ApplicationWindow {
                     // The other way: NUT's own service, set up by a command the user runs.
                     ColumnLayout {
                         Kirigami.FormData.label: monitor.t("upsmon.title") + ":"
+                        Kirigami.FormData.buddyFor: upsmonRow
+                        Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
                         visible: settings.advanced && !settings.remote
 
                         RowLayout {
+                            id: upsmonRow
+
                             Layout.fillWidth: true
 
                             QQC2.TextField {
@@ -1437,6 +1453,7 @@ Kirigami.ApplicationWindow {
                         Accessible.name: monitor.t("settings.icon")
                         Accessible.description: displayText
                         visible: settings.advanced
+                        Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
                         model: [monitor.t("settings.icon_auto"), monitor.t("settings.icon_light"), monitor.t("settings.icon_dark"), monitor.t("settings.icon_contrast")]
                         Component.onCompleted: currentIndex = Math.max(0, settings.iconStyles.indexOf(monitor.setting("icon")))
