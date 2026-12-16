@@ -245,9 +245,7 @@ fn messages_of_nut() -> String {
         .ok()
         .filter(|told| !told.is_empty())
         .unwrap_or_else(|| {
-            format!(
-                "none this user can read; an administrator has them with: sudo journalctl --unit '{UNITS}' --lines {LINES}"
-            )
+            format!("not readable from here; an administrator has them with: sudo journalctl --unit '{UNITS}' --lines {LINES}")
         })
 }
 
