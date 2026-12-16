@@ -38,7 +38,8 @@ Description: monitor a UPS managed by NUT from the system tray
  ups-gui watches a UPS managed by Network UPS Tools, on this computer or on
  a NUT server of the network. An icon in the system tray shows the charge
  and the state, notifications tell when the power goes and comes back, and
- the blackouts are kept in a history.
+ the blackouts are kept in a history. A guided setup installs and
+ configures NUT for a UPS plugged in by USB.
  .
  It never commands the UPS. Where upsmon does not do it, it can shut the
  computer down in a blackout, at a charge of the battery or when NUT orders

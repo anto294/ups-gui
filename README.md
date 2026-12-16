@@ -28,7 +28,7 @@ ups-gui never commands the UPS. Shutting the computer down when the battery runs
   </tr>
   <tr>
     <td><img src="img/screenshots/gnome-overview.png" alt="The same overview in the window for GNOME, with the dark style"><br><sub><b>The window for GNOME</b>, the same values in the style of its desktop.</sub></td>
-    <td></td>
+    <td><img src="img/screenshots/kde-setup.png" alt="The guided setup: where the UPS is plugged in, into this computer, where one was found, or into another computer or a NAS"><br><sub><b>The guided setup</b>, from the cable to a computer that shuts down by itself.</sub></td>
   </tr>
 </table>
 
@@ -38,6 +38,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 
 ## What it does
 
+- **Guided setup.** For who has just bought a UPS: it finds the one plugged in by USB, asks when to shut down, says what it is going to do, sets NUT up once the system has had the password, and ends with a trial in which the plug is pulled for a moment. No terminal and no file to edit. It opens by itself at the first start, and is in the settings afterwards: see [Guided setup](#guided-setup).
 - **Tray icon.** A battery whose fill is the charge and whose colour is the state: green on line, orange on battery, red when the battery is almost empty, an exclamation mark when the UPS is in bypass or off and protects nothing, barred when the UPS cannot be reached. A bolt is beside the battery while it charges; for a UPS that does not say when it does, that is on mains power with the charge below 95 %. It comes in a light, a dark and a contrast style, chosen by the desktop theme or in the settings.
 - **Panel.** A click on the icon opens a menu the desktop draws in its own theme: model, state, charge, estimated runtime, time to a full charge, load, voltages.
 - **Notifications.** Mains power lost, little runtime left, battery almost empty, mains power restored, the UPS in bypass or off, its battery to replace, too much load, communication with the UPS lost and restored. The notification of a blackout stays on screen until the power is back, and a click on a notification opens the window.
@@ -47,7 +48,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 - **Graphs.** In the advanced interface, the charge, the load and the input voltage over the last hour, six hours or day, from the readings the tray icon keeps about once a minute, and more often on battery. The pointer over a graph gives the value and the time of a reading, and so do the arrow keys on it.
 - **Shutdown in a blackout**, off unless chosen in the settings: at a charge of the battery, at a runtime left, after a time on battery, or when NUT orders it (FSD). The computer shuts down or hibernates. A notice with a countdown comes first, and can be stopped.
 - **A check on the shutdown.** The window says whether this computer will shut down by itself when the battery runs out, by `upsmon` or by ups-gui, and at which limit, and warns when nothing will, or when something would get in the way.
-- **A guide when nothing answers.** At the first start, or when a reading fails, the window says what is missing and the steps that put it right: NUT not installed, `upsd` not running or not listening, a server that does not answer, no UPS in `upsd`, a UPS of another name, a driver that lost its UPS.
+- **A guide when nothing answers.** At the first start, or when a reading fails, the window says what is missing and the steps that put it right: NUT not installed, `upsd` not running or not listening, a server that does not answer, no UPS in `upsd`, a UPS of another name, a driver that lost its UPS. Where the guided setup puts it right, its button is there, and the easy interface leaves the commands out.
 - **Easy and advanced.** The easy interface, the default, shows the essentials in plain words: whether the power is there, the battery, and how long it lasts. The advanced one has every value and every setting.
 - **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
 - **Models table.** 1818 UPS models from NUT's hardware compatibility list and devices dumps library are built in. A UPS that does not report its own name is told by what it does report (USB ids, driver, firmware family, nominal current and battery voltage). The table also gives the nominal power, so the load is shown in W or VA, and an estimate of the runtime for a UPS that reports none. Every value the UPS did not report itself is marked with ≈.
@@ -56,7 +57,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 
 ## Requirements
 
-- A running `upsd` with the UPS configured, on this computer or on another. `ups-gui --setup-nut` sets NUT up for a UPS plugged in by USB, see [below](#setting-nut-up).
+- NUT, with the UPS configured, on this computer or on another. The guided setup installs and configures it for a UPS plugged in by USB, on a system with systemd; installing it takes `apt`, `pacman` or `dnf`, and the password is asked by `pkexec`, of polkit. Any other UPS, such as one with a serial cable, is [set up by hand](#a-ups-set-up-by-hand).
 - To build: Rust 1.85 or later. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers; on Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`. The window of GNOME needs the development files of GTK 4 and libadwaita; on Debian 13: `apt install libgtk-4-dev libadwaita-1-dev`.
 - To run `ups-gui`, the tray icon and the notifications: D-Bus only.
 - To run `ups-gui-kde`: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`.
@@ -103,7 +104,7 @@ ups-gui --hidden   the tray icon only (what the start at login runs)
 ups-gui --window   the window only
 ups-gui --setup-nut 0665:5161 charge=30    set NUT up, as root, see below
 ups-gui --upsmon-setup    write the script that sets upsmon up, see below
-ups-gui --page=settings   the window on a page: overview, details, history, graphs, settings or about
+ups-gui --page=settings   the window on a page: overview, details, history, graphs, settings, setup or about
 ```
 
 `packaging/linux/ups-gui.1` is the manual page.
@@ -129,9 +130,9 @@ The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 | `model` | empty | The model, by its name in the models table; empty to let the table tell it. |
 | `advanced` | `false` | The advanced interface; `false` for the easy one. |
 
-### Setting NUT up
+### Guided setup
 
-For a UPS plugged into this computer by USB, told by its ids from the table NUT has of them (`data/usb.tsv`), one command sets NUT up:
+The window asks where the UPS is plugged in and when to shut down, and lists what is going to happen before anything does. For a UPS plugged into this computer by USB, told by its ids from the table NUT has of them (`data/usb.tsv`), it then runs one command as root, which the system asks the password for. It can be run in a terminal too:
 
 ```sh
 sudo ups-gui --setup-nut 0665:5161 charge=30    # the USB ids of the UPS, as lsusb shows them
@@ -143,6 +144,26 @@ It:
 2. adds the UPS to `ups.conf`, unless it is there already, and sets the mode in `nut.conf`. Each file it changes is kept beside itself as it was before, named `*.before-ups-gui`;
 3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were;
 4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in).
+
+For a UPS plugged into another computer, or into a NAS such as those of Synology and QNAP, it asks only for the address, changes nothing there, and has ups-gui do the shutdown: `upsmon` would need a password of that server.
+
+### A UPS set up by hand
+
+A UPS with a serial cable, or one only seen over the network, has to be described to NUT:
+
+1. install NUT: the package is `nut`, or `nut-server` and `nut-client` on Debian and Ubuntu;
+2. find the driver of your model in [the list of NUT](https://networkupstools.org/stable-hcl.html), and add the UPS to `/etc/nut/ups.conf`:
+
+   ```ini
+   [ups]
+       driver = apcsmart      # the one of the list; snmp-ups for a UPS with a network card
+       port = /dev/ttyS0      # the serial port; for snmp-ups, the address of the UPS
+   ```
+
+3. put `MODE=standalone` in `/etc/nut/nut.conf`;
+4. start NUT, now and with the computer: `sudo systemctl enable --now nut-driver-enumerator.service nut-server.service`.
+
+ups-gui then finds it by itself, and [`--upsmon-setup`](#shutdown-with-no-one-logged-in) sets the shutdown up. [The manual of NUT](https://networkupstools.org/docs/user-manual.chunked/index.html) has the rest.
 
 ### Shutdown in a blackout
 
@@ -201,7 +222,7 @@ A Cargo workspace of four crates:
 - `core/`: what every part shares, with no toolkit in it: the client of `upsd`, the models table, the settings, the texts, when to notify, when to shut down, what a window shows.
 - `tray/`: `ups-gui`, the tray icon and the notifications, and the part of the guided setup that runs as root (`tray/src/setup.rs`).
 - `kde/`: `ups-gui-kde`, the window of KDE: QML (`kde/qml/Main.qml`) over a QObject written in Rust (`kde/src/window.rs`) through [cxx-qt](https://github.com/KDAB/cxx-qt), with a few lines of C++ that start the Qt application (`kde/cpp/`).
-- `gnome/`: `ups-gui-gnome`, the window of GNOME: GTK 4 and libadwaita through [gtk4-rs](https://gtk-rs.org) (`gnome/src/window.rs`).
+- `gnome/`: `ups-gui-gnome`, the window of GNOME: GTK 4 and libadwaita through [gtk4-rs](https://gtk-rs.org) (`gnome/src/window.rs`, and the guided setup in `gnome/src/setup.rs`).
 
 A window only draws: what it shows is made in `core/src/view.rs`, the same for every toolkit.
 

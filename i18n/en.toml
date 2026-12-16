@@ -10,7 +10,7 @@ window_help = """
 
 Usage: {0} [OPTIONS]
 
-  --page=PAGE  open on a page: overview, details, history, graphs, settings or about
+  --page=PAGE  open on a page: overview, details, history, graphs, settings, setup or about
   -h, --help   show this help
   -V, --version"""
 help = """
@@ -24,7 +24,7 @@ Usage: ups-gui [OPTIONS]
                runs it: sudo ups-gui --setup-nut 0665:5161 charge=30
   --upsmon-setup  write a script that sets upsmon, the service of NUT, up to shut this computer
                down with no one logged in too: ups-gui --upsmon-setup | sudo sh
-  --page=PAGE  open the window on a page: overview, details, history, graphs, settings or about
+  --page=PAGE  open the window on a page: overview, details, history, graphs, settings, setup or about
   -h, --help   show this help
   -V, --version"""
 
@@ -77,6 +77,8 @@ denied = "Access denied by upsd on {0}"
 upsd = "upsd error: {0}"
 
 [guide]
+easy_setup = "There is no UPS set up yet"
+easy_setup_note = "Plug the UPS into this computer with its USB cable: the guided setup does the rest. It also serves for a UPS plugged into another computer or a NAS."
 no_nut = "NUT does not seem to be installed on this computer"
 install = "Install NUT: its package is called nut, or nut-server and nut-client on Debian and Ubuntu."
 describe = "Describe your UPS in {0}/ups.conf: the command nut-scanner -U proposes the lines for one on USB."

@@ -8,7 +8,7 @@ window_help = """
 
 Uso: {0} [OPZIONI]
 
-  --page=PAGE  apre su una pagina: overview, details, history, graphs, settings o about
+  --page=PAGE  apre su una pagina: overview, details, history, graphs, settings, setup o about
   -h, --help   mostra questo aiuto
   -V, --version"""
 unknown_option = "opzione sconosciuta {0}"
@@ -23,7 +23,7 @@ Uso: ups-gui [OPZIONI]
                configurazione guidata della finestra: sudo ups-gui --setup-nut 0665:5161 charge=30
   --upsmon-setup  scrive uno script che prepara upsmon, il servizio di NUT, a spegnere questo
                computer anche senza nessuno collegato: ups-gui --upsmon-setup | sudo sh
-  --page=PAGE  apre la finestra su una pagina: overview, details, history, graphs, settings o about
+  --page=PAGE  apre la finestra su una pagina: overview, details, history, graphs, settings, setup o about
   -h, --help   mostra questo aiuto
   -V, --version"""
 
@@ -76,6 +76,8 @@ denied = "Accesso negato da upsd su {0}"
 upsd = "Errore di upsd: {0}"
 
 [guide]
+easy_setup = "Non c'è ancora un UPS configurato"
+easy_setup_note = "Collega l'UPS a questo computer con il suo cavo USB: al resto pensa la configurazione guidata. Va bene anche per un UPS collegato a un altro computer o a un NAS."
 no_nut = "NUT non sembra installato su questo computer"
 install = "Installa NUT: il pacchetto si chiama nut, oppure nut-server e nut-client su Debian e Ubuntu."
 describe = "Descrivi il tuo UPS in {0}/ups.conf: il comando nut-scanner -U propone le righe per uno collegato via USB."

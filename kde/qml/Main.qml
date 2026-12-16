@@ -14,6 +14,8 @@ Kirigami.ApplicationWindow {
 
     // The page to open on: "details", "settings", "about", or the overview for anything else.
     property string startPage: ""
+    // Whether the first reading came.
+    property bool greeted: false
 
     title: monitor.t("app.name")
     width: Kirigami.Units.gridUnit * 28
@@ -77,7 +79,7 @@ Kirigami.ApplicationWindow {
         onActivated: Qt.quit()
     }
 
-    // Opens a page over the overview: "details", "history", "settings" or "about". Any other name leaves
+    // Opens a page over the overview, by the name the command line gives it. Any other name leaves
     // the window as it is.
     function openPage(page) {
         const pages = {
@@ -85,6 +87,7 @@ Kirigami.ApplicationWindow {
             "history": historyPage,
             "graphs": graphsPage,
             "settings": settingsPage,
+            "setup": setupPage,
             "about": aboutPage
         };
         if (pages[page] !== undefined) {
@@ -103,6 +106,15 @@ Kirigami.ApplicationWindow {
             root.raise();
             root.requestActivate();
             root.openPage(page);
+        }
+
+        // The very first start, with nothing set up yet: the guided setup opens by itself.
+        function onPhaseChanged() {
+            const first = !root.greeted && root.startPage === "" && monitor.setting("first_start") === "true";
+            root.greeted = true;
+            if (first && monitor.phase === "error" && monitor.setupOffered) {
+                root.openPage("setup");
+            }
         }
     }
 
@@ -306,6 +318,15 @@ Kirigami.ApplicationWindow {
                         opacity: 0.7
                         font: Kirigami.Theme.smallFont
                         text: monitor.error
+                    }
+
+                    QQC2.Button {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: monitor.setupOffered
+                        icon.name: "tools-wizard"
+                        text: monitor.t("setup.open")
+                        highlighted: true
+                        onClicked: root.openPage("setup")
                     }
 
                     QQC2.Button {
@@ -1009,6 +1030,398 @@ Kirigami.ApplicationWindow {
     }
 
     // ---------------------------
+    //   Guided setup
+    // ---------------------------
+    // A choice of the guided setup: a radio button, and under it what it means.
+    component Choice: ColumnLayout {
+        id: choice
+
+        property alias text: button.text
+        property alias checked: button.checked
+        property string note: ""
+
+        signal chosen
+
+        Layout.fillWidth: true
+        spacing: 0
+
+        QQC2.RadioButton {
+            id: button
+
+            Layout.fillWidth: true
+            autoExclusive: false
+            Accessible.description: choice.note
+            // Chosen by whoever holds the choice: it is the state that is shown, not the click.
+            onClicked: choice.chosen()
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            leftPadding: button.indicator.width + button.spacing
+            visible: choice.note !== ""
+            text: choice.note
+            textFormat: Text.PlainText
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    component Paragraph: QQC2.Label {
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
+    }
+
+    Component {
+        id: setupPage
+
+        Kirigami.ScrollablePage {
+            id: setup
+
+            // Where the questions are: "where", "shutdown" or "review"; after them what is shown
+            // is how far the setup is.
+            property string step: "where"
+            readonly property string phase: monitor.setupPhase
+            readonly property bool ended: phase === "done" || phase === "partly"
+            // The UPS is plugged into another computer.
+            property bool there: false
+            // The place of the UPS among those found.
+            property int chosen: 0
+            property bool shutsDown: true
+            readonly property int limit: shutsDown ? level.value : 0
+            // The list of those found is named for these to follow it: what they ask for is in no property.
+            readonly property var plan: there || chosen >= monitor.found.length ? [] : monitor.setupPlan(chosen, limit)
+            readonly property bool guessed: !there && chosen < monitor.found.length && monitor.guessesCharge(chosen)
+
+            function forward() {
+                if (phase === "failed") {
+                    monitor.resetSetup();
+                    step = "where";
+                } else if (ended) {
+                    root.pageStack.layers.pop();
+                } else if (step === "where") {
+                    level.value = monitor.usualCharge(there ? -1 : chosen);
+                    step = "shutdown";
+                } else if (there) {
+                    monitor.joinServer(server.text, limit);
+                } else if (step === "shutdown") {
+                    step = "review";
+                } else {
+                    monitor.startSetup(chosen, limit);
+                }
+            }
+
+            title: monitor.t("setup.title")
+            Component.onCompleted: {
+                monitor.resetSetup();
+                monitor.findUps();
+            }
+
+            // A UPS plugged in while the page is open shows up by itself.
+            Timer {
+                interval: 1500
+                running: setup.step === "where" && setup.phase === ""
+                repeat: true
+                onTriggered: monitor.findUps()
+            }
+
+            footer: QQC2.ToolBar {
+                visible: setup.phase !== "working"
+                position: QQC2.ToolBar.Footer
+
+                contentItem: RowLayout {
+                    QQC2.Button {
+                        visible: setup.phase === "" && setup.step !== "where"
+                        icon.name: "go-previous"
+                        text: monitor.t("setup.back")
+                        onClicked: setup.step = setup.step === "review" ? "shutdown" : "where"
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    QQC2.Button {
+                        readonly property bool starts: setup.phase === "" && (setup.step === "review" || (setup.there && setup.step === "shutdown"))
+
+                        highlighted: true
+                        enabled: setup.phase !== "" || (setup.there ? server.text.trim() !== "" : setup.chosen < monitor.found.length)
+                        icon.name: setup.ended ? "dialog-ok" : setup.phase === "failed" ? "view-refresh" : starts ? "run-build-configure" : "go-next"
+                        text: monitor.t(setup.ended ? "setup.finish" : setup.phase === "failed" ? "setup.retry" : starts ? "setup.start" : "setup.next")
+                        onClicked: setup.forward()
+                    }
+                }
+            }
+
+            ColumnLayout {
+                spacing: Kirigami.Units.largeSpacing
+
+                // Where the UPS is.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: setup.phase === "" && setup.step === "where"
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: monitor.t("setup.where")
+                    }
+
+                    Paragraph {
+                        text: monitor.t("setup.where_note")
+                    }
+
+                    Choice {
+                        text: monitor.t("setup.here")
+                        note: monitor.found.length === 0 ? monitor.t("setup.searching") : monitor.found.length === 1 ? root.fill(monitor.t("setup.found"), [monitor.found[0]]) : ""
+                        checked: !setup.there
+                        onChosen: setup.there = false
+                    }
+
+                    // With more than one, which.
+                    QQC2.ComboBox {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Kirigami.Units.gridUnit * 2
+                        visible: monitor.found.length > 1
+                        enabled: !setup.there
+                        Accessible.name: monitor.t("setup.here")
+                        Accessible.description: displayText
+                        model: monitor.found
+                        onActivated: index => setup.chosen = index
+                        onCountChanged: setup.chosen = Math.max(0, currentIndex)
+                    }
+
+                    Choice {
+                        text: monitor.t("setup.there")
+                        note: monitor.t("setup.there_note")
+                        checked: setup.there
+                        onChosen: {
+                            setup.there = true;
+                            server.forceActiveFocus();
+                        }
+                    }
+
+                    QQC2.TextField {
+                        id: server
+
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Kirigami.Units.gridUnit * 2
+                        visible: setup.there
+                        Accessible.name: monitor.t("setup.server")
+                        placeholderText: monitor.t("setup.server")
+                        text: monitor.setting("local") === "true" ? "" : monitor.setting("host")
+                        onAccepted: if (text.trim() !== "") {
+                            setup.forward();
+                        }
+                    }
+
+                    Paragraph {
+                        visible: !setup.there && monitor.found.length === 0
+                        text: monitor.t("setup.not_usb")
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.7
+                    }
+                }
+
+                // When to shut down.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: setup.phase === "" && setup.step === "shutdown"
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: monitor.t("setup.shutdown")
+                    }
+
+                    Paragraph {
+                        text: monitor.t("setup.shutdown_note")
+                    }
+
+                    Choice {
+                        text: monitor.t("setup.shut_down")
+                        checked: setup.shutsDown
+                        onChosen: setup.shutsDown = true
+                    }
+
+                    RowLayout {
+                        Layout.leftMargin: Kirigami.Units.gridUnit * 2
+                        enabled: setup.shutsDown
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: monitor.t("setup.level")
+                            Accessible.ignored: true
+                        }
+
+                        Amount {
+                            id: level
+
+                            label: monitor.t("setup.level")
+                            from: parseInt(monitor.setting("min_shutdown_charge"))
+                            to: parseInt(monitor.setting("max_shutdown_charge"))
+                            stepSize: 5
+                            value: 30
+                            textFromValue: value => value + " %"
+                            valueFromText: text => parseInt(text) || 30
+                        }
+                    }
+
+                    Paragraph {
+                        Layout.leftMargin: Kirigami.Units.gridUnit * 2
+                        visible: setup.shutsDown && setup.guessed
+                        text: monitor.t("setup.level_guessed")
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.7
+                    }
+
+                    Choice {
+                        text: monitor.t("setup.stay_on")
+                        note: monitor.t("setup.stay_on_note")
+                        checked: !setup.shutsDown
+                        onChosen: setup.shutsDown = false
+                    }
+                }
+
+                // What is going to be done.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: setup.phase === "" && setup.step === "review"
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: monitor.t("setup.review")
+                    }
+
+                    Repeater {
+                        model: setup.plan.slice(0, -1)
+
+                        RowLayout {
+                            id: will
+
+                            required property int index
+                            required property string modelData
+
+                            Layout.fillWidth: true
+
+                            QQC2.Label {
+                                Layout.alignment: Qt.AlignTop
+                                text: (will.index + 1) + "."
+                            }
+
+                            Paragraph {
+                                text: will.modelData
+                            }
+                        }
+                    }
+
+                    Paragraph {
+                        text: monitor.t("setup.password")
+                    }
+
+                    QQC2.CheckBox {
+                        id: byHand
+
+                        text: monitor.t("setup.by_hand")
+                    }
+
+                    Kirigami.SelectableLabel {
+                        Layout.fillWidth: true
+                        visible: byHand.checked
+                        font.family: "monospace"
+                        text: setup.plan.length > 0 ? setup.plan[setup.plan.length - 1] : ""
+                    }
+                }
+
+                // At work.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.gridUnit * 3
+                    visible: setup.phase === "working"
+                    spacing: Kirigami.Units.largeSpacing
+
+                    QQC2.BusyIndicator {
+                        Layout.alignment: Qt.AlignHCenter
+                        running: visible
+                        Accessible.ignored: true
+                    }
+
+                    Kirigami.PlaceholderMessage {
+                        Layout.fillWidth: true
+                        text: monitor.setupStep
+                        explanation: monitor.t("setup.working_note")
+                    }
+                }
+
+                // How it went.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: setup.ended || setup.phase === "failed"
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Kirigami.Icon {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: Kirigami.Units.gridUnit
+                        implicitWidth: Kirigami.Units.iconSizes.huge
+                        implicitHeight: Kirigami.Units.iconSizes.huge
+                        source: setup.phase === "done" ? "emblem-success" : setup.phase === "partly" ? "dialog-warning" : "dialog-error"
+                    }
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: monitor.t(setup.phase === "done" ? "setup.ready" : setup.phase === "partly" ? "setup.partly" : "setup.failed")
+                    }
+
+                    Kirigami.SelectableLabel {
+                        Layout.fillWidth: true
+                        visible: monitor.setupProblem !== ""
+                        textFormat: Text.PlainText
+                        text: monitor.setupProblem
+                    }
+
+                    Paragraph {
+                        visible: setup.ended && monitor.phase === "ok"
+                        horizontalAlignment: Text.AlignHCenter
+                        text: monitor.status + (monitor.chargeText === "" ? "" : " · " + monitor.chargeText)
+                    }
+
+                    Kirigami.Separator {
+                        Layout.fillWidth: true
+                        visible: setup.ended
+                    }
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 2
+                        visible: setup.ended
+                        text: monitor.t("setup.proof")
+                    }
+
+                    Paragraph {
+                        visible: setup.ended && monitor.proof !== "done"
+                        text: monitor.t("setup.proof_note")
+                    }
+
+                    Kirigami.InlineMessage {
+                        Layout.fillWidth: true
+                        visible: setup.ended && monitor.phase === "ok"
+                        type: monitor.proof === "done" ? Kirigami.MessageType.Positive : monitor.proof === "out" ? Kirigami.MessageType.Warning : Kirigami.MessageType.Information
+                        text: monitor.proofText
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------------------
     //   Settings
     // ---------------------------
     Component {
@@ -1116,6 +1529,17 @@ Kirigami.ApplicationWindow {
 
                 Kirigami.FormLayout {
                     Layout.fillWidth: true
+
+                    QQC2.Button {
+                        icon.name: "tools-wizard"
+                        text: monitor.t("setup.open")
+                        Accessible.description: monitor.t("setup.open_note")
+                        onClicked: root.openPage("setup")
+
+                        QQC2.ToolTip.text: monitor.t("setup.open_note")
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    }
 
                     ColumnLayout {
                         Kirigami.FormData.label: monitor.t("settings.interface") + ":"

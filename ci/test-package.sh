@@ -52,7 +52,7 @@ chmod 700 "$XDG_RUNTIME_DIR"
 printf 'port = 3493\nadvanced = true\n' > "$HOME/.config/ups-gui/config.toml"
 (sleep 600 | python3 scripts/fake-upsd.py) &
 sleep 2
-for page in overview details history graphs settings about; do
+for page in overview details history graphs settings setup about; do
   picture="dist/pictures/$window-$page.png"
   rm -f "$picture"
   # LIBGL: a container has no graphics card.

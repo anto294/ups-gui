@@ -18,6 +18,8 @@ pub struct Guide {
     pub steps: Vec<String>,
     /// Another way out, when there is one; empty otherwise.
     pub aside: String,
+    /// Whether the guided setup is the way out: NUT is missing here, stopped, or has no UPS.
+    pub setup: bool,
 }
 
 // ---------------------------
@@ -67,6 +69,7 @@ pub fn unreadable(error: &str) -> Guide {
             t("guide.unreadable_save").to_string(),
         ],
         aside: t("guide.unreadable_off").to_string(),
+        setup: false,
     }
 }
 
@@ -141,7 +144,26 @@ fn build(failure: &Failure, cfg: &Config, local: Local) -> Guide {
         Cause::Denied => (tf("guide.denied", &[&host]), vec![text("guide.allow")], String::new()),
         Cause::Other => (text("tray.unreachable"), vec![text("window.check")], String::new()),
     };
-    Guide { title, steps, aside }
+    let setup = match failure.cause {
+        Cause::NoServer => here && !local.running,
+        Cause::NoUps => here,
+        _ => false,
+    };
+    if setup && !cfg.advanced {
+        // The easy interface leaves the files and the commands to the guided setup.
+        return Guide {
+            title: text("guide.easy_setup"),
+            steps: vec![text("guide.easy_setup_note")],
+            aside: String::new(),
+            setup,
+        };
+    }
+    Guide {
+        title,
+        steps,
+        aside,
+        setup,
+    }
 }
 
 #[cfg(test)]
@@ -167,7 +189,10 @@ mod tests {
 
     #[test]
     fn a_first_start_is_told_what_this_computer_lacks() {
-        let cfg = Config::default();
+        let cfg = Config {
+            advanced: true,
+            ..Config::default()
+        };
         let none = build(&failure(Cause::NoServer), &cfg, local(false, false));
         assert_eq!(none.title, "NUT does not seem to be installed on this computer");
         assert!(none.steps[0].starts_with("Install NUT"));
@@ -181,6 +206,28 @@ mod tests {
         let deaf = build(&failure(Cause::NoServer), &cfg, local(true, true));
         assert_eq!(deaf.title, "upsd is running, but does not answer on port 3493");
         assert_eq!(deaf.aside, "");
+    }
+
+    #[test]
+    fn the_guided_setup_is_offered_where_it_helps() {
+        let offered = |cause: Cause, host: &str, advanced: bool, running: bool| {
+            let cfg = Config {
+                host: host.into(),
+                advanced,
+                ..Config::default()
+            };
+            let guide = build(&failure(cause), &cfg, local(true, running));
+            (guide.setup, guide.steps.len())
+        };
+        // The easy interface has one thing to do; the advanced one keeps the steps beside it.
+        assert_eq!(offered(Cause::NoServer, "localhost", false, false), (true, 1));
+        assert_eq!(offered(Cause::NoServer, "localhost", true, false), (true, 4));
+        assert_eq!(offered(Cause::NoUps, "localhost", false, true), (true, 1));
+        // A server that runs on another port, another computer, a cable that came off: not for it.
+        assert_eq!(offered(Cause::NoServer, "localhost", false, true), (false, 2));
+        assert_eq!(offered(Cause::NoServer, "nas", false, false), (false, 3));
+        assert_eq!(offered(Cause::NoUps, "nas", false, true), (false, 2));
+        assert_eq!(offered(Cause::Driver, "localhost", false, true), (false, 3));
     }
 
     #[test]

@@ -165,6 +165,7 @@ mod tests {
         include_str!("../../tray/src/power.rs"),
         include_str!("../../kde/qml/Main.qml"),
         include_str!("../../gnome/src/window.rs"),
+        include_str!("../../gnome/src/setup.rs"),
     ];
 
     /// The keys a source asks for: the first argument of each t("…") and tf("…").

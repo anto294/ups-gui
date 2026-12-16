@@ -1,0 +1,609 @@
+//! The guided setup: a page over the overview that asks where the UPS is and when to shut down,
+//! says what is going to happen, does it, and ends with a trial. What it does is in the core of
+//! ups-gui; here are its questions, one after the other.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::thread;
+
+use adw::prelude::*;
+use futures_util::StreamExt;
+use gtk::glib;
+use ups_gui_core::config::{self, Config, SHUTDOWN_CHARGES};
+use ups_gui_core::i18n::{t, tf};
+use ups_gui_core::setup::{self, Outcome, Plan, Proof};
+use ups_gui_core::usb::{self, Device};
+use ups_gui_core::view::View;
+
+use crate::window::{choice, combo, describe, scrolled, small_print, unspoken, Ui, MARGIN};
+
+/// Seconds between two looks at what is plugged in.
+const LOOK_EVERY: u32 = 2;
+
+/// The size of the icon that says how it went.
+const END_ICON: i32 = 64;
+
+// ---------------------------
+//   Step
+// ---------------------------
+/// Where the setup is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    /// Where the UPS is plugged in.
+    Place,
+    /// When to shut down.
+    Shutdown,
+    /// What is going to be done.
+    Review,
+    /// It is being done.
+    Working,
+    /// It did not work.
+    Failed,
+    /// It worked: the trial.
+    Ready,
+}
+
+// ---------------------------
+//   Step impl
+// ---------------------------
+impl Step {
+    /// The name its page has in the stack.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Place => "place",
+            Self::Shutdown => "shutdown",
+            Self::Review => "review",
+            Self::Working => "working",
+            Self::Failed | Self::Ready => "end",
+        }
+    }
+}
+
+// ---------------------------
+//   News
+// ---------------------------
+/// What the thread that does the work tells.
+enum News {
+    /// It starts a step.
+    Step(String),
+    /// It is over.
+    End(Outcome),
+}
+
+// ---------------------------
+//   Wizard
+// ---------------------------
+/// The page of the guided setup.
+pub struct Wizard {
+    /// The page itself.
+    pub page: adw::NavigationPage,
+    /// The window it is in.
+    ui: Rc<Ui>,
+    /// Where it is.
+    step: Cell<Step>,
+    /// The questions, and what comes of them.
+    stack: gtk::Stack,
+    /// The buttons at its foot.
+    buttons: gtk::ActionBar,
+    /// Goes back to the question before.
+    back: gtk::Button,
+    /// Goes on.
+    next: gtk::Button,
+    /// The UPSes plugged into this computer.
+    devices: RefCell<Vec<Device>>,
+    /// The row of a UPS of this computer.
+    here: adw::ActionRow,
+    /// Whether it is of another computer.
+    there: gtk::CheckButton,
+    /// The list of those found, when they are more than one, and what holds it.
+    several: (adw::PreferencesGroup, RefCell<Option<adw::ComboRow>>),
+    /// What to do with a UPS that is not by USB.
+    not_usb: gtk::Label,
+    /// The other computer.
+    server: adw::EntryRow,
+    /// Whether to shut down.
+    shuts_down: gtk::CheckButton,
+    /// The charge to shut down at.
+    level: adw::SpinRow,
+    /// What is going to be done.
+    lines: gtk::ListBox,
+    /// The command that does the same.
+    command: gtk::Label,
+    /// The step the work is at.
+    progress: gtk::Label,
+    /// How it went: an icon, a title, what went wrong.
+    end: (gtk::Image, gtk::Label, gtk::Label),
+    /// The state of the UPS, once it works.
+    state: gtk::Label,
+    /// The trial: the whole of it, what to check first, and what to do now.
+    trial: (gtk::Box, gtk::Label, gtk::Label),
+    /// Where the trial is, and the charge this computer shuts down at.
+    proof: Cell<(Proof, Option<u8>)>,
+}
+
+// ---------------------------
+//   Parts
+// ---------------------------
+/// A column of widgets, one under the other.
+fn column(parts: &[&gtk::Widget]) -> gtk::Box {
+    let column = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(MARGIN)
+        .build();
+    for part in parts {
+        column.append(*part);
+    }
+    column
+}
+
+/// A line of text that wraps.
+fn paragraph(text: &str) -> gtk::Label {
+    gtk::Label::builder().label(text).wrap(true).xalign(0.0).build()
+}
+
+/// The title of a question.
+fn heading(text: &str) -> gtk::Label {
+    gtk::Label::builder()
+        .label(text)
+        .wrap(true)
+        .xalign(0.0)
+        .css_classes(["title-2"])
+        .accessible_role(gtk::AccessibleRole::Heading)
+        .build()
+}
+
+/// A group of rows.
+fn group(rows: &[&gtk::Widget]) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::new();
+    for row in rows {
+        group.add(*row);
+    }
+    group
+}
+
+// ---------------------------
+//   Wizard impl
+// ---------------------------
+impl Wizard {
+    /// The guided setup at its first question, which looks for a UPS while it is shown.
+    pub fn new(ui: &Rc<Ui>) -> Rc<Self> {
+        let saved = ui.saved();
+        let remote = !saved.is_local();
+        let (here, here_button) = choice(t("setup.here"), t("setup.searching"), !remote, None);
+        // What a device calls itself is no markup.
+        here.set_use_markup(false);
+        let (there_row, there) = choice(t("setup.there"), t("setup.there_note"), remote, Some(&here_button));
+        let server = adw::EntryRow::builder()
+            .title(t("setup.server"))
+            .text(if remote { saved.host.as_str() } else { "" })
+            .visible(remote)
+            .build();
+        let several = adw::PreferencesGroup::new();
+        several.set_visible(false);
+        let not_usb = small_print();
+        not_usb.set_label(t("setup.not_usb"));
+        let place = column(&[
+            heading(t("setup.where")).upcast_ref(),
+            paragraph(t("setup.where_note")).upcast_ref(),
+            group(&[here.upcast_ref(), there_row.upcast_ref(), server.upcast_ref()]).upcast_ref(),
+            several.upcast_ref(),
+            not_usb.upcast_ref(),
+        ]);
+
+        let (shut_row, shuts_down) = choice(t("setup.shut_down"), "", true, None);
+        let (stay_row, _) = choice(t("setup.stay_on"), t("setup.stay_on_note"), false, Some(&shuts_down));
+        let level = adw::SpinRow::with_range(f64::from(SHUTDOWN_CHARGES.0), f64::from(SHUTDOWN_CHARGES.1), 5.0);
+        level.set_title(t("setup.level"));
+        shuts_down.bind_property("active", &level, "sensitive").sync_create().build();
+        let shutdown = column(&[
+            heading(t("setup.shutdown")).upcast_ref(),
+            paragraph(t("setup.shutdown_note")).upcast_ref(),
+            group(&[shut_row.upcast_ref(), level.upcast_ref(), stay_row.upcast_ref()]).upcast_ref(),
+        ]);
+
+        let lines = gtk::ListBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .css_classes(["boxed-list"])
+            .build();
+        let command = gtk::Label::builder()
+            .wrap(true)
+            .xalign(0.0)
+            .selectable(true)
+            .css_classes(["monospace"])
+            .build();
+        let by_hand = gtk::Expander::builder().label(t("setup.by_hand")).child(&command).build();
+        let review = column(&[
+            heading(t("setup.review")).upcast_ref(),
+            lines.upcast_ref(),
+            paragraph(t("setup.password")).upcast_ref(),
+            by_hand.upcast_ref(),
+        ]);
+
+        let progress = gtk::Label::builder()
+            .wrap(true)
+            .justify(gtk::Justification::Center)
+            .css_classes(["title-2"])
+            .build();
+        let spinner = gtk::Spinner::builder().spinning(true).height_request(32).build();
+        let note = paragraph(t("setup.working_note"));
+        note.set_halign(gtk::Align::Center);
+        let working = column(&[spinner.upcast_ref(), progress.upcast_ref(), note.upcast_ref()]);
+        working.set_valign(gtk::Align::Center);
+
+        let icon = gtk::Image::builder().pixel_size(END_ICON).build();
+        unspoken(&icon);
+        let title = heading("");
+        title.set_xalign(0.5);
+        title.set_justify(gtk::Justification::Center);
+        let problem = paragraph("");
+        problem.set_selectable(true);
+        let state = gtk::Label::builder().wrap(true).css_classes(["dim-label"]).build();
+        let first = paragraph(t("setup.proof_note"));
+        let now = gtk::Label::builder()
+            .wrap(true)
+            .xalign(0.0)
+            .css_classes(["heading"])
+            .accessible_role(gtk::AccessibleRole::Status)
+            .build();
+        let trial = column(&[heading(t("setup.proof")).upcast_ref(), first.upcast_ref(), now.upcast_ref()]);
+        let end = column(&[
+            icon.upcast_ref(),
+            title.upcast_ref(),
+            problem.upcast_ref(),
+            state.upcast_ref(),
+            trial.upcast_ref(),
+        ]);
+
+        let stack = gtk::Stack::new();
+        for (step, content) in [
+            (Step::Place, &place),
+            (Step::Shutdown, &shutdown),
+            (Step::Review, &review),
+            (Step::Working, &working),
+            (Step::Ready, &end),
+        ] {
+            stack.add_named(&scrolled(content), Some(step.name()));
+        }
+        let back = gtk::Button::with_label(t("setup.back"));
+        let next = gtk::Button::builder().css_classes(["suggested-action"]).build();
+        let buttons = gtk::ActionBar::new();
+        buttons.pack_start(&back);
+        buttons.pack_end(&next);
+        let view = adw::ToolbarView::new();
+        view.add_top_bar(&adw::HeaderBar::new());
+        view.set_content(Some(&stack));
+        view.add_bottom_bar(&buttons);
+
+        let wizard = Rc::new(Self {
+            page: adw::NavigationPage::builder()
+                .title(t("setup.title"))
+                .tag("setup")
+                .child(&view)
+                .build(),
+            ui: Rc::clone(ui),
+            step: Cell::new(Step::Place),
+            stack,
+            buttons,
+            back,
+            next,
+            devices: RefCell::default(),
+            here,
+            there,
+            several: (several, RefCell::default()),
+            not_usb,
+            server,
+            shuts_down,
+            level,
+            lines,
+            command,
+            progress,
+            end: (icon, title, problem),
+            state,
+            trial: (trial, first, now),
+            proof: Cell::default(),
+        });
+        wizard.connect();
+        wizard.look(true);
+        wizard.show(Step::Place);
+        wizard
+    }
+
+    /// Ties the buttons and the choices to what they do. None of them keeps the page alive: it is
+    /// gone once it is left.
+    fn connect(self: &Rc<Self>) {
+        let wizard = Rc::downgrade(self);
+        self.next.connect_clicked(move |_| {
+            if let Some(wizard) = wizard.upgrade() {
+                wizard.forward();
+            }
+        });
+        let wizard = Rc::downgrade(self);
+        self.back.connect_clicked(move |_| {
+            if let Some(wizard) = wizard.upgrade() {
+                wizard.show(match wizard.step.get() {
+                    Step::Review => Step::Shutdown,
+                    _ => Step::Place,
+                });
+            }
+        });
+        let wizard = Rc::downgrade(self);
+        self.there.connect_toggled(move |button| {
+            if let Some(wizard) = wizard.upgrade() {
+                wizard.server.set_visible(button.is_active());
+                wizard.look(true);
+                if button.is_active() {
+                    wizard.server.grab_focus();
+                }
+            }
+        });
+        let wizard = Rc::downgrade(self);
+        self.server.connect_changed(move |_| {
+            if let Some(wizard) = wizard.upgrade() {
+                wizard.allow();
+            }
+        });
+        let wizard = Rc::downgrade(self);
+        self.server.connect_entry_activated(move |_| {
+            if let Some(wizard) = wizard.upgrade().filter(|wizard| wizard.next.is_sensitive()) {
+                wizard.forward();
+            }
+        });
+        // A UPS plugged in while the first question is shown shows up by itself.
+        let wizard = Rc::downgrade(self);
+        glib::timeout_add_seconds_local(LOOK_EVERY, move || match wizard.upgrade() {
+            Some(wizard) => {
+                if wizard.step.get() == Step::Place {
+                    wizard.look(false);
+                }
+                glib::ControlFlow::Continue
+            }
+            None => glib::ControlFlow::Break,
+        });
+    }
+
+    /// Looks for the UPSes plugged in. The page changes when they do, or when it is told to.
+    fn look(&self, always: bool) {
+        let devices = usb::connected();
+        if devices == *self.devices.borrow() && !always {
+            return;
+        }
+        self.here.set_subtitle(&match devices.as_slice() {
+            [] => t("setup.searching").to_string(),
+            [device] => tf("setup.found", &[&device.name]),
+            _ => String::new(),
+        });
+        let (holder, list) = &self.several;
+        if let Some(row) = list.take() {
+            holder.remove(&row);
+        }
+        if devices.len() > 1 {
+            let names: Vec<&str> = devices.iter().map(|device| device.name.as_str()).collect();
+            let row = combo(t("setup.here"), &names, 0);
+            holder.add(&row);
+            list.replace(Some(row));
+        }
+        let there = self.there.is_active();
+        holder.set_visible(devices.len() > 1 && !there);
+        self.not_usb.set_visible(devices.is_empty() && !there);
+        self.devices.replace(devices);
+        self.allow();
+    }
+
+    /// Lets the setup go on from the first question once that has its answer.
+    fn allow(&self) {
+        let answered = if self.there.is_active() {
+            !self.server.text().trim().is_empty()
+        } else {
+            !self.devices.borrow().is_empty()
+        };
+        self.next.set_sensitive(answered || self.step.get() != Step::Place);
+    }
+
+    /// The UPS of this computer chosen; None for one of another computer.
+    fn device(&self) -> Option<Device> {
+        if self.there.is_active() {
+            return None;
+        }
+        let at = self.several.1.borrow().as_ref().map_or(0, |row| row.selected() as usize);
+        self.devices.borrow().get(at).cloned()
+    }
+
+    /// The charge to shut down at; None not to.
+    fn limit(&self) -> Option<u8> {
+        let (lowest, highest) = SHUTDOWN_CHARGES;
+        self.shuts_down
+            .is_active()
+            .then(|| self.level.value().round().clamp(f64::from(lowest), f64::from(highest)) as u8)
+    }
+
+    /// The plan for a UPS of this computer.
+    fn plan(&self) -> Option<Plan> {
+        Some(Plan {
+            device: self.device()?,
+            charge: self.limit(),
+        })
+    }
+
+    /// Shows a step, and the buttons that go with it.
+    fn show(&self, step: Step) {
+        self.step.set(step);
+        self.stack.set_visible_child_name(step.name());
+        self.back.set_visible(matches!(step, Step::Shutdown | Step::Review));
+        self.buttons.set_revealed(step != Step::Working);
+        // Leaving in the middle would not stop it, and would hide how it ends.
+        self.page.set_can_pop(step != Step::Working);
+        let starts = step == Step::Review || (step == Step::Shutdown && self.there.is_active());
+        self.next.set_label(match step {
+            Step::Failed => t("setup.retry"),
+            Step::Ready => t("setup.finish"),
+            _ if starts => t("setup.start"),
+            _ => t("setup.next"),
+        });
+        self.allow();
+    }
+
+    /// Goes on from the step shown.
+    fn forward(self: &Rc<Self>) {
+        match self.step.get() {
+            Step::Place => {
+                let device = self.device();
+                self.level.set_value(f64::from(setup::usual_charge(device.as_ref())));
+                let guessed = device.is_some_and(|device| device.guesses_charge());
+                self.level.set_subtitle(if guessed { t("setup.level_guessed") } else { "%" });
+                self.show(Step::Shutdown);
+            }
+            Step::Shutdown if self.there.is_active() => self.join(),
+            Step::Shutdown => {
+                // Pulled out meanwhile: back to where it is looked for.
+                let Some(plan) = self.plan() else {
+                    return self.show(Step::Place);
+                };
+                self.lines.remove_all();
+                for line in plan.lines() {
+                    let row = adw::ActionRow::builder().title(line).use_markup(false).build();
+                    self.lines.append(&row);
+                }
+                self.command.set_label(&plan.command());
+                self.show(Step::Review);
+            }
+            Step::Review => self.set_up(),
+            Step::Working => {}
+            Step::Failed => {
+                self.show(Step::Place);
+                self.look(true);
+            }
+            Step::Ready => self.ui.leave_setup(),
+        }
+    }
+
+    /// Sets NUT up on this computer.
+    fn set_up(self: &Rc<Self>) {
+        let Some(plan) = self.plan() else {
+            return self.show(Step::Place);
+        };
+        let (before, charge) = (self.ui.saved(), plan.charge);
+        let done = plan.clone();
+        self.work(
+            t("setup.password"),
+            move |tell| {
+                setup::run(&plan, |step| {
+                    let _ = tell.unbounded_send(News::Step(step.to_string()));
+                })
+            },
+            move |outcome| setup::settings_here(&before, &done, outcome),
+            charge,
+        );
+    }
+
+    /// Looks for the UPS of another computer.
+    fn join(self: &Rc<Self>) {
+        let (before, charge) = (self.ui.saved(), self.limit());
+        let host = self.server.text().trim().to_string();
+        let there = host.clone();
+        self.work(
+            t("setup.looking"),
+            move |_| {
+                let problem = setup::look(&host, setup::UPSD_PORT);
+                let ups = if problem.is_empty() { host } else { String::new() };
+                Outcome { ups, problem }
+            },
+            move |_| setup::settings_there(&before, &there, setup::UPSD_PORT, charge),
+            charge,
+        );
+    }
+
+    /// Does something on a thread of its own, showing each step, and then shows how it went. When
+    /// the UPS answers, the settings that `follow` are saved.
+    fn work(
+        self: &Rc<Self>,
+        first: &str,
+        job: impl FnOnce(&futures_channel::mpsc::UnboundedSender<News>) -> Outcome + Send + 'static,
+        follow: impl FnOnce(&Outcome) -> Config + 'static,
+        charge: Option<u8>,
+    ) {
+        self.progress.set_label(first);
+        self.show(Step::Working);
+        let (tell, mut told) = futures_channel::mpsc::unbounded::<News>();
+        thread::spawn(move || {
+            let outcome = job(&tell);
+            let _ = tell.unbounded_send(News::End(outcome));
+        });
+        let wizard = Rc::clone(self);
+        glib::spawn_future_local(async move {
+            while let Some(news) = told.next().await {
+                match news {
+                    News::Step(step) => wizard.progress.set_label(&step),
+                    News::End(outcome) => {
+                        let cfg = follow(&outcome);
+                        return wizard.finish(&outcome, cfg, charge);
+                    }
+                }
+            }
+        });
+    }
+
+    /// Shows how it went. With a UPS that answers the settings are saved, the icon is there from
+    /// the next login on, and the trial begins.
+    fn finish(&self, outcome: &Outcome, cfg: Config, charge: Option<u8>) {
+        let mut problem = outcome.problem.clone();
+        let mut works = !outcome.ups.is_empty();
+        let partly = works && !problem.is_empty();
+        if works {
+            if partly {
+                problem = tf("setup.partly_note", &[&problem]);
+            }
+            let saved = self
+                .ui
+                .adopt(cfg)
+                .and_then(|()| config::set_autostart(true).map_err(|e| tf("settings.save_failed", &[&e])));
+            if let Err(e) = saved {
+                (works, problem) = (false, e);
+            }
+        }
+        let (icon, title, what) = &self.end;
+        let (name, class, text) = match (works, partly) {
+            (true, false) => ("object-select-symbolic", "success", t("setup.ready")),
+            (true, true) => ("dialog-warning-symbolic", "warning", t("setup.partly")),
+            (false, _) => ("dialog-error-symbolic", "error", t("setup.failed")),
+        };
+        icon.set_icon_name(Some(name));
+        icon.set_css_classes(&[class]);
+        title.set_label(text);
+        what.set_label(&problem);
+        what.set_visible(!problem.is_empty());
+        self.state.set_visible(false);
+        self.trial.0.set_visible(false);
+        self.proof.set((Proof::default(), charge));
+        self.show(if works { Step::Ready } else { Step::Failed });
+    }
+
+    /// Takes a reading into the trial.
+    pub fn observe(&self, view: &View) {
+        if self.step.get() != Step::Ready {
+            return;
+        }
+        let (proof, limit) = self.proof.get();
+        let proof = proof.next(view.level, view.charge, limit);
+        self.proof.set((proof, limit));
+        let state = if view.charge_text.is_empty() {
+            view.status.clone()
+        } else {
+            format!("{} · {}", view.status, view.charge_text)
+        };
+        self.state.set_label(&state);
+        self.state.set_visible(true);
+        let (trial, first, now) = &self.trial;
+        first.set_visible(proof != Proof::Done);
+        now.set_label(proof.text());
+        for class in ["success", "warning"] {
+            now.remove_css_class(class);
+        }
+        match proof {
+            Proof::Done => now.add_css_class("success"),
+            Proof::Out => now.add_css_class("warning"),
+            Proof::Charging | Proof::Ready => {}
+        }
+        describe(&self.page, proof.text());
+        trial.set_visible(true);
+    }
+}

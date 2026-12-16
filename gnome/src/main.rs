@@ -2,6 +2,7 @@
 //!
 //! The tray icon, ups-gui, starts it; it can be started by itself too.
 
+mod setup;
 mod window;
 
 use std::process::ExitCode;

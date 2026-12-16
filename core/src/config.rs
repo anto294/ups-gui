@@ -331,6 +331,11 @@ impl Config {
     }
 }
 
+/// Whether ups-gui was never set up here: no settings were ever saved.
+pub fn first_start() -> bool {
+    !config_path().exists()
+}
+
 // ---------------------------
 //   store
 // ---------------------------

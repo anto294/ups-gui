@@ -20,6 +20,8 @@
       quello che l'UPS riporta.
     </p>
     <ul>
+      <li>A guided setup that finds the UPS plugged in by USB and configures NUT, step by step</li>
+      <li xml:lang="it">Una configurazione guidata che trova l'UPS collegato via USB e configura NUT, un passo alla volta</li>
       <li>A tray icon whose fill is the charge and whose colour is the state</li>
       <li xml:lang="it">Un'icona il cui riempimento è la carica e il cui colore è lo stato</li>
       <li>Notifications for mains power lost and restored, battery almost empty, and communication lost</li>
