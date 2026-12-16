@@ -4,13 +4,13 @@ Priority: optional
 Maintainer: anto294 <10341813+anto294@users.noreply.github.com>
 Build-Depends:
  debhelper-compat (= 13),
- cargo (>= 1.85),
- rustc (>= 1.85),
+ cargo (>= 1.85) | cargo-1.85,
+ rustc (>= 1.85) | rustc-1.85,
  lld,
  pkgconf,
- qt6-base-dev,
- qt6-declarative-dev,
- qt6-declarative-dev-tools,
+ qt6-base-dev <!pkg.ups-gui.nokde>,
+ qt6-declarative-dev <!pkg.ups-gui.nokde>,
+ qt6-declarative-dev-tools <!pkg.ups-gui.nokde>,
  libgtk-4-dev (>= 4.14),
  libadwaita-1-dev (>= 1.5),
  desktop-file-utils,
@@ -52,6 +52,7 @@ Description: monitor a UPS managed by NUT from the system tray
 
 Package: ups-gui-kde
 Architecture: linux-any
+Build-Profiles: <!pkg.ups-gui.nokde>
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},

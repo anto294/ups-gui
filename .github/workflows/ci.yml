@@ -21,8 +21,8 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  # In a Debian 13 container, the oldest system the windows are built for: GTK 4.18, libadwaita 1.7
-  # and Qt 6.8, the same as in the development VM.
+  # In a Debian 13 container, the same as the development VM: GTK 4.18, libadwaita 1.7 and Qt 6.8.
+  # The oldest GTK, 4.14, is that of Ubuntu 24.04: the packages are built with it.
   check:
     name: Format, lint, test
     runs-on: ubuntu-24.04

@@ -1,7 +1,7 @@
-# The packages for Debian 13 and Arch Linux, each built in a container of its distribution, then
-# installed in a clean one with only the dependencies it declares, where every page of the window
-# opens. On a tag they go to a draft release, with their checksums and a signed provenance
-# (gh attestation verify), to review by hand.
+# The packages for Debian 13, Ubuntu 24.04 and 26.04, and Arch Linux, each built in a container of
+# its distribution, then installed in a clean one with only the dependencies it declares, where
+# every page of the window opens. On a tag they go to a draft release, with their checksums and a
+# signed provenance (gh attestation verify), to review by hand.
 name: Packages
 
 on:
@@ -32,6 +32,7 @@ jobs:
             os: ubuntu-24.04
             image: debian:trixie
             build: ci/build-deb.sh debian13
+            windows: kde gnome
             tray: dist/ups-gui_*.deb
             window: dist/ups-gui-WINDOW_*.deb
           - name: Debian 13 (arm64)
@@ -39,6 +40,40 @@ jobs:
             os: ubuntu-24.04-arm
             image: debian:trixie
             build: ci/build-deb.sh debian13
+            windows: kde gnome
+            tray: dist/ups-gui_*.deb
+            window: dist/ups-gui-WINDOW_*.deb
+          # Ubuntu 24.04 has no Kirigami for Qt 6: no window of KDE there.
+          - name: Ubuntu 24.04 (amd64)
+            id: ubuntu24.04-amd64
+            os: ubuntu-24.04
+            image: ubuntu:24.04
+            build: ci/build-deb.sh ubuntu24.04
+            windows: gnome
+            tray: dist/ups-gui_*.deb
+            window: dist/ups-gui-WINDOW_*.deb
+          - name: Ubuntu 24.04 (arm64)
+            id: ubuntu24.04-arm64
+            os: ubuntu-24.04-arm
+            image: ubuntu:24.04
+            build: ci/build-deb.sh ubuntu24.04
+            windows: gnome
+            tray: dist/ups-gui_*.deb
+            window: dist/ups-gui-WINDOW_*.deb
+          - name: Ubuntu 26.04 (amd64)
+            id: ubuntu26.04-amd64
+            os: ubuntu-24.04
+            image: ubuntu:26.04
+            build: ci/build-deb.sh ubuntu26.04
+            windows: kde gnome
+            tray: dist/ups-gui_*.deb
+            window: dist/ups-gui-WINDOW_*.deb
+          - name: Ubuntu 26.04 (arm64)
+            id: ubuntu26.04-arm64
+            os: ubuntu-24.04-arm
+            image: ubuntu:26.04
+            build: ci/build-deb.sh ubuntu26.04
+            windows: kde gnome
             tray: dist/ups-gui_*.deb
             window: dist/ups-gui-WINDOW_*.deb
           # Arch Linux publishes no arm64 container.
@@ -47,11 +82,13 @@ jobs:
             os: ubuntu-24.04
             image: archlinux:latest
             build: ci/build-arch.sh
+            windows: kde gnome
             tray: dist/ups-gui-[0-9]*.pkg.tar.zst
             window: dist/ups-gui-WINDOW-[0-9]*.pkg.tar.zst
     env:
       IMAGE: ${{ matrix.image }}
       BUILD: ${{ matrix.build }}
+      WINDOWS: ${{ matrix.windows }}
       TRAY: ${{ matrix.tray }}
       WINDOW: ${{ matrix.window }}
     steps:
@@ -64,7 +101,7 @@ jobs:
         run: docker run --rm -v "$PWD:/src" -w /src "$IMAGE" bash -c "$BUILD"
       - name: Install and run in a clean container
         run: |
-          for window in kde gnome; do
+          for window in $WINDOWS; do
             docker run --rm -v "$PWD:/src" -w /src "$IMAGE" \
               bash -c "ci/test-package.sh $window $TRAY ${WINDOW/WINDOW/$window}"
           done
