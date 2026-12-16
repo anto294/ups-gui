@@ -6,7 +6,7 @@ use gtk::{gio, glib};
 use ups_gui_core::i18n::{t, tf};
 use ups_gui_core::report;
 
-use crate::window::MARGIN;
+use crate::window::{Voice, MARGIN};
 
 /// How far the text of the report is from its border.
 const INSET: i32 = 12;
@@ -67,7 +67,7 @@ pub fn page() -> adw::NavigationPage {
     view.set_content(Some(&content));
     view.add_bottom_bar(&buttons);
 
-    let buffer = text.buffer();
+    let (buffer, voice) = (text.buffer(), Voice::default());
     save.connect_clicked(move |button| {
         let (start, end) = buffer.bounds();
         let line = match report::save(&buffer.text(&start, &end, false)) {
@@ -80,6 +80,7 @@ pub fn page() -> adw::NavigationPage {
         };
         told.set_label(&line);
         told.set_visible(true);
+        voice.say(&told, &[&line]);
     });
 
     // The UPS and the system are asked on another thread: they may take seconds.

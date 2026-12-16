@@ -220,6 +220,10 @@ pub mod qobject {
         #[cxx_name = "saveReport"]
         fn save_report(self: Pin<&mut Monitor>) -> bool;
 
+        /// Texts shown one under the other, as a screen reader says them.
+        #[qinvokable]
+        fn spoken(self: &Monitor, texts: &QStringList) -> QString;
+
         /// Saves the settings, given as the names `setting` knows and the value of each, as text;
         /// one that is not named stays as it is. The answer is empty, or why saving failed.
         #[qinvokable]
@@ -627,6 +631,12 @@ impl qobject::Monitor {
             device: self.device(at)?.clone(),
             charge: limit(charge),
         })
+    }
+
+    /// Texts shown one under the other, as a screen reader says them.
+    fn spoken(&self, texts: &QStringList) -> QString {
+        let texts: Vec<String> = texts.iter().map(QString::to_string).collect();
+        QString::from(&i18n::spoken(&texts))
     }
 
     /// What the setup is going to do, and the command that does the same.

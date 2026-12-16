@@ -62,6 +62,33 @@ Kirigami.ApplicationWindow {
         id: monitor
     }
 
+    // Has a screen reader say some texts, one after the other: what changed in a page with the
+    // keyboard elsewhere. They follow those still to be said, unless they are to take their place.
+    function say(page, texts, afresh = false) {
+        voice.page = page;
+        voice.texts = afresh ? texts : voice.texts.concat(texts);
+        voice.start();
+    }
+
+    // What is said at once is lost: the keyboard that moves to another button cuts it short, and
+    // Orca takes one announcement in a tenth of a second.
+    Timer {
+        id: voice
+
+        property Item page: null
+        property var texts: []
+
+        interval: 250
+        onTriggered: {
+            const whole = monitor.spoken(texts);
+            // Qt has it from 6.8 on.
+            if (whole !== "" && page && page.Accessible.announce) {
+                page.Accessible.announce(whole);
+            }
+            texts = [];
+        }
+    }
+
     // Counts the seconds since the last reading, for the line at the foot of the overview.
     Timer {
         id: clock
@@ -1126,10 +1153,59 @@ Kirigami.ApplicationWindow {
                 }
             }
 
+            // How it went, in words.
+            function verdict() {
+                return monitor.t(phase === "done" ? "setup.ready" : phase === "partly" ? "setup.partly" : "setup.failed");
+            }
+
+            // Has a screen reader say what is shown: the keyboard is on a button, away from what
+            // is new. Of the work the message of Kirigami tells the start by itself.
+            function tell() {
+                if (phase === "working") {
+                    return;
+                }
+                if (phase !== "") {
+                    root.say(setup, [verdict(), monitor.setupProblem], true);
+                } else if (step === "review") {
+                    root.say(setup, [monitor.t("setup.review"), ...plan.slice(0, -1), monitor.t("setup.password")], true);
+                } else if (step === "shutdown") {
+                    root.say(setup, [monitor.t("setup.shutdown"), monitor.t("setup.shutdown_note")], true);
+                } else {
+                    root.say(setup, [monitor.t("setup.where"), monitor.t("setup.where_note")], true);
+                }
+            }
+
             title: monitor.t("setup.title")
             Component.onCompleted: {
                 monitor.resetSetup();
                 monitor.findUps();
+                tell();
+            }
+            onStepChanged: tell()
+            onPhaseChanged: tell()
+
+            Connections {
+                target: monitor
+
+                function onFoundChanged() {
+                    if (setup.step === "where" && setup.phase === "" && !setup.there) {
+                        root.say(setup, [here.note]);
+                    }
+                }
+
+                function onSetupStepChanged() {
+                    if (setup.phase === "working") {
+                        root.say(setup, [monitor.setupStep], true);
+                    }
+                }
+
+                function onProofTextChanged() {
+                    if (!setup.ended || monitor.proofText === "") {
+                        return;
+                    }
+                    const starts = monitor.proof === "charging" || monitor.proof === "ready";
+                    root.say(setup, starts ? [reading.text, monitor.t("setup.proof"), monitor.t("setup.proof_note"), monitor.proofText] : [monitor.proofText]);
+                }
             }
 
             // A UPS plugged in while the page is open shows up by itself.
@@ -1149,6 +1225,7 @@ Kirigami.ApplicationWindow {
                         visible: setup.phase === "" && setup.step !== "where"
                         icon.name: "go-previous"
                         text: monitor.t("setup.back")
+                        Accessible.description: monitor.t("setup.back_note")
                         onClicked: setup.step = setup.step === "review" ? "shutdown" : "where"
                     }
 
@@ -1188,6 +1265,8 @@ Kirigami.ApplicationWindow {
                     }
 
                     Choice {
+                        id: here
+
                         text: monitor.t("setup.here")
                         note: monitor.found.length === 0 ? monitor.t("setup.searching") : monitor.found.length === 1 ? root.fill(monitor.t("setup.found"), [monitor.found[0]]) : ""
                         checked: !setup.there
@@ -1391,7 +1470,7 @@ Kirigami.ApplicationWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
-                        text: monitor.t(setup.phase === "done" ? "setup.ready" : setup.phase === "partly" ? "setup.partly" : "setup.failed")
+                        text: setup.verdict()
                     }
 
                     Kirigami.SelectableLabel {
@@ -1402,6 +1481,8 @@ Kirigami.ApplicationWindow {
                     }
 
                     Paragraph {
+                        id: reading
+
                         visible: setup.ended && monitor.phase === "ok"
                         horizontalAlignment: Text.AlignHCenter
                         text: monitor.status + (monitor.chargeText === "" ? "" : " · " + monitor.chargeText)
@@ -1444,9 +1525,21 @@ Kirigami.ApplicationWindow {
         id: reportPage
 
         Kirigami.ScrollablePage {
+            id: reporting
+
             title: monitor.t("report.title")
 
             Component.onCompleted: monitor.writeReport()
+
+            Connections {
+                target: monitor
+
+                function onReportSavedChanged() {
+                    if (monitor.reportSaved !== "") {
+                        root.say(reporting, [monitor.reportSaved]);
+                    }
+                }
+            }
 
             // Over the page, in sight however far it is scrolled.
             header: Kirigami.InlineMessage {

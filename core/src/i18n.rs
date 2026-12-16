@@ -85,6 +85,26 @@ pub fn tf(key: &'static str, values: &[&dyn Display]) -> String {
 }
 
 // ---------------------------
+//   spoken
+// ---------------------------
+/// Texts shown one under the other as one that is read aloud: the end of a line is a pause for
+/// the eye only, so a title gets a full stop. The empty ones are left out.
+pub fn spoken(texts: &[impl AsRef<str>]) -> String {
+    let mut whole = String::new();
+    for text in texts.iter().map(|text| text.as_ref().trim()).filter(|text| !text.is_empty()) {
+        if !whole.is_empty() {
+            whole.push_str(if whole.ends_with(['.', ':', '?', '!', '…']) {
+                " "
+            } else {
+                ". "
+            });
+        }
+        whole.push_str(text);
+    }
+    whole
+}
+
+// ---------------------------
 //   locale
 // ---------------------------
 /// The locale of the session as the environment names it ("it_IT.UTF-8"); empty when it does not.
@@ -224,6 +244,15 @@ mod tests {
                 assert!(english.contains_key(key), "{code}: {key} is not in English");
             }
         }
+    }
+
+    #[test]
+    fn texts_read_aloud_have_a_pause_between_them() {
+        assert_eq!(
+            spoken(&["In a long blackout", "The battery lasts.", "", "Where?", "Here"]),
+            "In a long blackout. The battery lasts. Where? Here"
+        );
+        assert_eq!(spoken(&[""]), "");
     }
 
     #[test]

@@ -10,8 +10,8 @@ publish.workspace = true
 
 [dependencies]
 ups-gui-core.workspace = true
-# GTK 4.12 and libadwaita 1.5, or later (GNOME 46).
-gtk = { package = "gtk4", version = "0.9", features = ["v4_12"] }
+# GTK 4.14 and libadwaita 1.5, or later (GNOME 46).
+gtk = { package = "gtk4", version = "0.9", features = ["v4_14"] }
 adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }
 # Already in the tree (GLib's bindings use them): here to hand the readings to the thread of the interface.
 futures-channel = "0.3"

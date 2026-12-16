@@ -53,7 +53,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 - **Easy and advanced.** The easy interface, the default, shows the essentials in plain words: whether the power is there, the battery, and how long it lasts. The advanced one has every value and every setting.
 - **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
 - **Models table.** 1818 UPS models from NUT's hardware compatibility list and devices dumps library are built in. A UPS that does not report its own name is told by what it does report (USB ids, driver, firmware family, nominal current and battery voltage). The table also gives the nominal power, so the load is shown in W or VA, and an estimate of the runtime for a UPS that reports none. Every value the UPS did not report itself is marked with ≈.
-- **Keyboard and screen readers.** Every page works without a pointer, and a screen reader such as Orca tells each value with its name.
+- **Keyboard and screen readers.** Every page works without a pointer, and a screen reader such as Orca tells each value with its name, and each step of the guided setup as it comes.
 - **English and Italian**, by the language of the session.
 
 ## Requirements
@@ -62,7 +62,7 @@ Early: there is no release yet. It is developed and tried on KDE Plasma (Wayland
 - To build: Rust 1.85 or later. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers; on Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`. The window of GNOME needs the development files of GTK 4 and libadwaita; on Debian 13: `apt install libgtk-4-dev libadwaita-1-dev`.
 - To run `ups-gui`, the tray icon and the notifications: D-Bus only.
 - To run `ups-gui-kde`: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`.
-- To run `ups-gui-gnome`: GTK 4.12 and libadwaita 1.5, or later; GNOME 46 and later have them.
+- To run `ups-gui-gnome`: GTK 4.14 and libadwaita 1.5, or later; GNOME 46 and later have them.
 
 ## Build
 

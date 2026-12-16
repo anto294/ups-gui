@@ -11,7 +11,7 @@ Build-Depends:
  qt6-base-dev,
  qt6-declarative-dev,
  qt6-declarative-dev-tools,
- libgtk-4-dev (>= 4.12),
+ libgtk-4-dev (>= 4.14),
  libadwaita-1-dev (>= 1.5),
  desktop-file-utils,
  appstream,
