@@ -217,6 +217,7 @@ hour = "1 ora"
 hours = "{0} ore"
 none = "Nessuna lettura in questo periodo"
 none_note = "Vengono registrate mentre l'icona di ups-gui è in esecuzione."
+summary = "Ultima lettura {0}, minima {1}, massima {2}"
 not_saved = "le letture per i grafici non sono state salvate: {0}"
 
 [history]

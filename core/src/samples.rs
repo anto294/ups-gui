@@ -111,6 +111,15 @@ impl Measure {
         }
     }
 
+    /// What its graph says, in words, for who does not see it: the last value, the lowest and
+    /// the highest.
+    pub fn summary(self, latest: f64, lowest: f64, highest: f64) -> String {
+        tf(
+            "graph.summary",
+            &[&self.label(latest), &self.label(lowest), &self.label(highest)],
+        )
+    }
+
     /// Its value in a sample.
     fn of(self, sample: &Sample) -> Option<f64> {
         match self {
@@ -359,6 +368,25 @@ impl Chart {
             .min_by(|a, b| (a.0 as f64 - time).abs().total_cmp(&(b.0 as f64 - time).abs()))
             .copied()
     }
+
+    /// The lowest and the highest value read, when there is any.
+    pub fn extremes(&self) -> Option<(f64, f64)> {
+        let values = || self.lines.iter().flatten().map(|(_, value)| *value);
+        Some((values().reduce(f64::min)?, values().reduce(f64::max)?))
+    }
+
+    /// The reading that many places after the one of a time, or before it for a negative number,
+    /// and no further than the ends; the last one when no time is given. For the keyboard, which
+    /// goes over a graph reading by reading.
+    pub fn step(&self, time: Option<u64>, places: isize) -> Option<(u64, f64)> {
+        let readings: Vec<(u64, f64)> = self.lines.iter().flatten().copied().collect();
+        let end = readings.len().checked_sub(1)?;
+        let at = time.map_or(end, |time| {
+            let at = readings.partition_point(|reading| reading.0 < time);
+            at.saturating_add_signed(places).min(end)
+        });
+        readings.get(at).copied()
+    }
 }
 
 // ---------------------------
@@ -503,13 +531,35 @@ mod tests {
         assert_eq!((chart.low, chart.high), (0.0, 100.0));
         assert_eq!(chart.last(), Some((2000, 97.0)));
         assert_eq!(chart.nearest(0.03), Some((160, 99.0)));
+        assert_eq!(chart.extremes(), Some((97.0, 100.0)));
 
         // A steady voltage has an axis wide enough not to look like a storm.
         let volts = super::chart(&samples, Measure::Voltage, 0, 5000);
         assert_eq!((volts.low, volts.high), (220.0, 240.0));
         let none = super::chart(&[], Measure::Voltage, 0, 5000);
         assert!(none.is_empty());
+        assert_eq!(none.extremes(), None);
         assert!(none.high > none.low);
+    }
+
+    #[test]
+    fn the_keyboard_goes_over_a_graph_reading_by_reading() {
+        let samples = [
+            sample(100, Some(100.0)),
+            sample(160, Some(99.0)),
+            sample(219, None),
+            sample(220, Some(98.0)),
+        ];
+        let chart = chart(&samples, Measure::Charge, 0, 300);
+        // It starts from the last one, and a pause is stepped over.
+        assert_eq!(chart.step(None, -1), Some((220, 98.0)));
+        assert_eq!(chart.step(Some(220), -1), Some((160, 99.0)));
+        assert_eq!(chart.step(Some(160), 1), Some((220, 98.0)));
+        // It stops at the ends.
+        assert_eq!(chart.step(Some(160), -10), Some((100, 100.0)));
+        assert_eq!(chart.step(Some(220), 1), Some((220, 98.0)));
+        assert_eq!(chart.step(Some(100), isize::MAX), Some((220, 98.0)));
+        assert_eq!(Chart::default().step(None, 0), None);
     }
 
     #[test]
@@ -518,6 +568,10 @@ mod tests {
         assert_eq!(Measure::Voltage.label(229.44), "229.4 V");
         assert_eq!(Measure::Voltage.end_label(240.0), "240 V");
         assert_eq!(Measure::from_name("load"), Some(Measure::Load));
+        assert_eq!(
+            Measure::Charge.summary(99.0, 80.4, 100.0),
+            "Last reading 99 %, lowest 80 %, highest 100 %"
+        );
         assert_eq!(time_labels(60), ["−60 min", "−45 min", "−30 min", "−15 min", "now"]);
         assert_eq!(time_labels(360), ["−6 h", "−4 h", "−2 h", "now"]);
         assert_eq!(time_labels(1440), ["−24 h", "−18 h", "−12 h", "−6 h", "now"]);

@@ -133,6 +133,10 @@ pub mod qobject {
         #[cxx_name = "endLabel"]
         fn end_label(self: &Monitor, measure: &QString, value: f64) -> QString;
 
+        /// What the graph of a measure says, in words: the last value, the lowest and the highest.
+        #[qinvokable]
+        fn summary(self: &Monitor, measure: &QString, latest: f64, lowest: f64, highest: f64) -> QString;
+
         /// Asks the tray icon to try the shutdown, "poweroff" or "hibernate", without turning the
         /// computer off: what to say of it.
         #[qinvokable]
@@ -406,6 +410,13 @@ impl qobject::Monitor {
     /// An end of the axis of a measure in words; empty for a measure there is not.
     fn end_label(&self, measure: &QString, value: f64) -> QString {
         let text = Measure::from_name(&measure.to_string()).map_or_else(String::new, |measure| measure.end_label(value));
+        QString::from(&text)
+    }
+
+    /// What the graph of a measure says, in words; empty for a measure there is not.
+    fn summary(&self, measure: &QString, latest: f64, lowest: f64, highest: f64) -> QString {
+        let text = Measure::from_name(&measure.to_string())
+            .map_or_else(String::new, |measure| measure.summary(latest, lowest, highest));
         QString::from(&text)
     }
 

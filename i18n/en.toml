@@ -218,6 +218,7 @@ hour = "1 hour"
 hours = "{0} hours"
 none = "No readings in this time"
 none_note = "They are recorded while the tray icon of ups-gui runs."
+summary = "Last reading {0}, lowest {1}, highest {2}"
 not_saved = "the readings for the graphs were not saved: {0}"
 
 [history]
