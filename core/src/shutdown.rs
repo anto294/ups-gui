@@ -312,8 +312,8 @@ impl Readiness {
         }
     }
 
-    /// Whether this computer turns off by itself, in a few words.
-    pub fn text(self, cfg: &Config) -> String {
+    /// Whether this computer turns off by itself, and when, in a few words.
+    pub fn text(self, cfg: &Config, data: &UpsData) -> String {
         match cfg.shutdown {
             ShutdownWhen::Charge if self.icon => tf("shutdown.on_charge", &[&cfg.shutdown_charge]),
             ShutdownWhen::Runtime if self.icon => tf(
@@ -324,7 +324,15 @@ impl Readiness {
                 tf("shutdown.on_time", &[&nut::duration_text(u64::from(cfg.shutdown_time) * 60)])
             }
             ShutdownWhen::Fsd if self.icon => t("shutdown.on_fsd").to_string(),
-            _ if self.upsmon => t("shutdown.on").to_string(),
+            _ if self.upsmon => {
+                // The limit upsmon goes by, where the driver was given one.
+                let limit = |name: &str| data.number(&format!("driver.parameter.override.battery.{name}.low"));
+                match (limit("charge"), limit("runtime")) {
+                    (Some(percent), _) => tf("shutdown.on_charge", &[&percent]),
+                    (_, Some(secs)) => tf("shutdown.on_runtime", &[&nut::duration_text(secs.max(0.0) as u64)]),
+                    _ => t("shutdown.on").to_string(),
+                }
+            }
             _ => t("shutdown.off").to_string(),
         }
     }
@@ -603,11 +611,11 @@ mod tests {
             },
         };
         let charge = choice(ShutdownWhen::Charge);
-        assert_eq!(ready.text(&charge), "At 40 % of charge");
+        assert_eq!(ready.text(&charge, &UpsData::default()), "At 40 % of charge");
         assert_eq!(ready.warning(&charge, &full), "");
         assert!(ready.warning(&charge, &UpsData::default()).contains("gives no charge"));
         let no_icon = Readiness { icon: false, ..ready };
-        assert_eq!(no_icon.text(&charge), "Not active");
+        assert_eq!(no_icon.text(&charge, &UpsData::default()), "Not active");
         assert!(no_icon.warning(&charge, &full).contains("icon"));
         let this_time_only = Readiness {
             autostart: false,
@@ -634,8 +642,11 @@ mod tests {
         assert!(no_swap.warning(&charge, &full).contains("cannot hibernate"));
         let runtime = choice(ShutdownWhen::Runtime);
         assert!(ready.warning(&runtime, &full).contains("gives no runtime"));
-        assert_eq!(ready.text(&runtime), "At 5 min of runtime left");
-        assert_eq!(ready.text(&choice(ShutdownWhen::Time)), "After 10 min on battery");
+        assert_eq!(ready.text(&runtime, &UpsData::default()), "At 5 min of runtime left");
+        assert_eq!(
+            ready.text(&choice(ShutdownWhen::Time), &UpsData::default()),
+            "After 10 min on battery"
+        );
 
         // With NUT here and no upsmon, no one gives the order; a server may have its own.
         let fsd = choice(ShutdownWhen::Fsd);
@@ -645,14 +656,19 @@ mod tests {
             ..fsd
         };
         assert_eq!(ready.warning(&client, &full), "");
-        assert_eq!(ready.text(&client), "When NUT orders it");
+        assert_eq!(ready.text(&client, &UpsData::default()), "When NUT orders it");
 
         // upsmon does it whatever the settings of ups-gui.
         let upsmon = Readiness {
             upsmon: true,
             ..Readiness::default()
         };
-        assert_eq!(upsmon.text(&Config::default()), "Active");
+        let mut given = UpsData::default();
+        assert_eq!(upsmon.text(&Config::default(), &given), "Active");
+        given
+            .vars
+            .insert("driver.parameter.override.battery.charge.low".into(), "50".into());
+        assert_eq!(upsmon.text(&Config::default(), &given), "At 50 % of charge");
         assert_eq!(upsmon.warning(&charge, &full), "");
     }
 }

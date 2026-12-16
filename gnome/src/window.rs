@@ -16,7 +16,7 @@ use gtk::{gio, glib};
 use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen, APP_ID, LOCAL_HOST};
 use ups_gui_core::i18n::{t, tf};
 use ups_gui_core::launch::{self, Requests};
-use ups_gui_core::nut::Level;
+use ups_gui_core::nut::{self, Level};
 use ups_gui_core::samples::{self, Chart, Measure};
 use ups_gui_core::upsmon;
 use ups_gui_core::view::{self, View};
@@ -1349,12 +1349,13 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     };
     show_limits(saved.shutdown);
     let shutdown_group = adw::PreferencesGroup::new();
-    // What the choice means, and the way to turn off: nothing to say of none.
+    let by_nut = saved.is_local() && nut::upsmon_running();
+    // What the choice means, and the way to turn off: of none, only that upsmon does it.
     let describe = {
         let group = shutdown_group.clone();
         move |when: ShutdownWhen, action: ShutdownAction| {
             let note = match when {
-                ShutdownWhen::Never => return group.set_description(None),
+                ShutdownWhen::Never => return group.set_description(by_nut.then(|| t("settings.shutdown_by_nut"))),
                 ShutdownWhen::Fsd => t("settings.shutdown_fsd_note"),
                 ShutdownWhen::Charge | ShutdownWhen::Runtime | ShutdownWhen::Time => t("settings.shutdown_limit_note"),
             };

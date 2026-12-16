@@ -23,7 +23,7 @@ use cxx_qt_lib::{QList, QString, QStringList};
 use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen};
 use ups_gui_core::i18n::{self, t};
 use ups_gui_core::launch::{self, Requests};
-use ups_gui_core::nut::Level;
+use ups_gui_core::nut::{self, Level};
 use ups_gui_core::samples::{self, Measure};
 use ups_gui_core::upsmon;
 use ups_gui_core::view::{self, View};
@@ -104,7 +104,8 @@ pub mod qobject {
 
         /// A saved setting as text: host, port, ups, interval, notify, warn_runtime, shutdown,
         /// shutdown_charge, shutdown_runtime, shutdown_time, shutdown_action, icon, model, advanced,
-        /// autostart; also local, upsmon_command, and the ends of the ranges of the numbers.
+        /// autostart; also local, by_nut (whether upsmon does the shutdown), upsmon_command, and the
+        /// ends of the ranges of the numbers.
         #[qinvokable]
         fn setting(self: &Monitor, name: &QString) -> QString;
 
@@ -353,6 +354,7 @@ impl qobject::Monitor {
             "autostart" => config::autostart_enabled().to_string(),
             "upsmon_command" => upsmon::COMMAND.to_string(),
             "local" => saved.is_local().to_string(),
+            "by_nut" => (saved.is_local() && nut::upsmon_running()).to_string(),
             "advanced" => saved.advanced.to_string(),
             _ => String::new(),
         };
