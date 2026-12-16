@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-17
+
+The first release.
+
 ### Added
 
 - A system tray icon (StatusNotifierItem) for a UPS managed by NUT: a battery whose fill is the charge and whose colour is the state, with a bolt beside it while it charges, in a light, a dark and a contrast style chosen by the desktop theme or in the settings.
