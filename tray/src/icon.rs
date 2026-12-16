@@ -35,7 +35,7 @@ pub enum Style {
 const LIGHT: [u8; 3] = [0xf5, 0xf5, 0xf5];
 /// The dark outline.
 const DARK: [u8; 3] = [0x23, 0x26, 0x29];
-/// The halo and the edges.
+/// The halo.
 const BLACK: [u8; 3] = [0, 0, 0];
 
 // ---------------------------
@@ -44,26 +44,28 @@ const BLACK: [u8; 3] = [0, 0, 0];
 /// The icon as RGBA pixels (alpha not premultiplied), `size` by `size`.
 /// A `level` of None is a UPS that cannot be reached: an empty battery, barred. One that protects
 /// nothing is an empty battery with an exclamation mark. A `charge` of None is a charge the UPS
-/// does not give: the battery is drawn full.
+/// does not give: the battery is drawn full. While `charging`, a bolt is beside the battery.
 pub fn render(size: u32, level: Option<Level>, charge: Option<u8>, charging: bool, style: Style) -> Vec<u8> {
     let mut c = Canvas::new(size as usize);
-    // `line` draws the outline and the symbols, `edge` sets them apart from the coloured fill.
-    let (line, edge) = match style {
-        Style::Dark => (DARK, LIGHT),
-        Style::Light | Style::Contrast => (LIGHT, BLACK),
+    // The outline and the symbols.
+    let line = match style {
+        Style::Dark => DARK,
+        Style::Light | Style::Contrast => LIGHT,
     };
     let halo = style == Style::Contrast;
 
-    // The geometry is on a 64 by 64 grid.
+    // The geometry is on a 64 by 64 grid. The battery is in the middle, or makes room for the bolt.
+    let charging = charging && level.is_some_and(|level| level != Level::Unprotected);
+    let left = if charging { 4.0 } else { 16.0 };
     let body = Rect {
-        x: 16.0,
+        x: left,
         y: 13.0,
         w: 32.0,
         h: 46.0,
         r: 6.0,
     };
     let cap = Rect {
-        x: 25.0,
+        x: left + 9.0,
         y: 4.0,
         w: 14.0,
         h: 8.0,
@@ -79,7 +81,7 @@ pub fn render(size: u32, level: Option<Level>, charge: Option<u8>, charging: boo
     if let Some(level) = level.filter(|level| *level != Level::Unprotected) {
         let frac = charge.map_or(1.0, |v| (f32::from(v) / 100.0).clamp(0.08, 1.0));
         let inner = Rect {
-            x: 21.0,
+            x: left + 5.0,
             y: 18.0,
             w: 22.0,
             h: 36.0,
@@ -112,14 +114,16 @@ pub fn render(size: u32, level: Option<Level>, charge: Option<u8>, charging: boo
         c.paint(mark, 1.0, |x, y| sd_segment((x, y), dot, dot) - 3.2);
     } else if charging {
         const BOLT: [(f32, f32); 6] = [
-            (35.0, 20.0),
-            (24.0, 38.0),
-            (31.0, 38.0),
-            (28.0, 52.0),
-            (40.0, 33.0),
-            (33.0, 33.0),
+            (56.0, 16.0),
+            (42.0, 38.0),
+            (50.5, 38.0),
+            (47.0, 56.0),
+            (62.0, 32.0),
+            (53.5, 32.0),
         ];
-        c.paint(edge, 0.6, |x, y| sd_polygon((x, y), &BOLT) - 1.5);
+        if halo {
+            c.paint(BLACK, 0.6, |x, y| sd_polygon((x, y), &BOLT) - 2.0);
+        }
         c.paint(line, 1.0, |x, y| sd_polygon((x, y), &BOLT));
     }
 
@@ -299,6 +303,24 @@ mod tests {
         // Beside the mark the battery is empty.
         let rgba = render(64, Some(Level::Unprotected), Some(100), false, Style::Light);
         assert_eq!(rgba[(30 * 64 + 24) * 4 + 3], 0);
+    }
+
+    #[test]
+    fn a_bolt_is_beside_a_battery_that_charges() {
+        // Two points at half height, on a 64 by 64 grid: in the battery moved aside, in the bolt.
+        let points = |level, charging| {
+            let rgba = render(64, level, Some(100), charging, Style::Light);
+            [20, 52].map(|x| {
+                let i = (35 * 64 + x) * 4;
+                [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
+            })
+        };
+        let opaque = |[r, g, b]: [u8; 3]| [r, g, b, 0xff];
+        let green = opaque(level_rgb(Level::Online));
+        assert_eq!(points(Some(Level::Online), true), [green, opaque(LIGHT)]);
+        assert_eq!(points(Some(Level::Online), false)[1][3], 0);
+        // A UPS that protects nothing has its mark, and no bolt.
+        assert_eq!(points(Some(Level::Unprotected), true)[1][3], 0);
     }
 
     #[test]

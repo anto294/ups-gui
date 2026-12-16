@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
-- A system tray icon (StatusNotifierItem) for a UPS managed by NUT: a battery whose fill is the charge and whose colour is the state, in a light, a dark and a contrast style chosen by the desktop theme or in the settings.
+- A system tray icon (StatusNotifierItem) for a UPS managed by NUT: a battery whose fill is the charge and whose colour is the state, with a bolt beside it while it charges, in a light, a dark and a contrast style chosen by the desktop theme or in the settings.
 - A click on the icon opens a panel the desktop draws: model, state, charge, estimated runtime, time to a full charge, load and voltages.
 - Notifications when mains power is lost or restored, when the battery is almost empty, when the UPS goes in bypass or off and protects nothing, and when communication with the UPS is lost or restored.
 - A notification when, on battery, the runtime left falls under a number of minutes chosen in the settings (5 unless changed, 0 for never).
