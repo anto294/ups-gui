@@ -1234,7 +1234,7 @@ Kirigami.ApplicationWindow {
                                 Layout.fillWidth: true
                                 readOnly: true
                                 text: monitor.setting("upsmon_command")
-                                font: Kirigami.Theme.fixedWidthFont
+                                font.family: "monospace"
                             }
 
                             QQC2.Button {
