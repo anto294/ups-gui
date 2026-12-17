@@ -202,7 +202,6 @@ unreachable = "UPS non raggiungibile"
 open = "Apri UPS Monitor"
 no_window = "La finestra non è installata: installa ups-gui-kde o ups-gui-gnome."
 window_failed = "La finestra non si è avviata: {0}"
-quit = "Esci"
 
 [saver]
 on = "Risparmio energetico attivo"
