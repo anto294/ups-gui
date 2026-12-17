@@ -18,6 +18,7 @@ use crate::notify;
 use crate::nut::{self, UpsData};
 use crate::power::{self, Wakes, Word, Words};
 use crate::samples;
+use crate::saver::Saver;
 use crate::shutdown::{Keeper, Step};
 use crate::theme::Scheme;
 use crate::trial::Trial;
@@ -29,6 +30,8 @@ const ICON_SIZES: [i32; 4] = [22, 32, 48, 64];
 //   UpsTray
 // ---------------------------
 /// What the icon shows.
+// Independent facts, each with a line of the panel of its own: no state machine is hidden in them.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, PartialEq)]
 struct UpsTray {
     /// The last reading, or why it failed; None before the first one.
@@ -41,6 +44,8 @@ struct UpsTray {
     shutdown: bool,
     /// Whether the countdown to the shutdown runs, or that of a trial, which the panel can stop.
     counting: bool,
+    /// Whether the power saver of the system is held for the blackout.
+    saving: bool,
 }
 
 // ---------------------------
@@ -124,6 +129,9 @@ impl ksni::Tray for UpsTray {
                     vec![line(d.plain_state().0), ksni::MenuItem::Separator]
                 };
                 items.extend(d.detail_lines(self.advanced).into_iter().map(line));
+                if self.saving {
+                    items.push(line(t("saver.on").into()));
+                }
                 if !self.shutdown {
                     // Said only when it is news: nothing will shut this computer down.
                     items.push(line(format!("{}: {}", t("shutdown.label"), t("shutdown.off"))));
@@ -217,6 +225,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         advanced: false,
         shutdown: true,
         counting: false,
+        saving: false,
     }
     .assume_sni_available(true)
     .spawn()
@@ -230,6 +239,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let mut blackouts = history::Recorder::new();
     let mut readings = samples::Recorder::new();
     let mut keeper = Keeper::default();
+    let mut saver = Saver::new();
     let mut trial: Option<Trial> = None;
     let words = Words::new();
     if let Some(requests) = launch::trials() {
@@ -327,6 +337,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 }
             }
         }
+        saver.observe(&result, cfg.save_power);
         if let Some(tried) = trial.take_if(|trial| trial.is_over()) {
             match tried.outcome() {
                 Ok(text) => notify::alert(&text, false, false),
@@ -341,6 +352,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             advanced: cfg.advanced,
             shutdown: cfg.shutdown != ShutdownWhen::Never || nut::upsmon_running(),
             counting: keeper.counting() || trial.is_some(),
+            saving: saver.saving(),
         };
         if shown.as_ref() != Some(&next) {
             if handle.update(|tray| *tray = next.clone()).is_none() {

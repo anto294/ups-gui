@@ -128,8 +128,8 @@ pub mod qobject {
         #[qinvokable]
         fn t(self: &Monitor, key: &QString) -> QString;
 
-        /// A saved setting as text: host, port, ups, interval, notify, warn_runtime, shutdown,
-        /// shutdown_charge, shutdown_runtime, shutdown_time, shutdown_action, icon, model, advanced,
+        /// A saved setting as text: host, port, ups, interval, notify, warn_runtime, save_power,
+        /// shutdown, shutdown_charge, shutdown_runtime, shutdown_time, shutdown_action, icon, model, advanced,
         /// autostart; also local, by_nut (whether NUT does the shutdown), nut_choice and nut_too
         /// (that it does, alone or beside ups-gui, in words), can_ask (whether the guided setup can
         /// ask again when to shut down), first_start, upsmon_command, and the ends of the ranges
@@ -449,6 +449,7 @@ impl qobject::Monitor {
             "interval" => saved.interval.clamp(1, 300).to_string(),
             "notify" => saved.notify.to_string(),
             "warn_runtime" => saved.warn_runtime.min(config::MAX_WARN_RUNTIME).to_string(),
+            "save_power" => saved.save_power.to_string(),
             "max_warn_runtime" => config::MAX_WARN_RUNTIME.to_string(),
             "shutdown" => saved.shutdown.name().to_string(),
             "shutdown_charge" => saved.shutdown_charge.to_string(),
@@ -753,6 +754,7 @@ fn edit(cfg: &mut Config, name: &str, value: String) {
         "interval" => cfg.interval = value.parse().unwrap_or(0),
         "notify" => cfg.notify = flag,
         "warn_runtime" => cfg.warn_runtime = value.parse().unwrap_or(0),
+        "save_power" => cfg.save_power = flag,
         "shutdown" => cfg.shutdown = ShutdownWhen::from_name(&value),
         "shutdown_charge" => cfg.shutdown_charge = value.parse().unwrap_or(0),
         "shutdown_runtime" => cfg.shutdown_runtime = value.parse().unwrap_or(0),

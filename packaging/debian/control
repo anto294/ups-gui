@@ -34,6 +34,7 @@ Suggests:
  nut-server,
  nut-client,
  gnome-shell-extension-appindicator,
+ power-profiles-daemon | tuned-ppd,
 Description: monitor a UPS managed by NUT from the system tray
  ups-gui watches a UPS managed by Network UPS Tools, on this computer or on
  a NUT server of the network. An icon in the system tray shows the charge

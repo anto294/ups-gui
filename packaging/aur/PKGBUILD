@@ -42,6 +42,7 @@ package_ups-gui() {
   optdepends=('ups-gui-kde: the window for KDE Plasma and LXQt'
               'ups-gui-gnome: the window for GNOME and the other desktops'
               'nut: to manage a UPS connected to this computer'
+              'power-profiles-daemon: to save power in a blackout (or tuned-ppd)'
               'polkit: to ask for the password in the guided setup'
               'gnome-shell-extension-appindicator: the tray icon on GNOME')
 
