@@ -10,7 +10,6 @@ set -eu
 
 @VALUES@
 
-user='ups-gui'
 say() { printf '%s\n' "ups-gui: $*"; }
 fail() { say "$*" >&2; exit 1; }
 

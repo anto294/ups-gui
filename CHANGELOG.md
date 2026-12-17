@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- The guided setup, run again to leave the computer on, takes the shutdown away from NUT. It said so, and NUT went on shutting the computer down at the charge chosen before.
+
 ## [0.1.0] - 2026-12-17
 
 The first release.

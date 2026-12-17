@@ -604,7 +604,7 @@ impl Wizard {
         let partly = works && !problem.is_empty();
         if works {
             if partly {
-                problem = tf("setup.partly_note", &[&problem]);
+                problem = setup::partly_note(charge, &problem);
             }
             let saved = self
                 .ui

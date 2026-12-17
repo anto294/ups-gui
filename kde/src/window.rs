@@ -688,7 +688,7 @@ impl qobject::Monitor {
         let (mut phase, mut problem) = match (outcome.ups.is_empty(), outcome.problem.is_empty()) {
             (true, _) => ("failed", outcome.problem.clone()),
             (false, true) => ("done", String::new()),
-            (false, false) => ("partly", tf("setup.partly_note", &[&outcome.problem])),
+            (false, false) => ("partly", setup::partly_note(charge, &outcome.problem)),
         };
         if phase != "failed" {
             self.as_mut().show_proof(Proof::default(), charge);

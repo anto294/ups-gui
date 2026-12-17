@@ -152,7 +152,7 @@ It:
 1. installs NUT, where it is missing, with the program of the distribution;
 2. adds the UPS to `ups.conf`, unless it is there already, and sets the mode in `nut.conf`. Each file it changes is kept beside itself as it was before, named `*.before-ups-gui`;
 3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were;
-4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in).
+4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in). Without one it stops `upsmon` where ups-gui had set it up, and leaves one set up by hand as it is.
 
 For a UPS plugged into another computer, or into a NAS such as those of Synology and QNAP, it asks only for the address, changes nothing there, and has ups-gui do the shutdown: `upsmon` would need a password of that server.
 
