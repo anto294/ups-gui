@@ -9,9 +9,9 @@ use std::thread;
 use adw::prelude::*;
 use futures_util::StreamExt;
 use gtk::glib;
-use ups_gui_core::config::{self, Config, SHUTDOWN_CHARGES};
+use ups_gui_core::config::{self, Config, SHUTDOWN_CHARGES, SHUTDOWN_TIMES};
 use ups_gui_core::i18n::{t, tf};
-use ups_gui_core::setup::{self, Outcome, Plan, Proof};
+use ups_gui_core::setup::{self, Outcome, Plan, Proof, When};
 use ups_gui_core::usb::{self, Device};
 use ups_gui_core::view::View;
 
@@ -83,6 +83,8 @@ pub struct Wizard {
     voice: Voice,
     /// Where it is.
     step: Cell<Step>,
+    /// Whether it was opened to change when to shut down.
+    changing: Cell<bool>,
     /// The questions, and what comes of them.
     stack: gtk::Stack,
     /// The buttons at its foot.
@@ -103,14 +105,16 @@ pub struct Wizard {
     not_usb: gtk::Label,
     /// The other computer.
     server: adw::EntryRow,
-    /// Whether to shut down.
-    shuts_down: gtk::CheckButton,
-    /// The charge to shut down at.
-    level: adw::SpinRow,
+    /// The choice of a charge to shut down at, and the charge.
+    at_charge: (gtk::CheckButton, adw::SpinRow),
+    /// The choice of a time on battery to shut down after, and its minutes.
+    after_time: (gtk::CheckButton, adw::SpinRow),
+    /// The choice not to.
+    stay_on: gtk::CheckButton,
     /// What is going to be done.
     lines: gtk::ListBox,
-    /// The command that does the same.
-    command: gtk::Label,
+    /// The command that does the same, and what holds it.
+    command: (gtk::Label, gtk::Expander),
     /// The step the work is at.
     progress: gtk::Label,
     /// How it went: an icon, a title, what went wrong.
@@ -154,6 +158,24 @@ fn heading(text: &str) -> gtk::Label {
         .build()
 }
 
+/// A choice with a number in it: who sets the number makes the choice.
+fn choice_of(
+    title: &str,
+    (least, most): (u32, u32),
+    step: f64,
+    with: Option<&gtk::CheckButton>,
+) -> (gtk::CheckButton, adw::SpinRow) {
+    let button = gtk::CheckButton::builder().valign(gtk::Align::Center).build();
+    button.set_group(with);
+    button.update_property(&[gtk::accessible::Property::Label(title)]);
+    let row = adw::SpinRow::with_range(f64::from(least), f64::from(most), step);
+    row.set_title(title);
+    row.add_prefix(&button);
+    let chosen = button.clone();
+    row.connect_value_notify(move |_| chosen.set_active(true));
+    (button, row)
+}
+
 /// A group of rows.
 fn group(rows: &[&gtk::Widget]) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::new();
@@ -192,15 +214,15 @@ impl Wizard {
             not_usb.upcast_ref(),
         ]);
 
-        let (shut_row, shuts_down) = choice(t("setup.shut_down"), "", true, None);
-        let (stay_row, _) = choice(t("setup.stay_on"), t("setup.stay_on_note"), false, Some(&shuts_down));
-        let level = adw::SpinRow::with_range(f64::from(SHUTDOWN_CHARGES.0), f64::from(SHUTDOWN_CHARGES.1), 5.0);
-        level.set_title(t("setup.level"));
-        shuts_down.bind_property("active", &level, "sensitive").sync_create().build();
+        let (lowest, highest) = SHUTDOWN_CHARGES;
+        let at_charge = choice_of(t("setup.at_charge"), (lowest.into(), highest.into()), 5.0, None);
+        let after_time = choice_of(t("setup.after_time"), SHUTDOWN_TIMES, 1.0, Some(&at_charge.0));
+        after_time.1.set_subtitle(t("settings.shutdown_minutes"));
+        let (stay_row, stay_on) = choice(t("setup.stay_on"), t("setup.stay_on_note"), false, Some(&at_charge.0));
         let shutdown = column(&[
             heading(t("setup.shutdown")).upcast_ref(),
             paragraph(t("setup.shutdown_note")).upcast_ref(),
-            group(&[shut_row.upcast_ref(), level.upcast_ref(), stay_row.upcast_ref()]).upcast_ref(),
+            group(&[at_charge.1.upcast_ref(), after_time.1.upcast_ref(), stay_row.upcast_ref()]).upcast_ref(),
         ]);
 
         let lines = gtk::ListBox::builder()
@@ -287,6 +309,7 @@ impl Wizard {
             ui: Rc::clone(ui),
             voice: Voice::default(),
             step: Cell::new(Step::Place),
+            changing: Cell::default(),
             stack,
             buttons,
             back,
@@ -297,10 +320,11 @@ impl Wizard {
             several: (several, RefCell::default()),
             not_usb,
             server,
-            shuts_down,
-            level,
+            at_charge,
+            after_time,
+            stay_on,
             lines,
-            command,
+            command: (command, by_hand),
             progress,
             end: (icon, title, problem),
             state,
@@ -316,6 +340,15 @@ impl Wizard {
     /// Goes to the question on the shutdown, for who opened the setup to change it: the UPS is known
     /// already, unless there are more than one.
     pub fn ask_shutdown(self: &Rc<Self>) {
+        // At work, it goes on and shows how far it is.
+        if self.step.get() == Step::Working {
+            return;
+        }
+        self.changing.set(true);
+        if self.step.get() != Step::Place {
+            self.show(Step::Place);
+            self.look(true);
+        }
         if !self.there.is_active() && self.devices.borrow().len() == 1 {
             self.forward();
         }
@@ -429,19 +462,44 @@ impl Wizard {
         self.devices.borrow().get(at).cloned()
     }
 
-    /// The charge to shut down at; None not to.
-    fn limit(&self) -> Option<u8> {
+    /// When to shut down, as it is chosen.
+    fn when(&self) -> When {
         let (lowest, highest) = SHUTDOWN_CHARGES;
-        self.shuts_down
-            .is_active()
-            .then(|| self.level.value().round().clamp(f64::from(lowest), f64::from(highest)) as u8)
+        let charge = self.at_charge.1.value().round().clamp(f64::from(lowest), f64::from(highest)) as u8;
+        if self.stay_on.is_active() {
+            When::Never
+        } else if self.after_time.0.is_active() {
+            When::Time(self.after_time.1.value().round().max(1.0) as u32, charge)
+        } else {
+            When::Charge(charge)
+        }
+    }
+
+    /// Puts the choice offered for a UPS in the question on the shutdown.
+    fn offer(&self, device: Option<&Device>) {
+        let saved = self.ui.saved();
+        let offer = |again| When::offered(&saved, device, self.ui.by_nut(), again);
+        let when = offer(self.changing.get());
+        let guessed = device.is_some_and(Device::guesses_charge);
+        let (by_charge, level) = &self.at_charge;
+        level.set_subtitle(if guessed { t("setup.level_guessed") } else { "%" });
+        // Left on, the charge is still there to be chosen. A number set makes its choice: the one
+        // offered is made last.
+        level.set_value(when.charge().or(offer(false).charge()).map_or(0.0, f64::from));
+        self.after_time.1.set_value(f64::from(saved.shutdown_time));
+        let chosen = match when {
+            When::Charge(_) => by_charge,
+            When::Time(..) => &self.after_time.0,
+            When::Never => &self.stay_on,
+        };
+        chosen.set_active(true);
     }
 
     /// The plan for a UPS of this computer.
     fn plan(&self) -> Option<Plan> {
         Some(Plan {
             device: self.device()?,
-            charge: self.limit(),
+            when: self.when(),
         })
     }
 
@@ -505,11 +563,7 @@ impl Wizard {
     fn forward(self: &Rc<Self>) {
         match self.step.get() {
             Step::Place => {
-                let device = self.device();
-                self.level
-                    .set_value(f64::from(setup::offered_charge(device.as_ref(), self.ui.by_nut())));
-                let guessed = device.is_some_and(|device| device.guesses_charge());
-                self.level.set_subtitle(if guessed { t("setup.level_guessed") } else { "%" });
+                self.offer(self.device().as_ref());
                 self.show(Step::Shutdown);
             }
             Step::Shutdown if self.there.is_active() => self.join(),
@@ -523,7 +577,9 @@ impl Wizard {
                     let row = adw::ActionRow::builder().title(line).use_markup(false).build();
                     self.lines.append(&row);
                 }
-                self.command.set_label(&plan.command());
+                self.command.0.set_label(&plan.command());
+                // Of a time on battery the command does a part only.
+                self.command.1.set_visible(!matches!(plan.when, When::Time(..)));
                 self.show(Step::Review);
             }
             Step::Review => self.set_up(),
@@ -541,7 +597,7 @@ impl Wizard {
         let Some(plan) = self.plan() else {
             return self.show(Step::Place);
         };
-        let (before, charge) = (self.ui.saved(), plan.charge);
+        let (before, when) = (self.ui.saved(), plan.when);
         let done = plan.clone();
         self.work(
             t("setup.password"),
@@ -551,13 +607,13 @@ impl Wizard {
                 })
             },
             move |outcome| setup::settings_here(&before, &done, outcome),
-            charge,
+            when,
         );
     }
 
     /// Looks for the UPS of another computer.
     fn join(self: &Rc<Self>) {
-        let (before, charge) = (self.ui.saved(), self.limit());
+        let (before, when) = (self.ui.saved(), self.when());
         let host = self.server.text().trim().to_string();
         let there = host.clone();
         self.work(
@@ -567,8 +623,8 @@ impl Wizard {
                 let ups = if problem.is_empty() { host } else { String::new() };
                 Outcome { ups, problem }
             },
-            move |_| setup::settings_there(&before, &there, setup::UPSD_PORT, charge),
-            charge,
+            move |_| setup::settings_there(&before, &there, setup::UPSD_PORT, when),
+            when,
         );
     }
 
@@ -579,7 +635,7 @@ impl Wizard {
         first: &str,
         job: impl FnOnce(&futures_channel::mpsc::UnboundedSender<News>) -> Outcome + Send + 'static,
         follow: impl FnOnce(&Outcome) -> Config + 'static,
-        charge: Option<u8>,
+        when: When,
     ) {
         self.progress.set_label(first);
         self.show(Step::Working);
@@ -598,7 +654,7 @@ impl Wizard {
                     }
                     News::End(outcome) => {
                         let cfg = follow(&outcome);
-                        return wizard.finish(&outcome, cfg, charge);
+                        return wizard.finish(&outcome, cfg, when);
                     }
                 }
             }
@@ -607,13 +663,13 @@ impl Wizard {
 
     /// Shows how it went. With a UPS that answers the settings are saved, the icon is there from
     /// the next login on, and the trial begins.
-    fn finish(&self, outcome: &Outcome, cfg: Config, charge: Option<u8>) {
+    fn finish(&self, outcome: &Outcome, cfg: Config, when: When) {
         let mut problem = outcome.problem.clone();
         let mut works = !outcome.ups.is_empty();
         let partly = works && !problem.is_empty();
         if works {
             if partly {
-                problem = setup::partly_note(charge, &problem);
+                problem = setup::partly_note(when, &problem);
             }
             let saved = self
                 .ui
@@ -636,7 +692,7 @@ impl Wizard {
         what.set_visible(!problem.is_empty());
         self.state.set_visible(false);
         self.trial.0.set_visible(false);
-        self.proof.set((Proof::default(), charge));
+        self.proof.set((Proof::default(), when.charge()));
         self.show(if works { Step::Ready } else { Step::Failed });
     }
 

@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- The guided setup can shut the computer down after a time without power too, which is easier to tell than a charge, and surer where the UPS only estimates it. ups-gui counts the time, and NUT still shuts down at a charge if the battery gets there first or no one is logged in.
+
 ### Changed
 
 - The settings say when NUT shuts this computer down, and at which charge: after the guided setup they said "Never". The easy interface shows only when the computer shuts down, with a button that asks the question of the guided setup again.

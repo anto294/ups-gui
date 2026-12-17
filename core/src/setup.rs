@@ -47,6 +47,83 @@ const GUESSED_CHARGE: u8 = 50;
 const TRIAL_MARGIN: u8 = 20;
 
 // ---------------------------
+//   When
+// ---------------------------
+/// When this computer is to shut down in a blackout, as the guided setup asks it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum When {
+    /// At a charge of the battery, in percent.
+    Charge(u8),
+    /// After a time on battery, in minutes, which is for ups-gui to count: NUT has no such limit.
+    /// At a charge NUT does it all the same, for when no one is logged in or the battery is short.
+    Time(u32, u8),
+    /// Never: it is left on.
+    Never,
+}
+
+// ---------------------------
+//   When impl
+// ---------------------------
+impl When {
+    /// The choice the windows offer first: at the first setup the usual charge, and after it what is
+    /// there already. `asked_again` is for who opened the setup to change it, and may find it off.
+    pub fn offered(cfg: &Config, device: Option<&Device>, now: Option<NutLimit>, asked_again: bool) -> Self {
+        let there = match now.filter(|_| device.is_some()) {
+            Some(limit) => limit.charge(),
+            None => (cfg.shutdown == ShutdownWhen::Charge).then_some(cfg.shutdown_charge),
+        };
+        let charge = there.map_or_else(
+            || usual_charge(device),
+            |charge| charge.clamp(SHUTDOWN_CHARGES.0, SHUTDOWN_CHARGES.1),
+        );
+        match cfg.shutdown {
+            ShutdownWhen::Time => Self::Time(cfg.shutdown_time, charge),
+            ShutdownWhen::Never if asked_again && now.is_none() => Self::Never,
+            _ => Self::Charge(charge),
+        }
+    }
+
+    /// The choice the interface gives as two numbers, where a charge of 0 is never and a time of 0
+    /// is none.
+    pub fn of(charge: Option<u8>, minutes: u32) -> Self {
+        match charge {
+            None | Some(0) => Self::Never,
+            Some(charge) if minutes == 0 => Self::Charge(charge),
+            Some(charge) => Self::Time(minutes, charge),
+        }
+    }
+
+    /// The name the windows know it by.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Charge(_) => "charge",
+            Self::Time(..) => "time",
+            Self::Never => "never",
+        }
+    }
+
+    /// The charge it shuts down at, at the latest; None when it does not.
+    pub fn charge(self) -> Option<u8> {
+        match self {
+            Self::Charge(charge) | Self::Time(_, charge) => Some(charge),
+            Self::Never => None,
+        }
+    }
+
+    /// What is going to happen in a blackout, in plain words.
+    fn lines(self) -> Vec<String> {
+        match self {
+            Self::Charge(charge) => vec![tf("setup.will_shut_down", &[&charge])],
+            Self::Time(minutes, charge) => vec![
+                tf("setup.will_shut_down_after", &[&nut::duration_text(u64::from(minutes) * 60)]),
+                tf("setup.will_shut_down_anyway", &[&charge]),
+            ],
+            Self::Never => vec![t("setup.will_not_shut_down").to_string()],
+        }
+    }
+}
+
+// ---------------------------
 //   Plan
 // ---------------------------
 /// What the setup is to do on this computer.
@@ -54,8 +131,8 @@ const TRIAL_MARGIN: u8 = 20;
 pub struct Plan {
     /// The UPS.
     pub device: Device,
-    /// The charge the computer shuts down at in a blackout, in percent; None to leave it on.
-    pub charge: Option<u8>,
+    /// When the computer shuts down in a blackout.
+    pub when: When,
 }
 
 // ---------------------------
@@ -78,15 +155,15 @@ impl Plan {
         };
         Some(Self {
             device: Device::of(id)?,
-            charge,
+            when: When::of(charge, 0),
         })
     }
 
-    /// Those words.
+    /// Those words. A time on battery is not among them: it is not for NUT, nor for root.
     fn words(&self) -> Vec<String> {
         [OPTION.to_string(), self.device.id.to_string()]
             .into_iter()
-            .chain(self.charge.map(|charge| format!("{CHARGE}{charge}")))
+            .chain(self.when.charge().map(|charge| format!("{CHARGE}{charge}")))
             .collect()
     }
 
@@ -105,14 +182,8 @@ impl Plan {
         (!installed)
             .then(|| t("setup.will_install").to_string())
             .into_iter()
-            .chain([
-                tf("setup.will_write", &[&conf]),
-                t("setup.will_start").to_string(),
-                match self.charge {
-                    Some(charge) => tf("setup.will_shut_down", &[&charge]),
-                    None => t("setup.will_not_shut_down").to_string(),
-                },
-            ])
+            .chain([tf("setup.will_write", &[&conf]), t("setup.will_start").to_string()])
+            .chain(self.when.lines())
             .collect()
     }
 }
@@ -129,12 +200,9 @@ pub fn speak(words: &[String]) -> &[String] {
     }
 }
 
-/// The charge to offer for a UPS: the one NUT goes by already or, at the first setup, the usual
-/// one, higher where the charge is a guess.
-pub fn offered_charge(device: Option<&Device>, now: Option<NutLimit>) -> u8 {
-    if let (Some(_), Some(charge)) = (device, now.and_then(NutLimit::charge)) {
-        charge.clamp(SHUTDOWN_CHARGES.0, SHUTDOWN_CHARGES.1)
-    } else if device.is_some_and(Device::guesses_charge) {
+/// The charge to offer for a UPS at its first setup: higher where the charge is a guess.
+fn usual_charge(device: Option<&Device>) -> u8 {
+    if device.is_some_and(Device::guesses_charge) {
         GUESSED_CHARGE
     } else {
         USUAL_CHARGE
@@ -250,47 +318,58 @@ pub fn look(host: &str, port: u16) -> String {
 // ---------------------------
 //   The settings that follow
 // ---------------------------
-/// The settings once NUT is set up here. upsmon shuts the computer down, and ups-gui does not do
-/// it a second time; where upsmon did not start, ups-gui does it in its place.
+/// The settings with the limits of a choice in them.
+fn with_limits(cfg: &Config, when: When) -> Config {
+    Config {
+        shutdown_charge: when.charge().unwrap_or(cfg.shutdown_charge),
+        shutdown_time: match when {
+            When::Time(minutes, _) => minutes,
+            When::Charge(_) | When::Never => cfg.shutdown_time,
+        },
+        ..cfg.clone()
+    }
+}
+
+/// The settings once NUT is set up here. upsmon shuts the computer down at a charge, and ups-gui does
+/// not do it a second time; ups-gui counts the time, when that is the choice. Where upsmon did not start, ups-gui does it in its place.
 pub fn settings_here(cfg: &Config, plan: &Plan, outcome: &Outcome) -> Config {
     Config {
         host: LOCAL_HOST.to_string(),
         port: UPSD_PORT,
         ups: outcome.ups.clone(),
-        shutdown: match plan.charge {
-            Some(_) if !outcome.problem.is_empty() => ShutdownWhen::Charge,
-            _ => ShutdownWhen::Never,
+        shutdown: match plan.when {
+            When::Charge(_) if !outcome.problem.is_empty() => ShutdownWhen::Charge,
+            When::Time(..) => ShutdownWhen::Time,
+            When::Charge(_) | When::Never => ShutdownWhen::Never,
         },
-        shutdown_charge: plan.charge.unwrap_or(cfg.shutdown_charge),
-        ..cfg.clone()
+        ..with_limits(cfg, plan.when)
     }
     .checked()
 }
 
-/// What to say of a setup whose UPS works and whose shutdown is not as it was asked: with a charge
-/// to shut down at, or None to leave the computer on.
-pub fn partly_note(charge: Option<u8>, problem: &str) -> String {
-    let key = match charge {
-        Some(_) => "setup.partly_note",
-        None => "setup.still_shuts_down",
+/// What to say of a setup whose UPS works, and with NUT not doing what it was asked of the shutdown.
+pub fn partly_note(when: When, problem: &str) -> String {
+    let key = match when {
+        When::Charge(_) | When::Time(..) => "setup.partly_note",
+        When::Never => "setup.still_shuts_down",
     };
+    let problem = format!("{}.", problem.trim_end_matches('.'));
     tf(key, &[&problem])
 }
 
 /// The settings for a UPS of another computer, where ups-gui does the shutdown: upsmon would
 /// need a password of that server.
-pub fn settings_there(cfg: &Config, host: &str, port: u16, charge: Option<u8>) -> Config {
+pub fn settings_there(cfg: &Config, host: &str, port: u16, when: When) -> Config {
     Config {
         host: host.trim().to_string(),
         port,
         ups: String::new(),
-        shutdown: if charge.is_some() {
-            ShutdownWhen::Charge
-        } else {
-            ShutdownWhen::Never
+        shutdown: match when {
+            When::Charge(_) => ShutdownWhen::Charge,
+            When::Time(..) => ShutdownWhen::Time,
+            When::Never => ShutdownWhen::Never,
         },
-        shutdown_charge: charge.unwrap_or(cfg.shutdown_charge),
-        ..cfg.clone()
+        ..with_limits(cfg, when)
     }
     .checked()
 }
@@ -367,7 +446,7 @@ mod tests {
     fn plan(charge: Option<u8>) -> Plan {
         Plan {
             device: Device::of("0665:5161").unwrap(),
-            charge,
+            when: When::of(charge, 0),
         }
     }
 
@@ -377,6 +456,12 @@ mod tests {
             assert_eq!(Plan::from_words(&plan.words()[1..]), Some(plan));
         }
         assert_eq!(plan(Some(30)).command(), "sudo ups-gui --setup-nut 0665:5161 charge=30");
+        // Of a time NUT has only the charge that goes with it.
+        let after = Plan {
+            when: When::Time(10, 30),
+            ..plan(None)
+        };
+        assert_eq!(after.command(), plan(Some(30)).command());
         for words in [
             "",
             "0627:0001",
@@ -407,14 +492,44 @@ mod tests {
         let lines = plan(None).lines_for(true, "/etc/ups");
         assert_eq!(lines.len(), 3);
         assert!(lines[2].contains("not shut"));
+        let lines = When::Time(10, 30).lines();
+        assert!(lines[0].contains("10 min") && lines[1].contains("30 %"), "{lines:?}");
+    }
+
+    #[test]
+    fn the_choice_offered_is_the_one_there_already() {
         let device = plan(None).device;
-        assert_eq!(offered_charge(Some(&device), None), 50);
-        assert_eq!(offered_charge(Device::of("051d:0002").as_ref(), None), 30);
-        assert_eq!(offered_charge(None, None), 30);
-        // Run again, it starts from what is there; another computer has its own.
-        assert_eq!(offered_charge(Some(&device), Some(NutLimit::Charge(20))), 20);
-        assert_eq!(offered_charge(Some(&device), Some(NutLimit::Low)), 50);
-        assert_eq!(offered_charge(None, Some(NutLimit::Charge(20))), 30);
+        let first = Config::default();
+        let other = Device::of("051d:0002").unwrap();
+        let offered = |cfg: &Config, device, now| When::offered(cfg, device, now, false);
+        assert_eq!(offered(&first, Some(&device), None), When::Charge(50));
+        assert_eq!(offered(&first, Some(&other), None), When::Charge(30));
+        assert_eq!(offered(&first, None, None), When::Charge(30));
+        // Run again: what NUT goes by, on this computer alone.
+        let nut = Some(NutLimit::Charge(20));
+        assert_eq!(offered(&first, Some(&device), nut), When::Charge(20));
+        assert_eq!(offered(&first, Some(&device), Some(NutLimit::Low)), When::Charge(50));
+        assert_eq!(offered(&first, None, nut), When::Charge(30));
+        // What ups-gui does.
+        let with = |shutdown| Config {
+            shutdown,
+            shutdown_charge: 40,
+            shutdown_time: 7,
+            ..Config::default()
+        };
+        assert_eq!(offered(&with(ShutdownWhen::Charge), Some(&device), None), When::Charge(40));
+        assert_eq!(offered(&with(ShutdownWhen::Time), Some(&device), nut), When::Time(7, 20));
+        // Off, for who opened it to change that.
+        assert_eq!(When::offered(&first, Some(&device), None, true), When::Never);
+        assert_eq!(When::offered(&first, Some(&device), nut, true), When::Charge(20));
+    }
+
+    #[test]
+    fn the_numbers_of_the_interface_are_a_choice() {
+        assert_eq!(When::of(None, 10), When::Never);
+        assert_eq!(When::of(Some(0), 0), When::Never);
+        assert_eq!(When::of(Some(30), 0), When::Charge(30));
+        assert_eq!(When::of(Some(30), 10), When::Time(10, 30));
     }
 
     #[test]
@@ -471,15 +586,33 @@ mod tests {
         let cfg = settings_here(&before, &plan(Some(40)), &outcome);
         assert_eq!(cfg.shutdown, ShutdownWhen::Charge);
         assert_eq!(settings_here(&before, &plan(None), &outcome).shutdown, ShutdownWhen::Never);
-        assert!(partly_note(Some(40), "no service").contains("no service Until then ups-gui does it"));
-        assert!(partly_note(None, "no service").starts_with("NUT still shuts"));
+        assert!(partly_note(When::Charge(40), "no service").contains("no service. Until then ups-gui does it"));
+        assert!(partly_note(When::Never, "no service").starts_with("NUT still shuts"));
 
-        let cfg = settings_there(&before, " nas.lan ", 3493, Some(25));
+        let cfg = settings_there(&before, " nas.lan ", 3493, When::Charge(25));
         assert_eq!(
             (cfg.host.as_str(), cfg.shutdown, cfg.shutdown_charge),
             ("nas.lan", ShutdownWhen::Charge, 25)
         );
-        assert_eq!(settings_there(&before, "nas", 3493, None).shutdown, ShutdownWhen::Never);
+        assert_eq!(
+            settings_there(&before, "nas", 3493, When::Never).shutdown,
+            ShutdownWhen::Never
+        );
+
+        // ups-gui counts the time, wherever the UPS is, and NUT keeps the charge.
+        let after = Plan {
+            when: When::Time(7, 30),
+            ..plan(None)
+        };
+        for cfg in [
+            settings_here(&before, &after, &Outcome::default()),
+            settings_there(&before, "nas", 3493, after.when),
+        ] {
+            assert_eq!(
+                (cfg.shutdown, cfg.shutdown_time, cfg.shutdown_charge),
+                (ShutdownWhen::Time, 7, 30)
+            );
+        }
     }
 
     #[test]
