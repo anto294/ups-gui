@@ -301,13 +301,19 @@ mod tests {
         assert_eq!(view.charge_text, "87 %");
         assert_eq!(view.source, "u@nas");
         // The upsmon of this computer, for a UPS of another one: not to be changed from here.
-        assert_eq!((view.shutdown.as_str(), view.by_nut), ("Active", None));
+        assert_eq!(
+            (view.shutdown.as_str(), view.by_nut),
+            ("When the battery is almost empty", None)
+        );
         assert_eq!(
             view.rows,
             [
                 ("Estimated runtime".to_string(), "≈ 10 min".to_string()),
                 ("Input voltage".to_string(), "229.4 V".to_string()),
-                ("Automatic shutdown".to_string(), "Active".to_string())
+                (
+                    "Automatic shutdown".to_string(),
+                    "When the battery is almost empty".to_string()
+                )
             ]
         );
         assert_eq!(view.warning, "");
