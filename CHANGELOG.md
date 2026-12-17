@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- `ups-gui --upsmon-setup`, with `shutdown = "fsd"` in the settings, has `upsmon` go by what the UPS says of its battery. It took the charge of the settings, which was not the choice made.
 - The window says that the computer shuts down when the battery is almost empty, where that is what NUT goes by. It said only "Active".
 
 ## [0.1.1] - 2026-12-17
