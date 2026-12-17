@@ -398,7 +398,7 @@ impl Readiness {
             _ if self.upsmon => match NutLimit::of(data) {
                 NutLimit::Charge(percent) => tf("shutdown.on_charge", &[&percent]),
                 NutLimit::Runtime(secs) => tf("shutdown.on_runtime", &[&nut::duration_text(secs)]),
-                NutLimit::Low => t("shutdown.on").to_string(),
+                NutLimit::Low => t("shutdown.on_low").to_string(),
             },
             _ => t("shutdown.off").to_string(),
         }
@@ -731,7 +731,7 @@ mod tests {
             ..Readiness::default()
         };
         let mut given = UpsData::default();
-        assert_eq!(upsmon.text(&Config::default(), &given), "Active");
+        assert_eq!(upsmon.text(&Config::default(), &given), "When the battery is almost empty");
         given
             .vars
             .insert("driver.parameter.override.battery.charge.low".into(), "50".into());

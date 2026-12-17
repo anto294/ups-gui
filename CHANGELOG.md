@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- The window says that the computer shuts down when the battery is almost empty, where that is what NUT goes by. It said only "Active".
+
 ## [0.1.1] - 2026-12-17
 
 Who chose to leave the computer on, in a guided setup run again with 0.1.0, should run it once more after the update: NUT may still shut the computer down.
