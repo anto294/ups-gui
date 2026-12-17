@@ -176,7 +176,7 @@ ups-gui then finds it by itself, and [`--upsmon-setup`](#shutdown-with-no-one-lo
 
 ### Shutdown in a blackout
 
-`upsmon` is the right tool for it: it runs as a service, with no one logged in, and it can have the UPS cut its output once every computer is off. Where it is set up, leave `shutdown` at `never`. ups-gui does it for a computer that has no `upsmon`, such as a desktop that is the client of a NAS:
+`upsmon` is the right tool for it: it runs as a service, with no one logged in, and it can have the UPS cut its output once every computer is off. Where it is set up, leave `shutdown` at `never`: the settings then say that NUT does it, and at which limit. The easy interface shows that limit alone, with a button that asks the question of the guided setup again; it needs the UPS plugged in by USB. ups-gui does it for a computer that has no `upsmon`, such as a desktop that is the client of a NAS:
 
 - `charge`: on battery, when the charge is down to `shutdown_charge`.
 - `runtime`: on battery, when the runtime left is down to `shutdown_runtime` minutes.

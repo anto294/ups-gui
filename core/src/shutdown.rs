@@ -8,6 +8,7 @@ use std::process::Command;
 use crate::config::{self, Config, ShutdownAction, ShutdownWhen};
 use crate::i18n::{t, tf};
 use crate::nut::{self, UpsData};
+use crate::usb;
 
 /// Seconds of a server gone silent, its battery almost empty at the last reading, after which the
 /// order is taken as given: the server went off before its word came through.
@@ -269,6 +270,76 @@ pub struct Readiness {
 }
 
 // ---------------------------
+//   NutLimit
+// ---------------------------
+/// When upsmon, the part of NUT that does it, shuts this computer down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NutLimit {
+    /// When the UPS says the battery is almost empty.
+    Low,
+    /// At a charge of the battery, in percent.
+    Charge(u8),
+    /// At a runtime left, in seconds.
+    Runtime(u64),
+}
+
+// ---------------------------
+//   NutLimit impl
+// ---------------------------
+impl NutLimit {
+    /// The limit the driver of a UPS was given, which is when upsmon acts.
+    pub fn of(data: &UpsData) -> Self {
+        let limit = |name: &str| data.number(&format!("driver.parameter.override.battery.{name}.low"));
+        match (limit("charge"), limit("runtime")) {
+            (Some(percent), _) => Self::Charge(percent.round().clamp(0.0, 100.0) as u8),
+            (_, Some(secs)) => Self::Runtime(secs.max(0.0) as u64),
+            _ => Self::Low,
+        }
+    }
+
+    /// The charge, when that is what it goes by.
+    pub fn charge(self) -> Option<u8> {
+        match self {
+            Self::Charge(percent) => Some(percent),
+            Self::Low | Self::Runtime(_) => None,
+        }
+    }
+
+    /// When it is, as it goes on from "NUT does it".
+    fn words(self) -> String {
+        match self {
+            Self::Low => t("settings.nut_low").to_string(),
+            Self::Charge(percent) => tf("settings.nut_charge", &[&percent]),
+            Self::Runtime(secs) => tf("settings.nut_runtime", &[&nut::duration_text(secs)]),
+        }
+    }
+}
+
+/// Whether upsmon shuts down this computer, the one the UPS of those settings is plugged into.
+pub fn by_nut(cfg: &Config) -> bool {
+    cfg.is_local() && nut::upsmon_running()
+}
+
+/// Whether the guided setup can ask again when to shut this computer down: its UPS is here, by USB.
+pub fn can_ask(cfg: &Config) -> bool {
+    cfg.is_local() && !usb::connected().is_empty()
+}
+
+/// That NUT does the shutdown, for the place of "Never" in the settings; the limit is None until
+/// a reading tells it.
+pub fn nut_does_it(limit: Option<NutLimit>) -> String {
+    limit.map_or_else(
+        || t("settings.shutdown_nut").to_string(),
+        |limit| tf("settings.shutdown_nut_at", &[&limit.words()]),
+    )
+}
+
+/// The same beside a shutdown ups-gui does: both are at work.
+pub fn nut_does_it_too(limit: Option<NutLimit>) -> String {
+    tf("settings.shutdown_nut_too", &[&nut_does_it(limit)])
+}
+
+// ---------------------------
 //   Allowed
 // ---------------------------
 /// What the system lets this session do with no password; None when it does not say.
@@ -324,15 +395,11 @@ impl Readiness {
                 tf("shutdown.on_time", &[&nut::duration_text(u64::from(cfg.shutdown_time) * 60)])
             }
             ShutdownWhen::Fsd if self.icon => t("shutdown.on_fsd").to_string(),
-            _ if self.upsmon => {
-                // The limit upsmon goes by, where the driver was given one.
-                let limit = |name: &str| data.number(&format!("driver.parameter.override.battery.{name}.low"));
-                match (limit("charge"), limit("runtime")) {
-                    (Some(percent), _) => tf("shutdown.on_charge", &[&percent]),
-                    (_, Some(secs)) => tf("shutdown.on_runtime", &[&nut::duration_text(secs.max(0.0) as u64)]),
-                    _ => t("shutdown.on").to_string(),
-                }
-            }
+            _ if self.upsmon => match NutLimit::of(data) {
+                NutLimit::Charge(percent) => tf("shutdown.on_charge", &[&percent]),
+                NutLimit::Runtime(secs) => tf("shutdown.on_runtime", &[&nut::duration_text(secs)]),
+                NutLimit::Low => t("shutdown.on").to_string(),
+            },
             _ => t("shutdown.off").to_string(),
         }
     }
@@ -670,5 +737,26 @@ mod tests {
             .insert("driver.parameter.override.battery.charge.low".into(), "50".into());
         assert_eq!(upsmon.text(&Config::default(), &given), "At 50 % of charge");
         assert_eq!(upsmon.warning(&charge, &full), "");
+    }
+
+    #[test]
+    fn the_settings_say_that_nut_does_it_and_when() {
+        let given = |name: &str, value: &str| {
+            let mut data = UpsData::default();
+            data.vars
+                .insert(format!("driver.parameter.override.battery.{name}.low"), value.into());
+            NutLimit::of(&data)
+        };
+        assert_eq!(NutLimit::of(&UpsData::default()), NutLimit::Low);
+        assert_eq!(given("charge", "20").charge(), Some(20));
+        assert_eq!(given("runtime", "300").charge(), None);
+        assert_eq!(nut_does_it(Some(given("charge", "20"))), "NUT does it at 20 %");
+        assert_eq!(nut_does_it(Some(given("runtime", "300"))), "NUT does it with 5 min left");
+        assert_eq!(
+            nut_does_it(Some(NutLimit::Low)),
+            "NUT does it when the battery is almost empty"
+        );
+        assert_eq!(nut_does_it(None), "NUT does it");
+        assert!(nut_does_it_too(Some(NutLimit::Charge(20))).starts_with("NUT does it at 20 % too"));
     }
 }

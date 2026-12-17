@@ -16,8 +16,9 @@ use gtk::{gio, glib};
 use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen, APP_ID, LOCAL_HOST};
 use ups_gui_core::i18n::{spoken, t, tf};
 use ups_gui_core::launch::{self, Requests};
-use ups_gui_core::nut::{self, Level};
+use ups_gui_core::nut::Level;
 use ups_gui_core::samples::{self, Chart, Measure};
+use ups_gui_core::shutdown::{self, NutLimit};
 use ups_gui_core::upsmon;
 use ups_gui_core::view::{self, View};
 use ups_gui_core::{db, AUTHOR, COPYRIGHT, HOMEPAGE, VERSION};
@@ -1058,20 +1059,7 @@ impl Ui {
             }
             // Asked for again, the one that is open stays where it is.
             "setup" if self.pages.visible_page().and_then(|page| page.tag()).as_deref() != Some(page) => {
-                // The preferences, which it can be opened from, would stay over it.
-                if let Some(dialog) = self.window.visible_dialog() {
-                    dialog.close();
-                }
-                self.pages.pop_to_tag("overview");
-                let wizard = Wizard::new(self);
-                self.pages.push(&wizard.page);
-                let ui = Rc::downgrade(self);
-                wizard.page.connect_hidden(move |_| {
-                    if let Some(ui) = ui.upgrade() {
-                        ui.wizard.replace(None);
-                    }
-                });
-                self.wizard.replace(Some(wizard));
+                self.open_setup();
             }
             "report" if self.pages.visible_page().and_then(|page| page.tag()).as_deref() != Some(page) => {
                 self.pages.pop_to_tag("overview");
@@ -1082,6 +1070,47 @@ impl Ui {
             "about" if self.window.visible_dialog().is_none() => about().present(Some(&self.window)),
             _ => {}
         }
+    }
+}
+
+// ---------------------------
+//   Ui: the guided setup
+// ---------------------------
+impl Ui {
+    /// Opens the guided setup over the overview.
+    fn open_setup(self: &Rc<Self>) -> Rc<Wizard> {
+        // The preferences, which it can be opened from, would stay over it.
+        if let Some(dialog) = self.window.visible_dialog() {
+            dialog.close();
+        }
+        self.pages.pop_to_tag("overview");
+        let wizard = Wizard::new(self);
+        self.pages.push(&wizard.page);
+        let ui = Rc::downgrade(self);
+        wizard.page.connect_hidden(move |_| {
+            if let Some(ui) = ui.upgrade() {
+                ui.wizard.replace(None);
+            }
+        });
+        self.wizard.replace(Some(Rc::clone(&wizard)));
+        wizard
+    }
+
+    /// A button that opens it at its question on the shutdown.
+    fn change_shutdown(self: &Rc<Self>) -> gtk::Button {
+        let button = gtk::Button::builder()
+            .label(t("settings.shutdown_change"))
+            .valign(gtk::Align::Center)
+            .build();
+        describe(&button, t("settings.shutdown_change_note"));
+        let ui = Rc::clone(self);
+        button.connect_clicked(move |_| ui.open_setup().ask_shutdown());
+        button
+    }
+
+    /// When NUT shuts this computer down, by the last reading; None when it does not.
+    pub fn by_nut(&self) -> Option<NutLimit> {
+        self.last.borrow().as_ref().and_then(|view| view.by_nut)
     }
 }
 
@@ -1404,14 +1433,39 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     page.add(&model_group);
     advanced_only.push(model_group.clone().upcast());
 
-    // When this computer shuts down in a blackout.
+    // When this computer shuts down in a blackout. The easy interface says it, and leaves the choice
+    // to the question of the guided setup, where that can be asked.
+    let by_nut = shutdown::by_nut(&saved);
+    let can_ask = shutdown::can_ask(&saved);
+    let now = ui
+        .last
+        .borrow()
+        .as_ref()
+        .map(|view| view.shutdown.clone())
+        .unwrap_or_default();
+    let asks = can_ask && !now.is_empty();
+    let easy_row = adw::ActionRow::builder().title(t("shutdown.label")).subtitle(&now).build();
+    easy_row.add_suffix(&ui.change_shutdown());
+    let easy_group = adw::PreferencesGroup::new();
+    easy_group.add(&easy_row);
+    easy_group.set_visible(asks && !saved.advanced);
+    client
+        .bind_property("active", &easy_group, "sensitive")
+        .invert_boolean()
+        .sync_create()
+        .build();
+    page.add(&easy_group);
+    let nut_choice = shutdown::nut_does_it(ui.by_nut());
     let shutdown_texts = ShutdownWhen::ALL.map(|when| match when {
+        ShutdownWhen::Never if by_nut => nut_choice.as_str(),
         ShutdownWhen::Never => t("settings.shutdown_never"),
         ShutdownWhen::Charge => t("settings.shutdown_charge"),
         ShutdownWhen::Runtime => t("settings.shutdown_runtime"),
         ShutdownWhen::Time => t("settings.shutdown_time"),
         ShutdownWhen::Fsd => t("settings.shutdown_fsd"),
     });
+    let change_row = adw::ActionRow::builder().title(t("settings.shutdown_change_note")).build();
+    change_row.add_suffix(&ui.change_shutdown());
     let shutdown = combo(
         t("settings.shutdown"),
         &shutdown_texts,
@@ -1456,8 +1510,9 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     let show_limits = {
         let (charge, runtime) = (shutdown_charge.clone(), shutdown_runtime.clone());
         let (time, action) = (shutdown_time.clone(), shutdown_action.clone());
-        let trial = try_row.clone();
+        let (trial, ask_again) = (try_row.clone(), change_row.clone());
         move |when: ShutdownWhen| {
+            ask_again.set_visible(when == ShutdownWhen::Never && by_nut && can_ask);
             charge.set_visible(when == ShutdownWhen::Charge);
             runtime.set_visible(when == ShutdownWhen::Runtime);
             time.set_visible(when == ShutdownWhen::Time);
@@ -1467,32 +1522,33 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     };
     show_limits(saved.shutdown);
     let shutdown_group = adw::PreferencesGroup::new();
-    let by_nut = saved.is_local() && nut::upsmon_running();
-    // What the choice means, and the way to turn off: of none, only that upsmon does it.
+    // What the choice means, and the way to turn off: of none, only how NUT does it.
     let describe = {
         let group = shutdown_group.clone();
+        let too = by_nut.then(|| shutdown::nut_does_it_too(ui.by_nut()));
         move |when: ShutdownWhen, action: ShutdownAction| {
             let note = match when {
                 ShutdownWhen::Never => return group.set_description(by_nut.then(|| t("settings.shutdown_by_nut"))),
                 ShutdownWhen::Fsd => t("settings.shutdown_fsd_note"),
                 ShutdownWhen::Charge | ShutdownWhen::Runtime | ShutdownWhen::Time => t("settings.shutdown_limit_note"),
             };
-            match action {
-                ShutdownAction::PowerOff => group.set_description(Some(note)),
-                ShutdownAction::Hibernate => {
-                    group.set_description(Some(&format!("{note}\n\n{}", t("settings.shutdown_hibernate_note"))));
-                }
-            }
+            let hibernate = (action == ShutdownAction::Hibernate).then(|| t("settings.shutdown_hibernate_note"));
+            let notes: Vec<&str> = too.as_deref().into_iter().chain([note]).chain(hibernate).collect();
+            group.set_description(Some(&notes.join("\n\n")));
         }
     };
     describe(saved.shutdown, saved.shutdown_action);
     shutdown_group.add(&shutdown);
+    shutdown_group.add(&change_row);
     shutdown_group.add(&shutdown_charge);
     shutdown_group.add(&shutdown_runtime);
     shutdown_group.add(&shutdown_time);
     shutdown_group.add(&shutdown_action);
     shutdown_group.add(&try_row);
     page.add(&shutdown_group);
+    if asks {
+        advanced_only.push(shutdown_group.clone().upcast());
+    }
     let service = upsmon_group();
     // The command is for the NUT of this computer.
     client
@@ -1555,6 +1611,7 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
         for widget in &advanced_only {
             widget.set_visible(advanced);
         }
+        easy_group.set_visible(asks && !advanced);
         change(&|cfg| cfg.advanced = advanced);
     });
 

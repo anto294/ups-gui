@@ -29,10 +29,11 @@ use cxx_qt_lib::{QList, QString, QStringList};
 use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen};
 use ups_gui_core::i18n::{self, t, tf};
 use ups_gui_core::launch::{self, Requests};
-use ups_gui_core::nut::{self, Level};
+use ups_gui_core::nut::Level;
 use ups_gui_core::report;
 use ups_gui_core::samples::{self, Measure};
 use ups_gui_core::setup::{self, Outcome, Plan, Proof};
+use ups_gui_core::shutdown::{self, NutLimit};
 use ups_gui_core::upsmon;
 use ups_gui_core::usb::{self, Device};
 use ups_gui_core::view::{self, View};
@@ -100,6 +101,8 @@ pub mod qobject {
         // The model in the models table, and whether any value shown was not reported by the UPS.
         #[qproperty(QString, database)]
         #[qproperty(bool, estimated)]
+        // Whether this computer shuts down by itself, and when, in a few words.
+        #[qproperty(QString, shutdown)]
         // "name@host", and when it was read, in milliseconds since 1970.
         #[qproperty(QString, source)]
         #[qproperty(f64, updated)]
@@ -127,8 +130,10 @@ pub mod qobject {
 
         /// A saved setting as text: host, port, ups, interval, notify, warn_runtime, shutdown,
         /// shutdown_charge, shutdown_runtime, shutdown_time, shutdown_action, icon, model, advanced,
-        /// autostart; also local, by_nut (whether upsmon does the shutdown), first_start,
-        /// upsmon_command, and the ends of the ranges of the numbers.
+        /// autostart; also local, by_nut (whether NUT does the shutdown), nut_choice and nut_too
+        /// (that it does, alone or beside ups-gui, in words), can_ask (whether the guided setup can
+        /// ask again when to shut down), first_start, upsmon_command, and the ends of the ranges
+        /// of the numbers.
         #[qinvokable]
         fn setting(self: &Monitor, name: &QString) -> QString;
 
@@ -275,6 +280,7 @@ pub struct MonitorRust {
     vars: QStringList,
     database: QString,
     estimated: bool,
+    shutdown: QString,
     source: QString,
     updated: f64,
     available: QStringList,
@@ -292,6 +298,8 @@ pub struct MonitorRust {
     devices: Vec<Device>,
     /// Where the trial at the end of the setup is, and the charge this computer shuts down at.
     trial: (Proof, Option<u8>),
+    /// When NUT shuts this computer down; None when it does not, or until a reading tells.
+    by_nut: Option<NutLimit>,
     /// The settings on disk.
     saved: Config,
     /// Sends saved settings to the reading thread.
@@ -403,6 +411,8 @@ impl qobject::Monitor {
         self.as_mut().set_vars(list(view.vars.iter().map(|(_, value)| value)));
         self.as_mut().set_database(QString::from(&view.database));
         self.as_mut().set_estimated(view.estimated);
+        self.as_mut().rust_mut().by_nut = view.by_nut;
+        self.as_mut().set_shutdown(QString::from(&view.shutdown));
         self.as_mut().set_source(QString::from(&view.source));
         self.as_mut().set_updated(now_ms());
         if let Some(available) = &view.available {
@@ -453,7 +463,10 @@ impl qobject::Monitor {
             "autostart" => config::autostart_enabled().to_string(),
             "upsmon_command" => upsmon::COMMAND.to_string(),
             "local" => saved.is_local().to_string(),
-            "by_nut" => (saved.is_local() && nut::upsmon_running()).to_string(),
+            "by_nut" => shutdown::by_nut(saved).to_string(),
+            "nut_choice" => shutdown::nut_does_it(self.rust().by_nut),
+            "nut_too" => shutdown::nut_does_it_too(self.rust().by_nut),
+            "can_ask" => shutdown::can_ask(saved).to_string(),
             "first_start" => config::first_start().to_string(),
             "advanced" => saved.advanced.to_string(),
             _ => String::new(),
@@ -617,7 +630,7 @@ impl qobject::Monitor {
 
     /// The charge to offer for shutting down.
     fn usual_charge(&self, at: i32) -> i32 {
-        i32::from(setup::usual_charge(self.device(at)))
+        i32::from(setup::offered_charge(self.device(at), self.rust().by_nut))
     }
 
     /// Whether the charge of a UPS is a guess.

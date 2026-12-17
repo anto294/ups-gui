@@ -11,6 +11,7 @@ use std::process::{Command, Stdio};
 use crate::config::{Config, ShutdownWhen, LOCAL_HOST, SHUTDOWN_CHARGES};
 use crate::i18n::{self, t, tf};
 use crate::nut::{self, Cause, Level};
+use crate::shutdown::NutLimit;
 use crate::usb::Device;
 use crate::{guide, launch};
 
@@ -128,9 +129,12 @@ pub fn speak(words: &[String]) -> &[String] {
     }
 }
 
-/// The charge to offer for a UPS: higher where the charge is a guess.
-pub fn usual_charge(device: Option<&Device>) -> u8 {
-    if device.is_some_and(Device::guesses_charge) {
+/// The charge to offer for a UPS: the one NUT goes by already or, at the first setup, the usual
+/// one, higher where the charge is a guess.
+pub fn offered_charge(device: Option<&Device>, now: Option<NutLimit>) -> u8 {
+    if let (Some(_), Some(charge)) = (device, now.and_then(NutLimit::charge)) {
+        charge.clamp(SHUTDOWN_CHARGES.0, SHUTDOWN_CHARGES.1)
+    } else if device.is_some_and(Device::guesses_charge) {
         GUESSED_CHARGE
     } else {
         USUAL_CHARGE
@@ -403,9 +407,14 @@ mod tests {
         let lines = plan(None).lines_for(true, "/etc/ups");
         assert_eq!(lines.len(), 3);
         assert!(lines[2].contains("not shut"));
-        assert_eq!(usual_charge(Some(&plan(None).device)), 50);
-        assert_eq!(usual_charge(Device::of("051d:0002").as_ref()), 30);
-        assert_eq!(usual_charge(None), 30);
+        let device = plan(None).device;
+        assert_eq!(offered_charge(Some(&device), None), 50);
+        assert_eq!(offered_charge(Device::of("051d:0002").as_ref(), None), 30);
+        assert_eq!(offered_charge(None, None), 30);
+        // Run again, it starts from what is there; another computer has its own.
+        assert_eq!(offered_charge(Some(&device), Some(NutLimit::Charge(20))), 20);
+        assert_eq!(offered_charge(Some(&device), Some(NutLimit::Low)), 50);
+        assert_eq!(offered_charge(None, Some(NutLimit::Charge(20))), 30);
     }
 
     #[test]
