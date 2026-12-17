@@ -145,6 +145,7 @@ The window asks where the UPS is plugged in and when to shut down, and lists wha
 
 ```sh
 sudo ups-gui --setup-nut 0665:5161 charge=30    # the USB ids of the UPS, as lsusb shows them
+sudo ups-gui --setup-nut 0665:5161 low          # the same, at the word of the UPS and not at a charge
 ```
 
 It:
@@ -152,9 +153,11 @@ It:
 1. installs NUT, where it is missing, with the program of the distribution;
 2. adds the UPS to `ups.conf`, unless it is there already, and sets the mode in `nut.conf`. Each file it changes is kept beside itself as it was before, named `*.before-ups-gui`;
 3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were;
-4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in). Without one it stops `upsmon` where ups-gui had set it up, and leaves one set up by hand as it is.
+4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in); with `low`, when the UPS says its battery is almost empty. With neither it stops `upsmon` where ups-gui had set it up, and leaves one set up by hand as it is.
 
 With a time on battery chosen in place of a charge, it is ups-gui that shuts the computer down after it, while its icon runs: NUT has no such limit. `upsmon` is set up all the same, at the charge shown, for when no one is logged in or the battery gets there first.
+
+"When the UPS says the battery is almost empty" is the `LB` flag of the UPS, at which `upsmon` gives its order (`FSD`) and shuts down. It does not depend on a charge that may be a guess, but how long is left then is up to the UPS, and some raise it late or never: let the battery run down once, with the work saved, before trusting it.
 
 For a UPS plugged into another computer, or into a NAS such as those of Synology and QNAP, it asks only for the address, changes nothing there, and has ups-gui do the shutdown: `upsmon` would need a password of that server.
 

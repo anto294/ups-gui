@@ -26,7 +26,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QList, QString, QStringList};
-use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen};
+use ups_gui_core::config::{self, Config, IconStyle, ShutdownAction, ShutdownWhen, SHUTDOWN_CHARGES, SHUTDOWN_TIMES};
 use ups_gui_core::i18n::{self, t, tf};
 use ups_gui_core::launch::{self, Requests};
 use ups_gui_core::nut::Level;
@@ -183,7 +183,7 @@ pub mod qobject {
         fn find_ups(self: Pin<&mut Monitor>);
 
         /// When to offer to shut down, with the UPS found at that place, or -1 for one of another
-        /// computer: "charge", "time" or "never", then the charge in percent and the time in
+        /// computer: "charge", "time", "low" or "never", then the charge in percent and the time in
         /// minutes. It may be never only for who asks for the question again.
         #[qinvokable]
         fn offered(self: &Monitor, at: i32, again: bool) -> QStringList;
@@ -193,22 +193,23 @@ pub mod qobject {
         #[cxx_name = "guessesCharge"]
         fn guesses_charge(self: &Monitor, at: i32) -> bool;
 
-        /// What the setup is going to do for the UPS found at that place, with the charge to shut
-        /// down at, or 0 not to, and the minutes on battery to do it after, or 0: the steps in plain words, and last the command that does the same.
+        /// What the setup is going to do for the UPS found at that place, with when to shut down as
+        /// `offered` gives it, the charge and the minutes: the steps in plain words, and last the
+        /// command that does the same.
         #[qinvokable]
         #[cxx_name = "setupPlan"]
-        fn setup_plan(self: &Monitor, at: i32, charge: i32, minutes: i32) -> QStringList;
+        fn setup_plan(self: &Monitor, at: i32, when: &QString, charge: i32, minutes: i32) -> QStringList;
 
-        /// Sets NUT up for the UPS found at that place, with the charge and the minutes as above.
+        /// Sets NUT up for the UPS found at that place, with when to shut down as above.
         #[qinvokable]
         #[cxx_name = "startSetup"]
-        fn start_setup(self: Pin<&mut Monitor>, at: i32, charge: i32, minutes: i32);
+        fn start_setup(self: Pin<&mut Monitor>, at: i32, when: &QString, charge: i32, minutes: i32);
 
         /// Looks for a UPS on the NUT server of another computer and, when there is one, saves
-        /// the settings for it, with the charge and the minutes as above.
+        /// the settings for it, with when to shut down as above.
         #[qinvokable]
         #[cxx_name = "joinServer"]
-        fn join_server(self: Pin<&mut Monitor>, host: &QString, charge: i32, minutes: i32);
+        fn join_server(self: Pin<&mut Monitor>, host: &QString, when: &QString, charge: i32, minutes: i32);
 
         /// Takes the guided setup back to its start.
         #[qinvokable]
@@ -631,10 +632,9 @@ impl qobject::Monitor {
     /// When to offer to shut down: the choice, the charge and the time.
     fn offered(&self, at: i32, again: bool) -> QStringList {
         let saved = &self.rust().saved;
-        let offer = |again| When::offered(saved, self.device(at), self.rust().by_nut, again);
-        let when = offer(again);
-        // Left on, the charge is still there to be chosen.
-        let charge = when.charge().or(offer(false).charge()).unwrap_or_default();
+        let (device, now) = (self.device(at), self.rust().by_nut);
+        let when = When::offered(saved, device, now, again);
+        let charge = When::offered_charge(saved, device, now);
         list(&[when.name().to_string(), charge.to_string(), saved.shutdown_time.to_string()])
     }
 
@@ -644,10 +644,10 @@ impl qobject::Monitor {
     }
 
     /// The plan for a UPS and a choice; None when the UPS is no longer there.
-    fn plan(&self, at: i32, charge: i32, minutes: i32) -> Option<Plan> {
+    fn plan(&self, at: i32, when: When) -> Option<Plan> {
         Some(Plan {
             device: self.device(at)?.clone(),
-            when: when(charge, minutes),
+            when,
         })
     }
 
@@ -658,17 +658,20 @@ impl qobject::Monitor {
     }
 
     /// What the setup is going to do, and the command that does the same.
-    fn setup_plan(&self, at: i32, charge: i32, minutes: i32) -> QStringList {
-        self.plan(at, charge, minutes).map_or_else(QStringList::default, |plan| {
-            let mut lines = plan.lines();
-            lines.push(plan.command());
-            list(&lines)
-        })
+    fn setup_plan(&self, at: i32, when: &QString, charge: i32, minutes: i32) -> QStringList {
+        self.plan(at, choice(when, charge, minutes))
+            .map_or_else(QStringList::default, |plan| {
+                let mut lines = plan.lines();
+                lines.push(plan.command());
+                list(&lines)
+            })
     }
 
     /// Sets NUT up, on a thread of its own: it takes a minute or more.
-    fn start_setup(mut self: Pin<&mut Self>, at: i32, charge: i32, minutes: i32) {
-        let Some(plan) = self.plan(at, charge, minutes) else { return };
+    fn start_setup(mut self: Pin<&mut Self>, at: i32, when: &QString, charge: i32, minutes: i32) {
+        let Some(plan) = self.plan(at, choice(when, charge, minutes)) else {
+            return;
+        };
         self.as_mut().set_setup_step(QString::from(t("setup.password")));
         self.as_mut().set_setup_phase(QString::from("working"));
         let qt_thread = self.qt_thread();
@@ -685,8 +688,8 @@ impl qobject::Monitor {
     }
 
     /// Looks for a UPS on another computer, on a thread of its own: the network may be slow.
-    fn join_server(mut self: Pin<&mut Self>, host: &QString, charge: i32, minutes: i32) {
-        let (host, when) = (host.to_string(), when(charge, minutes));
+    fn join_server(mut self: Pin<&mut Self>, host: &QString, when: &QString, charge: i32, minutes: i32) {
+        let (host, when) = (host.to_string(), choice(when, charge, minutes));
         self.as_mut().set_setup_step(QString::from(t("setup.looking")));
         self.as_mut().set_setup_phase(QString::from("working"));
         let qt_thread = self.qt_thread();
@@ -729,9 +732,11 @@ impl qobject::Monitor {
     }
 }
 
-/// When to shut down, as the interface gives it.
-fn when(charge: i32, minutes: i32) -> When {
-    When::of(u8::try_from(charge).ok(), u32::try_from(minutes).unwrap_or(0))
+/// When to shut down, as the interface gives it: its boxes keep the numbers in their range.
+fn choice(when: &QString, charge: i32, minutes: i32) -> When {
+    let charge = u8::try_from(charge).unwrap_or(SHUTDOWN_CHARGES.0);
+    let minutes = u32::try_from(minutes).unwrap_or(SHUTDOWN_TIMES.0);
+    When::named(&when.to_string(), charge, minutes).unwrap_or(When::Charge(charge))
 }
 
 // ---------------------------

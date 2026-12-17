@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- The guided setup can shut the computer down when the UPS says its battery is almost empty, which is when NUT gives its order (FSD), in place of a charge. How long is left then is up to the UPS, and some say it late or never: a charge stays the choice offered first.
+
 ### Changed
 
 - `ups-gui --upsmon-setup`, with `shutdown = "fsd"` in the settings, has `upsmon` go by what the UPS says of its battery. It took the charge of the settings, which was not the choice made.
