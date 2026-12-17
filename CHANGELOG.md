@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+
+Who chose to leave the computer on, in a guided setup run again with 0.1.0, should run it once more after the update: NUT may still shut the computer down.
+
 ### Added
 
 - The guided setup can shut the computer down after a time without power too, which is easier to tell than a charge, and surer where the UPS only estimates it. ups-gui counts the time, and NUT still shuts down at a charge if the battery gets there first or no one is logged in.

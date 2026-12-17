@@ -1,3 +1,11 @@
+ups-gui (0.1.1-1) unstable; urgency=medium
+
+  * Leaving the computer on in the guided setup stops the shutdown NUT does.
+  * The settings say when NUT shuts this computer down, and can change it.
+  * The guided setup can shut down after a time without power.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Thu, 17 Dec 2026 12:45:00 +0100
+
 ups-gui (0.1.0-1) unstable; urgency=medium
 
   * First release.
