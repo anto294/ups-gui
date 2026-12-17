@@ -679,6 +679,7 @@ impl Wizard {
         let mut problem = outcome.problem.clone();
         let mut works = !outcome.ups.is_empty();
         let partly = works && !problem.is_empty();
+        let limit = setup::charge_after(&cfg, when);
         if works {
             if partly {
                 problem = setup::partly_note(when, &problem);
@@ -704,7 +705,7 @@ impl Wizard {
         what.set_visible(!problem.is_empty());
         self.state.set_visible(false);
         self.trial.0.set_visible(false);
-        self.proof.set((Proof::default(), when.charge()));
+        self.proof.set((Proof::default(), limit));
         self.show(if works { Step::Ready } else { Step::Failed });
     }
 

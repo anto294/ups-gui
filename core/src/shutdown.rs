@@ -386,6 +386,10 @@ impl Readiness {
     /// Whether this computer turns off by itself, and when, in a few words.
     pub fn text(self, cfg: &Config, data: &UpsData) -> String {
         match cfg.shutdown {
+            // upsmon at the word of the UPS, and ups-gui as its net: the first that comes.
+            ShutdownWhen::Charge if self.icon && self.upsmon && cfg.is_local() && NutLimit::of(data) == NutLimit::Low => {
+                tf("shutdown.on_low_or_charge", &[&cfg.shutdown_charge])
+            }
             ShutdownWhen::Charge if self.icon => tf("shutdown.on_charge", &[&cfg.shutdown_charge]),
             ShutdownWhen::Runtime if self.icon => tf(
                 "shutdown.on_runtime",
@@ -731,12 +735,15 @@ mod tests {
             ..Readiness::default()
         };
         let mut given = UpsData::default();
+        let both = Readiness { upsmon: true, ..ready };
+        assert_eq!(both.text(&charge, &given), "When the battery is almost empty, or at 40 %");
         assert_eq!(upsmon.text(&Config::default(), &given), "When the battery is almost empty");
         given
             .vars
             .insert("driver.parameter.override.battery.charge.low".into(), "50".into());
         assert_eq!(upsmon.text(&Config::default(), &given), "At 50 % of charge");
         assert_eq!(upsmon.warning(&charge, &full), "");
+        assert_eq!(both.text(&charge, &given), "At 40 % of charge");
     }
 
     #[test]

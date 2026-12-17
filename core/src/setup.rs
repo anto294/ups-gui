@@ -46,6 +46,13 @@ const USUAL_CHARGE: u8 = 30;
 /// The one offered where the charge is guessed from the voltage, which falls fast at the end.
 const GUESSED_CHARGE: u8 = 50;
 
+/// The charge ups-gui shuts down at where the shutdown waits for the word of the UPS, in percent: the
+/// net for a word that comes late or never.
+const NET_CHARGE: u8 = 15;
+
+/// The same where the charge is guessed from the voltage.
+const GUESSED_NET_CHARGE: u8 = 25;
+
 /// How far above the charge the computer shuts down at the battery has to be for the trial.
 const TRIAL_MARGIN: u8 = 20;
 
@@ -60,7 +67,8 @@ pub enum When {
     /// After a time on battery, in minutes, which is for ups-gui to count: NUT has no such limit.
     /// At a charge NUT does it all the same, for when no one is logged in or the battery is short.
     Time(u32, u8),
-    /// When the UPS says its battery is almost empty, which is when NUT gives its order (FSD).
+    /// When the UPS says its battery is almost empty, which is when NUT gives its order (FSD). For a
+    /// UPS plugged in here ups-gui is the net: it shuts down at a low charge, should no word come.
     Low,
     /// Never: it is left on.
     Never,
@@ -122,15 +130,18 @@ impl When {
         }
     }
 
-    /// What is going to happen in a blackout, in plain words.
-    fn lines(self) -> Vec<String> {
+    /// What is going to happen in a blackout with that UPS, in plain words.
+    fn lines(self, device: &Device) -> Vec<String> {
         match self {
             Self::Charge(charge) => vec![tf("setup.will_shut_down", &[&charge])],
             Self::Time(minutes, charge) => vec![
                 tf("setup.will_shut_down_after", &[&nut::duration_text(u64::from(minutes) * 60)]),
                 tf("setup.will_shut_down_anyway", &[&charge]),
             ],
-            Self::Low => vec![t("setup.will_shut_down_low").to_string()],
+            Self::Low => vec![
+                t("setup.will_shut_down_low").to_string(),
+                tf("setup.will_shut_down_net", &[&net_charge(device)]),
+            ],
             Self::Never => vec![t("setup.will_not_shut_down").to_string()],
         }
     }
@@ -202,7 +213,7 @@ impl Plan {
             .then(|| t("setup.will_install").to_string())
             .into_iter()
             .chain([tf("setup.will_write", &[&conf]), t("setup.will_start").to_string()])
-            .chain(self.when.lines())
+            .chain(self.when.lines(&self.device))
             .collect()
     }
 }
@@ -225,6 +236,15 @@ fn usual_charge(device: Option<&Device>) -> u8 {
         GUESSED_CHARGE
     } else {
         USUAL_CHARGE
+    }
+}
+
+/// The charge of the net for a UPS: higher where the charge is a guess, which falls fast at the end.
+fn net_charge(device: &Device) -> u8 {
+    if device.guesses_charge() {
+        GUESSED_NET_CHARGE
+    } else {
+        NET_CHARGE
     }
 }
 
@@ -350,22 +370,35 @@ fn with_limits(cfg: &Config, when: When) -> Config {
 }
 
 /// The settings once NUT is set up here. upsmon shuts the computer down, and ups-gui does not do it a
-/// second time; ups-gui counts the time, when that is the choice. Where upsmon did not start, ups-gui
-/// does it in its place, at the charge: with no upsmon no order comes, and an almost empty battery
-/// is not waited past in any case.
+/// second time; ups-gui counts the time, when that is the choice, and is the net under the word of the
+/// UPS. Where upsmon did not start, ups-gui does it in its place, at the charge: with no upsmon no
+/// order comes, and an almost empty battery is not waited past in any case.
 pub fn settings_here(cfg: &Config, plan: &Plan, outcome: &Outcome) -> Config {
+    let limits = with_limits(cfg, plan.when);
     Config {
         host: LOCAL_HOST.to_string(),
         port: UPSD_PORT,
         ups: outcome.ups.clone(),
         shutdown: match plan.when {
-            When::Charge(_) | When::Low if !outcome.problem.is_empty() => ShutdownWhen::Charge,
+            When::Charge(_) if !outcome.problem.is_empty() => ShutdownWhen::Charge,
+            When::Low => ShutdownWhen::Charge,
             When::Time(..) => ShutdownWhen::Time,
-            When::Charge(_) | When::Low | When::Never => ShutdownWhen::Never,
+            When::Charge(_) | When::Never => ShutdownWhen::Never,
         },
-        ..with_limits(cfg, plan.when)
+        shutdown_charge: match plan.when {
+            When::Low => net_charge(&plan.device),
+            _ => limits.shutdown_charge,
+        },
+        ..limits
     }
     .checked()
+}
+
+/// The charge this computer shuts down at once those settings are saved, for the trial at the end:
+/// that of the choice, or that of the net.
+pub fn charge_after(cfg: &Config, when: When) -> Option<u8> {
+    when.charge()
+        .or_else(|| (cfg.shutdown == ShutdownWhen::Charge).then_some(cfg.shutdown_charge))
 }
 
 /// What to say of a setup whose UPS works, and with NUT not doing what it was asked of the shutdown.
@@ -521,9 +554,14 @@ mod tests {
         let lines = plan(None).lines_for(true, "/etc/ups");
         assert_eq!(lines.len(), 3);
         assert!(lines[2].contains("not shut"));
-        let lines = When::Time(10, 30).lines();
+        let device = plan(None).device;
+        let lines = When::Time(10, 30).lines(&device);
         assert!(lines[0].contains("10 min") && lines[1].contains("30 %"), "{lines:?}");
-        assert!(When::Low.lines()[0].contains("almost empty (FSD)"));
+        let lines = When::Low.lines(&device);
+        assert!(
+            lines[0].contains("almost empty (FSD)") && lines[1].contains("25 %"),
+            "{lines:?}"
+        );
     }
 
     #[test]
@@ -553,6 +591,11 @@ mod tests {
         };
         assert_eq!(offered(&with(ShutdownWhen::Charge), Some(&device), None), When::Charge(40));
         assert_eq!(offered(&with(ShutdownWhen::Time), Some(&device), nut), When::Time(7, 20));
+        // The net does not hide the choice it is under.
+        assert_eq!(
+            offered(&with(ShutdownWhen::Charge), Some(&device), Some(NutLimit::Low)),
+            When::Low
+        );
         assert_eq!(offered(&with(ShutdownWhen::Fsd), None, nut), When::Low);
         assert_eq!(offered(&with(ShutdownWhen::Fsd), Some(&device), nut), When::Charge(20));
         // Off, for who opened it to change that.
@@ -643,7 +686,18 @@ mod tests {
         assert_eq!(settings_here(&before, &low, &outcome).shutdown, ShutdownWhen::Charge);
         assert!(partly_note(When::Low, "no service").contains("Until then ups-gui does it"));
         outcome.problem.clear();
-        assert_eq!(settings_here(&before, &low, &outcome).shutdown, ShutdownWhen::Never);
+        // The word may never come: ups-gui has a charge of its own, higher where it is a guess.
+        let net = |plan: &Plan| {
+            let cfg = settings_here(&before, plan, &Outcome::default());
+            (cfg.shutdown, cfg.shutdown_charge, charge_after(&cfg, plan.when))
+        };
+        assert_eq!(net(&low), (ShutdownWhen::Charge, 25, Some(25)));
+        let apc = Plan {
+            device: Device::of("051d:0002").unwrap(),
+            when: When::Low,
+        };
+        assert_eq!(net(&apc), (ShutdownWhen::Charge, 15, Some(15)));
+        assert_eq!(charge_after(&Config::default(), When::Never), None);
         assert_eq!(settings_there(&before, "nas", 3493, When::Low).shutdown, ShutdownWhen::Fsd);
 
         // ups-gui counts the time, wherever the UPS is, and NUT keeps the charge.

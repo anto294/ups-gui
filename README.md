@@ -159,7 +159,7 @@ It:
 
 With a time on battery chosen in place of a charge, it is ups-gui that shuts the computer down after it, while its icon runs: NUT has no such limit. `upsmon` is set up all the same, at the charge shown, for when no one is logged in or the battery gets there first.
 
-"When the UPS says the battery is almost empty" is the `LB` flag of the UPS, at which `upsmon` gives its order (`FSD`) and shuts down. It does not depend on a charge that may be a guess, but how long is left then is up to the UPS, and some raise it late or never: let the battery run down once, with the work saved, before trusting it.
+"When the UPS says the battery is almost empty" is the `LB` flag of the UPS, at which `upsmon` gives its order (`FSD`) and shuts down. It does not depend on a charge that may be a guess, but how long is left then is up to the UPS, and some raise it late or never. So ups-gui is a net under it: while its icon runs it shuts down at 15 %, or at 25 % where the charge is a guess, should the word not have come. With no one logged in there is no net: let the battery run down once, with the work saved, before trusting the flag.
 
 For a UPS plugged into another computer, or into a NAS such as those of Synology and QNAP, it asks only for the address, changes nothing there, and has ups-gui do the shutdown: `upsmon` would need a password of that server.
 

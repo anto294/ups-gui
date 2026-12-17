@@ -713,7 +713,7 @@ impl qobject::Monitor {
             (false, false) => ("partly", setup::partly_note(when, &outcome.problem)),
         };
         if phase != "failed" {
-            self.as_mut().show_proof(Proof::default(), when.charge());
+            self.as_mut().show_proof(Proof::default(), setup::charge_after(&cfg, when));
             if let Err(e) = self.as_mut().adopt(cfg, true) {
                 (phase, problem) = ("failed", e);
             }
