@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+Who had the guided setup leave the moment of the shutdown to the UPS (FSD), with 0.1.2 or 0.2.0, should run it once more after the update, for the net below.
+
+### Added
+
+- A net under the shutdown at the word of the UPS (FSD), which some UPSes say late or never: the guided setup has ups-gui shut the computer down at 15 % of charge, or at 25 % where the charge is a guess, if the word has not come by then. It works while the icon runs. The window says both.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
