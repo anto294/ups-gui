@@ -109,6 +109,8 @@ pub struct Wizard {
     at_charge: (gtk::CheckButton, adw::SpinRow),
     /// The choice of a time on battery to shut down after, and its minutes.
     after_time: (gtk::CheckButton, adw::SpinRow),
+    /// The choice to do it when the UPS says so.
+    at_low: gtk::CheckButton,
     /// The choice not to.
     stay_on: gtk::CheckButton,
     /// What is going to be done.
@@ -218,11 +220,18 @@ impl Wizard {
         let at_charge = choice_of(t("setup.at_charge"), (lowest.into(), highest.into()), 5.0, None);
         let after_time = choice_of(t("setup.after_time"), SHUTDOWN_TIMES, 1.0, Some(&at_charge.0));
         after_time.1.set_subtitle(t("settings.shutdown_minutes"));
+        let (low_row, at_low) = choice(t("setup.at_low"), t("setup.at_low_note"), false, Some(&at_charge.0));
         let (stay_row, stay_on) = choice(t("setup.stay_on"), t("setup.stay_on_note"), false, Some(&at_charge.0));
         let shutdown = column(&[
             heading(t("setup.shutdown")).upcast_ref(),
             paragraph(t("setup.shutdown_note")).upcast_ref(),
-            group(&[at_charge.1.upcast_ref(), after_time.1.upcast_ref(), stay_row.upcast_ref()]).upcast_ref(),
+            group(&[
+                at_charge.1.upcast_ref(),
+                after_time.1.upcast_ref(),
+                low_row.upcast_ref(),
+                stay_row.upcast_ref(),
+            ])
+            .upcast_ref(),
         ]);
 
         let lines = gtk::ListBox::builder()
@@ -322,6 +331,7 @@ impl Wizard {
             server,
             at_charge,
             after_time,
+            at_low,
             stay_on,
             lines,
             command: (command, by_hand),
@@ -468,6 +478,8 @@ impl Wizard {
         let charge = self.at_charge.1.value().round().clamp(f64::from(lowest), f64::from(highest)) as u8;
         if self.stay_on.is_active() {
             When::Never
+        } else if self.at_low.is_active() {
+            When::Low
         } else if self.after_time.0.is_active() {
             When::Time(self.after_time.1.value().round().max(1.0) as u32, charge)
         } else {
@@ -478,18 +490,18 @@ impl Wizard {
     /// Puts the choice offered for a UPS in the question on the shutdown.
     fn offer(&self, device: Option<&Device>) {
         let saved = self.ui.saved();
-        let offer = |again| When::offered(&saved, device, self.ui.by_nut(), again);
-        let when = offer(self.changing.get());
+        let now = self.ui.by_nut();
+        let when = When::offered(&saved, device, now, self.changing.get());
         let guessed = device.is_some_and(Device::guesses_charge);
         let (by_charge, level) = &self.at_charge;
         level.set_subtitle(if guessed { t("setup.level_guessed") } else { "%" });
-        // Left on, the charge is still there to be chosen. A number set makes its choice: the one
-        // offered is made last.
-        level.set_value(when.charge().or(offer(false).charge()).map_or(0.0, f64::from));
+        // A number set makes its choice: the one offered is made last.
+        level.set_value(f64::from(When::offered_charge(&saved, device, now)));
         self.after_time.1.set_value(f64::from(saved.shutdown_time));
         let chosen = match when {
             When::Charge(_) => by_charge,
             When::Time(..) => &self.after_time.0,
+            When::Low => &self.at_low,
             When::Never => &self.stay_on,
         };
         chosen.set_active(true);

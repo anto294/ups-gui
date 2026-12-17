@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use ups_gui_core::config::{Config, ShutdownWhen, LOCAL_HOST};
 use ups_gui_core::i18n::{t, tf};
 use ups_gui_core::nut::{self, Level};
-use ups_gui_core::setup::{self, Plan};
+use ups_gui_core::setup::{self, Plan, When};
 use ups_gui_core::upsmon;
 use ups_gui_core::usb::{self, Device};
 
@@ -124,13 +124,18 @@ fn carry_out(plan: &Plan) -> Result<(), String> {
     }
     say(&setup::name_line(&name));
 
-    match plan.when.charge() {
-        Some(charge) => {
-            say(t("setup.step_shutdown"));
-            shut_down_at(&name, charge)
-        }
-        None => leave_on(&files.read("upsmon.conf").ok().flatten().unwrap_or_default()),
-    }
+    let (shutdown, charge) = match plan.when {
+        When::Charge(charge) | When::Time(_, charge) => (ShutdownWhen::Charge, charge),
+        When::Low => (ShutdownWhen::Fsd, Config::default().shutdown_charge),
+        When::Never => return leave_on(&files.read("upsmon.conf").ok().flatten().unwrap_or_default()),
+    };
+    say(t("setup.step_shutdown"));
+    have_nut_shut_down(&Config {
+        ups: name,
+        shutdown,
+        shutdown_charge: charge,
+        ..Config::default()
+    })
 }
 
 // ---------------------------
@@ -230,15 +235,10 @@ fn answers(name: &str) -> bool {
     false
 }
 
-/// Has upsmon shut this computer down at a charge, with the script of `--upsmon-setup`.
-fn shut_down_at(name: &str, charge: u8) -> Result<(), String> {
-    let cfg = Config {
-        ups: name.to_string(),
-        shutdown: ShutdownWhen::Charge,
-        shutdown_charge: charge,
-        ..Config::default()
-    };
-    let script = upsmon::script(&cfg)?;
+/// Has upsmon shut this computer down at the limit of those settings, with the script of
+/// `--upsmon-setup`.
+fn have_nut_shut_down(cfg: &Config) -> Result<(), String> {
+    let script = upsmon::script(cfg)?;
     let mut shell = program("sh", &[])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

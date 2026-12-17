@@ -1167,12 +1167,10 @@ Kirigami.ApplicationWindow {
             property bool there: false
             // The place of the UPS among those found.
             property int chosen: 0
-            // When to shut down: "charge", "time" or "never".
+            // When to shut down: "charge", "time", "low" or "never".
             property string when: "charge"
-            readonly property int limit: when === "never" ? 0 : level.value
-            readonly property int minutes: when === "time" ? after.value : 0
             // The list of those found is named for these to follow it: what they ask for is in no property.
-            readonly property var plan: there || chosen >= monitor.found.length ? [] : monitor.setupPlan(chosen, limit, minutes)
+            readonly property var plan: there || chosen >= monitor.found.length ? [] : monitor.setupPlan(chosen, when, level.value, after.value)
             readonly property bool guessed: !there && chosen < monitor.found.length && monitor.guessesCharge(chosen)
 
             function forward() {
@@ -1188,11 +1186,11 @@ Kirigami.ApplicationWindow {
                     after.value = parseInt(offer[2]);
                     step = "shutdown";
                 } else if (there) {
-                    monitor.joinServer(server.text, limit, minutes);
+                    monitor.joinServer(server.text, when, level.value, after.value);
                 } else if (step === "shutdown") {
                     step = "review";
                 } else {
-                    monitor.startSetup(chosen, limit, minutes);
+                    monitor.startSetup(chosen, when, level.value, after.value);
                 }
             }
 
@@ -1427,6 +1425,13 @@ Kirigami.ApplicationWindow {
                     }
 
                     Choice {
+                        text: monitor.t("setup.at_low")
+                        note: monitor.t("setup.at_low_note")
+                        checked: setup.when === "low"
+                        onChosen: setup.when = "low"
+                    }
+
+                    Choice {
                         text: monitor.t("setup.stay_on")
                         note: monitor.t("setup.stay_on_note")
                         checked: setup.when === "never"
@@ -1488,7 +1493,7 @@ Kirigami.ApplicationWindow {
                         id: byHand
 
                         // Of a time on battery the command does a part only.
-                        visible: setup.minutes === 0
+                        visible: setup.when !== "time"
                         text: monitor.t("setup.by_hand")
                     }
 
