@@ -6,6 +6,7 @@
 //! the icon starts on request: none of the toolkits of a window is loaded here.
 
 mod icon;
+mod named;
 mod notify;
 mod power;
 mod saver;

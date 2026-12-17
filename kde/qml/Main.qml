@@ -1684,7 +1684,7 @@ Kirigami.ApplicationWindow {
             id: settings
 
             // The styles of the tray icon, as the settings file writes them and as they are shown.
-            readonly property var iconStyles: ["auto", "light", "dark", "contrast"]
+            readonly property var iconStyles: ["auto", "minimal", "light", "dark", "contrast"]
             // When this computer shuts down in a blackout, in the order the list shows them.
             readonly property var shutdowns: ["never", "charge", "runtime", "time", "fsd"]
             readonly property string shutdownChoice: shutdowns[shutdown.currentIndex] ?? "never"
@@ -2167,10 +2167,9 @@ Kirigami.ApplicationWindow {
                         Kirigami.FormData.label: monitor.t("settings.icon") + ":"
                         Accessible.name: monitor.t("settings.icon")
                         Accessible.description: displayText
-                        visible: settings.advanced
                         Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
-                        model: [monitor.t("settings.icon_auto"), monitor.t("settings.icon_light"), monitor.t("settings.icon_dark"), monitor.t("settings.icon_contrast")]
+                        model: [monitor.t("settings.icon_auto"), monitor.t("settings.icon_minimal"), monitor.t("settings.icon_light"), monitor.t("settings.icon_dark"), monitor.t("settings.icon_contrast")]
                         Component.onCompleted: currentIndex = Math.max(0, settings.iconStyles.indexOf(monitor.setting("icon")))
                     }
 

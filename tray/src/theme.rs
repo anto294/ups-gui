@@ -11,7 +11,7 @@ use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::{OwnedValue, Value};
 
 use crate::config::IconStyle;
-use crate::icon::Style;
+use crate::icon::{Look, Style};
 
 /// The portal: its name on the bus, its object and the interface of the settings.
 const PORTAL: (&str, &str, &str) = (
@@ -49,13 +49,18 @@ impl Scheme {
         Self { number }
     }
 
-    /// The style to draw: the one chosen, or the one that suits the theme of the moment.
-    pub fn style(&self, wanted: IconStyle) -> Style {
-        match wanted {
+    /// The look to draw: the one chosen, with an outline that suits the theme of the moment when it
+    /// is not fixed.
+    pub fn look(&self, wanted: IconStyle) -> Look {
+        let style = match wanted {
             IconStyle::Light => Style::Light,
             IconStyle::Dark => Style::Dark,
             IconStyle::Contrast => Style::Contrast,
-            IconStyle::Auto => auto_style(dark_from(self.number.load(Ordering::Relaxed))),
+            IconStyle::Auto | IconStyle::Minimal => auto_style(dark_from(self.number.load(Ordering::Relaxed))),
+        };
+        Look {
+            style,
+            minimal: wanted == IconStyle::Minimal,
         }
     }
 }

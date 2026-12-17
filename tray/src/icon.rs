@@ -31,6 +31,16 @@ pub enum Style {
     Contrast,
 }
 
+/// How the icon is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Look {
+    /// The outline.
+    pub style: Style,
+    /// Whether the fill has the colour of the outline too, for as long as all is well: green goes,
+    /// and the colours that ask for attention stay.
+    pub minimal: bool,
+}
+
 /// The light outline.
 const LIGHT: [u8; 3] = [0xf5, 0xf5, 0xf5];
 /// The dark outline.
@@ -45,14 +55,14 @@ const BLACK: [u8; 3] = [0, 0, 0];
 /// A `level` of None is a UPS that cannot be reached: an empty battery, barred. One that protects
 /// nothing is an empty battery with an exclamation mark. A `charge` of None is a charge the UPS
 /// does not give: the battery is drawn full. While `charging`, a bolt is beside the battery.
-pub fn render(size: u32, level: Option<Level>, charge: Option<u8>, charging: bool, style: Style) -> Vec<u8> {
+pub fn render(size: u32, level: Option<Level>, charge: Option<u8>, charging: bool, look: Look) -> Vec<u8> {
     let mut c = Canvas::new(size as usize);
     // The outline and the symbols.
-    let line = match style {
+    let line = match look.style {
         Style::Dark => DARK,
         Style::Light | Style::Contrast => LIGHT,
     };
-    let halo = style == Style::Contrast;
+    let halo = look.style == Style::Contrast;
 
     // The geometry is on a 64 by 64 grid. The battery is in the middle, or makes room for the bolt.
     let charging = charging && level.is_some_and(|level| level != Level::Unprotected);
@@ -93,7 +103,12 @@ pub fn render(size: u32, level: Option<Level>, charge: Option<u8>, charging: boo
             h,
             ..inner
         };
-        c.paint(level_rgb(level), 1.0, |x, y| fill.sd(x, y));
+        let colour = if look.minimal && matches!(level, Level::Online | Level::Unknown) {
+            line
+        } else {
+            level_rgb(level)
+        };
+        c.paint(colour, 1.0, |x, y| fill.sd(x, y));
     }
 
     c.paint(line, 1.0, |x, y| body.sd(x, y).abs() - 2.25);
@@ -273,9 +288,14 @@ fn sd_polygon(p: (f32, f32), pts: &[(f32, f32)]) -> f32 {
 mod tests {
     use super::*;
 
+    /// A coloured look.
+    fn coloured(style: Style) -> Look {
+        Look { style, minimal: false }
+    }
+
     #[test]
     fn render_has_expected_size_and_content() {
-        let rgba = render(22, Some(Level::Online), Some(50), true, Style::Contrast);
+        let rgba = render(22, Some(Level::Online), Some(50), true, coloured(Style::Contrast));
         assert_eq!(rgba.len(), 22 * 22 * 4);
         // A transparent corner, a drawn centre.
         assert_eq!(rgba[3], 0);
@@ -290,7 +310,7 @@ mod tests {
     fn each_state_has_its_own_drawing() {
         // The centre of the battery, on a 64 by 64 grid: the fill, the bar, or the mark.
         let centre = |level, charge| {
-            let rgba = render(64, level, charge, false, Style::Light);
+            let rgba = render(64, level, charge, false, coloured(Style::Light));
             let i = (30 * 64 + 32) * 4;
             [rgba[i], rgba[i + 1], rgba[i + 2]]
         };
@@ -301,7 +321,7 @@ mod tests {
         assert_eq!(centre(None, None), LIGHT);
         assert_eq!(centre(Some(Level::Unprotected), Some(100)), level_rgb(Level::Unprotected));
         // Beside the mark the battery is empty.
-        let rgba = render(64, Some(Level::Unprotected), Some(100), false, Style::Light);
+        let rgba = render(64, Some(Level::Unprotected), Some(100), false, coloured(Style::Light));
         assert_eq!(rgba[(30 * 64 + 24) * 4 + 3], 0);
     }
 
@@ -309,7 +329,7 @@ mod tests {
     fn a_bolt_is_beside_a_battery_that_charges() {
         // Two points at half height, on a 64 by 64 grid: in the battery moved aside, in the bolt.
         let points = |level, charging| {
-            let rgba = render(64, level, Some(100), charging, Style::Light);
+            let rgba = render(64, level, Some(100), charging, coloured(Style::Light));
             [20, 52].map(|x| {
                 let i = (35 * 64 + x) * 4;
                 [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
@@ -327,15 +347,31 @@ mod tests {
     fn styles_change_the_outline() {
         // A point on the left edge of the body, at half height, on a 64 by 64 grid.
         let outline = |style| {
-            let rgba = render(64, Some(Level::Online), Some(50), false, style);
+            let rgba = render(64, Some(Level::Online), Some(50), false, coloured(style));
             let i = (36 * 64 + 16) * 4;
             [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
         };
         assert_eq!(outline(Style::Light), [0xf5, 0xf5, 0xf5, 0xff]);
         assert_eq!(outline(Style::Dark), [0x23, 0x26, 0x29, 0xff]);
         // Only the contrast style draws the halo, outside the outline.
-        let beside = |style| render(64, Some(Level::Online), Some(50), false, style)[(36 * 64 + 12) * 4 + 3];
+        let beside = |style| render(64, Some(Level::Online), Some(50), false, coloured(style))[(36 * 64 + 12) * 4 + 3];
         assert_eq!(beside(Style::Light), 0);
         assert!(beside(Style::Contrast) > 0);
+    }
+
+    #[test]
+    fn the_minimal_look_has_a_colour_only_for_what_asks_attention() {
+        let fill = |level| {
+            let look = Look {
+                style: Style::Dark,
+                minimal: true,
+            };
+            let rgba = render(64, Some(level), Some(100), false, look);
+            let i = (30 * 64 + 32) * 4;
+            [rgba[i], rgba[i + 1], rgba[i + 2]]
+        };
+        assert_eq!(fill(Level::Online), DARK);
+        assert_eq!(fill(Level::OnBattery), level_rgb(Level::OnBattery));
+        assert_eq!(fill(Level::LowBattery), level_rgb(Level::LowBattery));
     }
 }

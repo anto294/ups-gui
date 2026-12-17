@@ -54,8 +54,9 @@ const GRAPHS_EVERY: u32 = 15;
 const LEVEL_CLASSES: [&str; 4] = ["success", "warning", "error", "dim-label"];
 
 /// The styles of the tray icon, in the order the preferences list them.
-const ICON_STYLES: [(IconStyle, &str); 4] = [
+const ICON_STYLES: [(IconStyle, &str); 5] = [
     (IconStyle::Auto, "settings.icon_auto"),
+    (IconStyle::Minimal, "settings.icon_minimal"),
     (IconStyle::Light, "settings.icon_light"),
     (IconStyle::Dark, "settings.icon_dark"),
     (IconStyle::Contrast, "settings.icon_contrast"),
@@ -1605,7 +1606,6 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     general.add(&autostart);
     page.add(&general);
     advanced_only.push(interval.clone().upcast());
-    advanced_only.push(icon.clone().upcast());
     advanced_only.push(warn_runtime.clone().upcast());
 
     for widget in &advanced_only {

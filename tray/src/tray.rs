@@ -14,6 +14,7 @@ use crate::history;
 use crate::i18n::{t, tf};
 use crate::icon;
 use crate::launch;
+use crate::named::Icons;
 use crate::notify;
 use crate::nut::{self, UpsData};
 use crate::power::{self, Wakes, Word, Words};
@@ -37,7 +38,9 @@ struct UpsTray {
     /// The last reading, or why it failed; None before the first one.
     state: Option<Result<UpsData, String>>,
     /// The look of the icon, by the settings and the desktop theme.
-    style: icon::Style,
+    look: icon::Look,
+    /// The battery icons of the desktop, for the minimal look; None to draw it here.
+    named: Option<Icons>,
     /// Whether the interface is the advanced one; the easy one says less, in plain words.
     advanced: bool,
     /// Whether this computer shuts down when the battery runs out: upsmon does it, or ups-gui.
@@ -81,6 +84,18 @@ impl ksni::Tray for UpsTray {
         ksni::Category::Hardware
     }
 
+    fn icon_name(&self) -> String {
+        // The desktop takes the name before the picture, when there is one.
+        match self.named {
+            Some(icons) if self.look.minimal => {
+                let reading = self.state.as_ref().map(|state| state.as_ref().ok());
+                // Before the first reading nothing is known: the picture, drawn barred, is enough.
+                reading.map_or_else(String::new, |data| icons.name(data, self.saving))
+            }
+            _ => String::new(),
+        }
+    }
+
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         let (level, charge, charging) = match &self.state {
             Some(Ok(d)) => (Some(d.level()), d.charge_percent(), d.is_charging()),
@@ -92,7 +107,7 @@ impl ksni::Tray for UpsTray {
             .map(|size| ksni::Icon {
                 width: size,
                 height: size,
-                data: icon::rgba_to_argb(icon::render(size.unsigned_abs(), level, charge, charging, self.style)),
+                data: icon::rgba_to_argb(icon::render(size.unsigned_abs(), level, charge, charging, self.look)),
             })
             .collect()
     }
@@ -222,7 +237,11 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     // for example, or on GNOME once the AppIndicator extension is turned on.
     let handle = UpsTray {
         state: None,
-        style: icon::Style::Contrast,
+        look: icon::Look {
+            style: icon::Style::Contrast,
+            minimal: false,
+        },
+        named: None,
         advanced: false,
         shutdown: true,
         counting: false,
@@ -253,6 +272,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let mut wakes = Wakes::new();
     let started = Instant::now();
     let scheme = Scheme::new();
+    let named = Icons::of_desktop();
     let mut shown: Option<UpsTray> = None;
     // The last settings read, and why the file could not be read at the last turn.
     let mut chosen: Option<Config> = None;
@@ -279,7 +299,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 chosen.clone().unwrap_or_default()
             }
         };
-        let style = scheme.style(cfg.icon);
+        let look = scheme.look(cfg.icon);
         let result = nut::fetch(&cfg.host, cfg.port, &cfg.ups)
             .map(|r| {
                 let mut data = r.data;
@@ -349,7 +369,8 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         // reading or a style that differs from the one shown is worth one.
         let next = UpsTray {
             state: Some(result),
-            style,
+            look,
+            named,
             advanced: cfg.advanced,
             shutdown: cfg.shutdown != ShutdownWhen::Never || nut::upsmon_running(),
             counting: keeper.counting() || trial.is_some(),

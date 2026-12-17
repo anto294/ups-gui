@@ -79,10 +79,12 @@ pub struct Config {
 // ---------------------------
 //   IconStyle
 // ---------------------------
-/// The look of the tray icon: chosen by the desktop theme, or fixed.
+/// The look of the tray icon: minimal, or coloured with an outline chosen by the desktop theme or fixed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum IconStyle {
+    /// Of one colour, as the battery of a laptop in the same panel: the desktop's own icon where it has one.
+    Minimal,
     /// A light outline, for dark panels.
     Light,
     /// A dark outline, for light panels.
@@ -105,6 +107,7 @@ impl IconStyle {
     pub fn name(self) -> &'static str {
         match self {
             Self::Auto => "auto",
+            Self::Minimal => "minimal",
             Self::Light => "light",
             Self::Dark => "dark",
             Self::Contrast => "contrast",
@@ -113,7 +116,7 @@ impl IconStyle {
 
     /// The style of a name; automatic for one that is none.
     pub fn from_name(name: &str) -> Self {
-        [Self::Light, Self::Dark, Self::Contrast]
+        [Self::Minimal, Self::Light, Self::Dark, Self::Contrast]
             .into_iter()
             .find(|style| style.name() == name)
             .unwrap_or(Self::Auto)
