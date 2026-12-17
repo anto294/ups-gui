@@ -1,3 +1,10 @@
+ups-gui (0.3.0-1) unstable; urgency=medium
+
+  * ups-gui is the net under the shutdown at the word of the UPS.
+  * The icon starts again by itself after an update.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Thu, 17 Dec 2026 20:30:00 +0100
+
 ups-gui (0.2.0-1) unstable; urgency=medium
 
   * The system holds its power saver profile in a blackout.

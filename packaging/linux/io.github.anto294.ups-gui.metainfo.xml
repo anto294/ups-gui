@@ -81,6 +81,9 @@
     <binary>ups-gui</binary>
   </provides>
   <releases>
+    <release version="0.3.0" date="2026-12-17">
+      <url>https://github.com/anto294/ups-gui/releases/tag/v0.3.0</url>
+    </release>
     <release version="0.2.0" date="2026-12-17">
       <url>https://github.com/anto294/ups-gui/releases/tag/v0.2.0</url>
     </release>

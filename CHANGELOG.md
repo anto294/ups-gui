@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
 Who had the guided setup leave the moment of the shutdown to the UPS (FSD), with 0.1.2 or 0.2.0, should run it once more after the update, for the net below.
 
 ### Added
