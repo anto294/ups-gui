@@ -266,7 +266,7 @@ mod tests {
         assert_eq!(tf("error.resolve", &[&"{1}", &"x"]), "Cannot resolve {1}: x");
         assert!(translation("en_US.UTF-8").is_none());
         assert!(translation("").is_none());
-        assert_eq!(t("tray.quit"), "Quit");
+        assert_eq!(t("window.settings"), "Settings");
         assert_eq!(tf("time.hours", &[&1, &"05"]), "1 h 05 min");
         assert_eq!(t("no.such"), "no.such");
     }

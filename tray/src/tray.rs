@@ -161,11 +161,12 @@ impl ksni::Tray for UpsTray {
                 ..Default::default()
             }
             .into(),
-            ksni::MenuItem::Separator,
+            // No item ends the icon, as no icon of the system has one: pressed by mistake, it would
+            // leave the computer with no notice of a blackout, and without the shutdown ups-gui does.
             StandardItem {
-                label: t("tray.quit").into(),
-                icon_name: "application-exit".into(),
-                activate: Box::new(|_| std::process::exit(0)),
+                label: t("window.settings").into(),
+                icon_name: "preferences-system".into(),
+                activate: Box::new(|_| open_window("settings")),
                 ..Default::default()
             }
             .into(),
