@@ -11,7 +11,7 @@ use crate::health::Health;
 use crate::history;
 use crate::i18n::t;
 use crate::nut::{self, Failure, Level, Reading, UpsData};
-use crate::shutdown::{Allowed, Readiness};
+use crate::shutdown::{Allowed, NutLimit, Readiness};
 
 /// How many models a search of the models table offers.
 const SEARCH_RESULTS: usize = 40;
@@ -55,6 +55,10 @@ pub struct View {
     /// A warning to show with the overview; empty when there is none. It says that nothing will
     /// shut this computer down when the battery runs out, or what would get in the way.
     pub warning: String,
+    /// Whether this computer shuts down by itself, and when, in a few words.
+    pub shutdown: String,
+    /// When NUT shuts it down; None when it does not.
+    pub by_nut: Option<NutLimit>,
     /// Every variable and its value; one the UPS did not report has ≈ before it.
     pub vars: Vec<(String, String)>,
     /// The model the models table knows the UPS as; empty when it does not.
@@ -105,6 +109,8 @@ impl View {
             history: Vec::new(),
             health: String::new(),
             warning: ready.warning(cfg, data),
+            shutdown: ready.text(cfg, data),
+            by_nut: (ready.upsmon && cfg.is_local()).then(|| NutLimit::of(data)),
             vars: data
                 .vars
                 .iter()
@@ -166,6 +172,8 @@ impl View {
             history: Vec::new(),
             health: String::new(),
             warning: String::new(),
+            shutdown: String::new(),
+            by_nut: None,
             vars: Vec::new(),
             database: String::new(),
             estimated: false,
@@ -292,6 +300,8 @@ mod tests {
         );
         assert_eq!(view.charge_text, "87 %");
         assert_eq!(view.source, "u@nas");
+        // The upsmon of this computer, for a UPS of another one: not to be changed from here.
+        assert_eq!((view.shutdown.as_str(), view.by_nut), ("Active", None));
         assert_eq!(
             view.rows,
             [

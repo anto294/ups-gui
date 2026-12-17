@@ -313,6 +313,14 @@ impl Wizard {
         wizard
     }
 
+    /// Goes to the question on the shutdown, for who opened the setup to change it: the UPS is known
+    /// already, unless there are more than one.
+    pub fn ask_shutdown(self: &Rc<Self>) {
+        if !self.there.is_active() && self.devices.borrow().len() == 1 {
+            self.forward();
+        }
+    }
+
     /// Ties the buttons and the choices to what they do. None of them keeps the page alive: it is
     /// gone once it is left.
     fn connect(self: &Rc<Self>) {
@@ -498,7 +506,8 @@ impl Wizard {
         match self.step.get() {
             Step::Place => {
                 let device = self.device();
-                self.level.set_value(f64::from(setup::usual_charge(device.as_ref())));
+                self.level
+                    .set_value(f64::from(setup::offered_charge(device.as_ref(), self.ui.by_nut())));
                 let guessed = device.is_some_and(|device| device.guesses_charge());
                 self.level.set_subtitle(if guessed { t("setup.level_guessed") } else { "%" });
                 self.show(Step::Shutdown);

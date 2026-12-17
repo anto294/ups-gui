@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- The settings say when NUT shuts this computer down, and at which charge: after the guided setup they said "Never". The easy interface shows only when the computer shuts down, with a button that asks the question of the guided setup again.
+- The guided setup, run again, starts from the charge chosen before.
+
 ### Fixed
 
 - The guided setup, run again to leave the computer on, takes the shutdown away from NUT. It said so, and NUT went on shutting the computer down at the charge chosen before.

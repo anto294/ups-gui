@@ -124,6 +124,14 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Opens the guided setup at its question on the shutdown: the UPS is known already.
+    function changeShutdown() {
+        pageStack.layers.pop(null);
+        pageStack.layers.push(setupPage, {
+            "changing": true
+        });
+    }
+
     // A later start of ups-gui: the window comes forward, where the desktop lets a window do
     // so by itself, or asks for attention, and opens the page asked for.
     Connections {
@@ -1144,6 +1152,8 @@ Kirigami.ApplicationWindow {
             property string step: "where"
             readonly property string phase: monitor.setupPhase
             readonly property bool ended: phase === "done" || phase === "partly"
+            // Opened to change when to shut down.
+            property bool changing: false
             // The UPS is plugged into another computer.
             property bool there: false
             // The place of the UPS among those found.
@@ -1198,7 +1208,11 @@ Kirigami.ApplicationWindow {
             Component.onCompleted: {
                 monitor.resetSetup();
                 monitor.findUps();
-                tell();
+                if (changing && phase === "" && monitor.found.length === 1) {
+                    forward();
+                } else {
+                    tell();
+                }
             }
             onStepChanged: tell()
             onPhaseChanged: tell()
@@ -1623,6 +1637,18 @@ Kirigami.ApplicationWindow {
     // ---------------------------
     //   Settings
     // ---------------------------
+    // Asks again when to shut down, in the words of the guided setup.
+    component ChangeShutdown: QQC2.Button {
+        icon.name: "document-edit"
+        text: monitor.t("settings.shutdown_change")
+        Accessible.description: monitor.t("settings.shutdown_change_note")
+        onClicked: root.changeShutdown()
+
+        QQC2.ToolTip.text: monitor.t("settings.shutdown_change_note")
+        QQC2.ToolTip.visible: hovered
+        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+    }
+
     Component {
         id: settingsPage
 
@@ -1647,6 +1673,12 @@ Kirigami.ApplicationWindow {
             // How wide the fields are where there is room. A form takes the width of its longest
             // text before it wraps: with the notes as long as they are it would run off the page.
             readonly property real fieldWidth: Kirigami.Units.gridUnit * 20
+            // Whether NUT shuts this computer down.
+            readonly property bool byNut: monitor.setting("by_nut") === "true"
+            // Whether the guided setup can ask again when to shut down. The easy interface then shows
+            // when it is, and leaves the choice to that question.
+            readonly property bool canAsk: monitor.setting("can_ask") === "true"
+            readonly property bool asks: !advanced && !remote && canAsk && monitor.shutdown !== ""
             // Why the last save failed.
             property string failure: ""
 
@@ -1895,11 +1927,30 @@ Kirigami.ApplicationWindow {
                         Kirigami.FormData.isSection: true
                     }
 
+                    RowLayout {
+                        Kirigami.FormData.label: monitor.t("shutdown.label") + ":"
+                        Kirigami.FormData.buddyFor: easyChange
+                        Layout.preferredWidth: settings.fieldWidth
+                        Layout.fillWidth: true
+                        visible: settings.asks
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: monitor.shutdown
+                            wrapMode: Text.WordWrap
+                        }
+
+                        ChangeShutdown {
+                            id: easyChange
+                        }
+                    }
+
                     ColumnLayout {
                         Kirigami.FormData.label: monitor.t("settings.shutdown") + ":"
                         Kirigami.FormData.buddyFor: shutdown
                         Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
+                        visible: !settings.asks
 
                         QQC2.ComboBox {
                             id: shutdown
@@ -1907,15 +1958,27 @@ Kirigami.ApplicationWindow {
                             Accessible.name: monitor.t("settings.shutdown")
                             Accessible.description: displayText
                             Layout.fillWidth: true
-                            model: [monitor.t("settings.shutdown_never"), monitor.t("settings.shutdown_charge"), monitor.t("settings.shutdown_runtime"), monitor.t("settings.shutdown_time"), monitor.t("settings.shutdown_fsd")]
+                            model: [settings.byNut ? monitor.setting("nut_choice") : monitor.t("settings.shutdown_never"), monitor.t("settings.shutdown_charge"), monitor.t("settings.shutdown_runtime"), monitor.t("settings.shutdown_time"), monitor.t("settings.shutdown_fsd")]
                             Component.onCompleted: currentIndex = Math.max(0, settings.shutdowns.indexOf(monitor.setting("shutdown")))
                             // The icon does it: without it at the next login, nothing would.
                             onActivated: index => autostart.checked = autostart.checked || index > 0
                         }
 
+                        ChangeShutdown {
+                            visible: settings.byNut && settings.canAsk && settings.shutdownChoice === "never"
+                        }
+
                         QQC2.Label {
                             Layout.fillWidth: true
-                            visible: settings.shutdownChoice !== "never" || monitor.setting("by_nut") === "true"
+                            visible: settings.byNut && settings.shutdownChoice !== "never"
+                            text: monitor.setting("nut_too")
+                            font: Kirigami.Theme.smallFont
+                            wrapMode: Text.WordWrap
+                        }
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: settings.shutdownChoice !== "never" || settings.byNut
                             text: settings.shutdownChoice === "never" ? monitor.t("settings.shutdown_by_nut") : settings.shutdownChoice === "fsd" ? monitor.t("settings.shutdown_fsd_note") : monitor.t("settings.shutdown_limit_note")
                             font: Kirigami.Theme.smallFont
                             opacity: 0.7
@@ -1927,7 +1990,7 @@ Kirigami.ApplicationWindow {
                         id: shutdownCharge
 
                         label: monitor.t("settings.shutdown_level")
-                        visible: settings.shutdownChoice === "charge"
+                        visible: !settings.asks && settings.shutdownChoice === "charge"
                         from: parseInt(monitor.setting("min_shutdown_charge"))
                         to: parseInt(monitor.setting("max_shutdown_charge"))
                         stepSize: 5
@@ -1940,7 +2003,7 @@ Kirigami.ApplicationWindow {
                         id: shutdownRuntime
 
                         label: monitor.t("settings.shutdown_left")
-                        visible: settings.shutdownChoice === "runtime"
+                        visible: !settings.asks && settings.shutdownChoice === "runtime"
                         from: 1
                         to: parseInt(monitor.setting("max_shutdown_runtime"))
                         value: parseInt(monitor.setting("shutdown_runtime"))
@@ -1952,7 +2015,7 @@ Kirigami.ApplicationWindow {
                         id: shutdownTime
 
                         label: monitor.t("settings.shutdown_after")
-                        visible: settings.shutdownChoice === "time"
+                        visible: !settings.asks && settings.shutdownChoice === "time"
                         from: 1
                         to: parseInt(monitor.setting("max_shutdown_time"))
                         value: parseInt(monitor.setting("shutdown_time"))
@@ -1965,7 +2028,7 @@ Kirigami.ApplicationWindow {
                         Kirigami.FormData.buddyFor: shutdownAction
                         Layout.preferredWidth: settings.fieldWidth
                         Layout.fillWidth: true
-                        visible: settings.shutdownChoice !== "never"
+                        visible: !settings.asks && settings.shutdownChoice !== "never"
 
                         QQC2.ComboBox {
                             id: shutdownAction
