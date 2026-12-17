@@ -1104,7 +1104,16 @@ impl Ui {
             .build();
         describe(&button, t("settings.shutdown_change_note"));
         let ui = Rc::clone(self);
-        button.connect_clicked(move |_| ui.open_setup().ask_shutdown());
+        button.connect_clicked(move |_| {
+            // The preferences may have been opened over the setup itself.
+            let open = ui.wizard.borrow().clone();
+            if open.is_some() {
+                if let Some(dialog) = ui.window.visible_dialog() {
+                    dialog.close();
+                }
+            }
+            open.unwrap_or_else(|| ui.open_setup()).ask_shutdown();
+        });
         button
     }
 

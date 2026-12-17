@@ -154,6 +154,8 @@ It:
 3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were;
 4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in). Without one it stops `upsmon` where ups-gui had set it up, and leaves one set up by hand as it is.
 
+With a time on battery chosen in place of a charge, it is ups-gui that shuts the computer down after it, while its icon runs: NUT has no such limit. `upsmon` is set up all the same, at the charge shown, for when no one is logged in or the battery gets there first.
+
 For a UPS plugged into another computer, or into a NAS such as those of Synology and QNAP, it asks only for the address, changes nothing there, and has ups-gui do the shutdown: `upsmon` would need a password of that server.
 
 ### A UPS set up by hand

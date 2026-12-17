@@ -124,7 +124,7 @@ fn carry_out(plan: &Plan) -> Result<(), String> {
     }
     say(&setup::name_line(&name));
 
-    match plan.charge {
+    match plan.when.charge() {
         Some(charge) => {
             say(t("setup.step_shutdown"));
             shut_down_at(&name, charge)

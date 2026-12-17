@@ -1167,10 +1167,12 @@ Kirigami.ApplicationWindow {
             property bool there: false
             // The place of the UPS among those found.
             property int chosen: 0
-            property bool shutsDown: true
-            readonly property int limit: shutsDown ? level.value : 0
+            // When to shut down: "charge", "time" or "never".
+            property string when: "charge"
+            readonly property int limit: when === "never" ? 0 : level.value
+            readonly property int minutes: when === "time" ? after.value : 0
             // The list of those found is named for these to follow it: what they ask for is in no property.
-            readonly property var plan: there || chosen >= monitor.found.length ? [] : monitor.setupPlan(chosen, limit)
+            readonly property var plan: there || chosen >= monitor.found.length ? [] : monitor.setupPlan(chosen, limit, minutes)
             readonly property bool guessed: !there && chosen < monitor.found.length && monitor.guessesCharge(chosen)
 
             function forward() {
@@ -1180,14 +1182,17 @@ Kirigami.ApplicationWindow {
                 } else if (ended) {
                     root.pageStack.layers.pop();
                 } else if (step === "where") {
-                    level.value = monitor.usualCharge(there ? -1 : chosen);
+                    const offer = monitor.offered(there ? -1 : chosen, changing);
+                    when = offer[0];
+                    level.value = parseInt(offer[1]);
+                    after.value = parseInt(offer[2]);
                     step = "shutdown";
                 } else if (there) {
-                    monitor.joinServer(server.text, limit);
+                    monitor.joinServer(server.text, limit, minutes);
                 } else if (step === "shutdown") {
                     step = "review";
                 } else {
-                    monitor.startSetup(chosen, limit);
+                    monitor.startSetup(chosen, limit, minutes);
                 }
             }
 
@@ -1376,27 +1381,21 @@ Kirigami.ApplicationWindow {
                         text: monitor.t("setup.shutdown_note")
                     }
 
-                    Choice {
-                        text: monitor.t("setup.shut_down")
-                        checked: setup.shutsDown
-                        onChosen: setup.shutsDown = true
-                    }
-
                     RowLayout {
-                        Layout.leftMargin: Kirigami.Units.gridUnit * 2
-                        enabled: setup.shutsDown
-
-                        QQC2.Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: monitor.t("setup.level")
-                            Accessible.ignored: true
+                        Choice {
+                            text: monitor.t("setup.at_charge")
+                            note: setup.guessed ? monitor.t("setup.level_guessed") : ""
+                            checked: setup.when === "charge"
+                            onChosen: setup.when = "charge"
                         }
 
                         Amount {
                             id: level
 
-                            label: monitor.t("setup.level")
+                            Layout.alignment: Qt.AlignTop
+                            label: monitor.t("setup.at_charge")
+                            // Who sets the number means this choice.
+                            onValueModified: setup.when = "charge"
                             from: parseInt(monitor.setting("min_shutdown_charge"))
                             to: parseInt(monitor.setting("max_shutdown_charge"))
                             stepSize: 5
@@ -1406,19 +1405,32 @@ Kirigami.ApplicationWindow {
                         }
                     }
 
-                    Paragraph {
-                        Layout.leftMargin: Kirigami.Units.gridUnit * 2
-                        visible: setup.shutsDown && setup.guessed
-                        text: monitor.t("setup.level_guessed")
-                        font: Kirigami.Theme.smallFont
-                        opacity: 0.7
+                    RowLayout {
+                        Choice {
+                            text: monitor.t("setup.after_time")
+                            checked: setup.when === "time"
+                            onChosen: setup.when = "time"
+                        }
+
+                        Amount {
+                            id: after
+
+                            Layout.alignment: Qt.AlignTop
+                            label: monitor.t("setup.after_time")
+                            onValueModified: setup.when = "time"
+                            from: 1
+                            to: parseInt(monitor.setting("max_shutdown_time"))
+                            value: 10
+                            textFromValue: value => value + " min"
+                            valueFromText: text => parseInt(text) || 10
+                        }
                     }
 
                     Choice {
                         text: monitor.t("setup.stay_on")
                         note: monitor.t("setup.stay_on_note")
-                        checked: !setup.shutsDown
-                        onChosen: setup.shutsDown = false
+                        checked: setup.when === "never"
+                        onChosen: setup.when = "never"
                     }
                 }
 
@@ -1475,12 +1487,14 @@ Kirigami.ApplicationWindow {
                     QQC2.CheckBox {
                         id: byHand
 
+                        // Of a time on battery the command does a part only.
+                        visible: setup.minutes === 0
                         text: monitor.t("setup.by_hand")
                     }
 
                     Copyable {
                         Layout.fillWidth: true
-                        visible: byHand.checked
+                        visible: byHand.visible && byHand.checked
                         font.family: "monospace"
                         text: setup.plan.length > 0 ? setup.plan[setup.plan.length - 1] : ""
                     }
