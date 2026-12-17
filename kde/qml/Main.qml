@@ -1105,7 +1105,7 @@ Kirigami.ApplicationWindow {
         id: choice
 
         property alias text: button.text
-        property alias checked: button.checked
+        property bool checked: false
         property string note: ""
 
         signal chosen
@@ -1119,8 +1119,17 @@ Kirigami.ApplicationWindow {
             Layout.fillWidth: true
             autoExclusive: false
             Accessible.description: choice.note
-            // Chosen by whoever holds the choice: it is the state that is shown, not the click.
-            onClicked: choice.chosen()
+            // Chosen by whoever holds the choice: it is the state that is shown, not the click, nor
+            // what a screen reader does to the button, which is no click.
+            checked: choice.checked
+            onCheckedChanged: {
+                if (checked !== choice.checked) {
+                    if (checked) {
+                        choice.chosen();
+                    }
+                    checked = Qt.binding(() => choice.checked);
+                }
+            }
         }
 
         QQC2.Label {

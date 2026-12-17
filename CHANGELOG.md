@@ -12,6 +12,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Fixed
 
 - The guided setup, run again to leave the computer on, takes the shutdown away from NUT. It said so, and NUT went on shutting the computer down at the charge chosen before.
+- On KDE, a choice of the guided setup made through a screen reader is taken. Two were shown as chosen, and the old one stood.
 
 ## [0.1.0] - 2026-12-17
 
