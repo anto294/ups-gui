@@ -1,3 +1,11 @@
+ups-gui (0.2.0-1) unstable; urgency=medium
+
+  * The system holds its power saver profile in a blackout.
+  * A minimal look for the tray icon, the battery icon of the desktop itself.
+  * The panel of the icon opens the settings, and has no Quit any more.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Thu, 17 Dec 2026 18:25:00 +0100
+
 ups-gui (0.1.2-1) unstable; urgency=medium
 
   * The guided setup can shut down when the UPS says the battery is almost empty.

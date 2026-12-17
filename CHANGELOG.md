@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Added
 
 - In a blackout the computer saves power, so that the battery of the UPS lasts longer: ups-gui has the system hold its power saver profile until the power is back, then the profile is the one of before. It needs power-profiles-daemon or the TuneD equivalent, which KDE Plasma and GNOME use too. A profile chosen by hand during the blackout wins. It is on from the start, and the settings turn it off.
