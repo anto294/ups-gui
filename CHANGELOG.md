@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-17
+
 ### Added
 
 - The guided setup can shut the computer down when the UPS says its battery is almost empty, which is when NUT gives its order (FSD), in place of a charge. How long is left then is up to the UPS, and some say it late or never: a charge stays the choice offered first.
