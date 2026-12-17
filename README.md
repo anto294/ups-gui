@@ -119,7 +119,7 @@ ups-gui --page=settings   the window on a page: overview, details, history, grap
 
 `packaging/linux/ups-gui.1` is the manual page.
 
-One tray icon runs per session; starting ups-gui again opens the window. The icon stays until the end of the session, as those of the system do; `pkill -x ups-gui` ends it before. One window too: asked for again, the one that is open comes forward, or asks for attention on a desktop that lets no window come forward by itself. The window is the one of the desktop in use, when both are installed: that of KDE on KDE Plasma and LXQt, that of GNOME elsewhere. `ups-gui-kde` and `ups-gui-gnome` start one whatever the desktop.
+One tray icon runs per session; starting ups-gui again opens the window. The icon stays until the end of the session, as those of the system do; `pkill -x ups-gui` ends it before. After an update it starts again by itself with the new version, but never in a blackout. One window too: asked for again, the one that is open comes forward, or asks for attention on a desktop that lets no window come forward by itself. The window is the one of the desktop in use, when both are installed: that of KDE on KDE Plasma and LXQt, that of GNOME elsewhere. `ups-gui-kde` and `ups-gui-gnome` start one whatever the desktop.
 
 The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 

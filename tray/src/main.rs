@@ -9,6 +9,7 @@ mod icon;
 mod named;
 mod notify;
 mod power;
+mod renew;
 mod saver;
 mod setup;
 mod theme;

@@ -9,6 +9,7 @@ Who had the guided setup leave the moment of the shutdown to the UPS (FSD), with
 ### Added
 
 - A net under the shutdown at the word of the UPS (FSD), which some UPSes say late or never: the guided setup has ups-gui shut the computer down at 15 % of charge, or at 25 % where the charge is a guess, if the word has not come by then. It works while the icon runs. The window says both.
+- After an update the icon starts again by itself with the new version, once the power is there and no shutdown is under way. Until now it went on with the old one until the next login.
 
 ## [0.2.0] - 2026-12-17
 
