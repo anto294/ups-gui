@@ -1,3 +1,11 @@
+ups-gui (0.1.2-1) unstable; urgency=medium
+
+  * The guided setup can shut down when the UPS says the battery is almost empty.
+  * --upsmon-setup goes by the UPS where the settings wait for the FSD of NUT.
+  * The window says so when the computer shuts down at an almost empty battery.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Thu, 17 Dec 2026 14:00:00 +0100
+
 ups-gui (0.1.1-1) unstable; urgency=medium
 
   * Leaving the computer on in the guided setup stops the shutdown NUT does.
