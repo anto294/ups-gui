@@ -55,6 +55,8 @@ pub struct Config {
     pub notify: bool,
     /// On battery, the minutes of runtime left under which a warning is notified; 0 for never.
     pub warn_runtime: u32,
+    /// Whether the tray icon has the system save power in a blackout, so that the battery lasts longer.
+    pub save_power: bool,
     /// When the tray icon turns this computer off in a blackout.
     pub shutdown: ShutdownWhen,
     /// The charge of the battery it is turned off at, in percent, when `shutdown` is by charge.
@@ -208,6 +210,7 @@ impl Default for Config {
             interval: 5,
             notify: true,
             warn_runtime: 5,
+            save_power: true,
             shutdown: ShutdownWhen::Never,
             shutdown_charge: 30,
             shutdown_runtime: 5,

@@ -47,6 +47,7 @@ Early: the first releases are out. It is developed and tried on KDE Plasma (Wayl
 - **Battery health.** From four blackouts at about the same load ups-gui tells whether the battery holds as it did, and notifies one that got weaker. It compares the time each percent of the charge lasted, or, where the charge is only a guess of the driver, the voltage of the battery after a minute. It is a hint from everyday blackouts, not a test of the battery.
 - **Graphs.** In the advanced interface, the charge, the load and the input voltage over the last hour, six hours or day, from the readings the tray icon keeps about once a minute, and more often on battery. The pointer over a graph gives the value and the time of a reading, and so do the arrow keys on it.
 - **Shutdown in a blackout**, off unless chosen in the settings: at a charge of the battery, at a runtime left, after a time on battery, or when NUT orders it (FSD). The computer shuts down or hibernates. A notice with a countdown comes first, and can be stopped.
+- **Power saving in a blackout.** While the UPS is on battery, ups-gui has the system hold its power saver profile, so that the battery lasts longer, and says so in the panel. When the power is back, or if ups-gui ends, the profile is the one of before. A profile chosen by hand during the blackout wins. The settings turn it off.
 - **A check on the shutdown.** The window says whether this computer will shut down by itself when the battery runs out, by `upsmon` or by ups-gui, and at which limit, and warns when nothing will, or when something would get in the way.
 - **A guide when nothing answers.** At the first start, or when a reading fails, the window says what is missing and the steps that put it right: NUT not installed, `upsd` not running or not listening, a server that does not answer, no UPS in `upsd`, a UPS of another name, a driver that lost its UPS. Where the guided setup puts it right, its button is there, and the easy interface leaves the commands out.
 - **A report for a problem.** "Report a problem", in the menu, shows one text with what it takes to find out why something does not work, to be read, saved and dragged into an issue: see [Reporting a problem](#reporting-a-problem).
@@ -60,7 +61,7 @@ Early: the first releases are out. It is developed and tried on KDE Plasma (Wayl
 
 - NUT, with the UPS configured, on this computer or on another. The guided setup installs and configures it for a UPS plugged in by USB, on a system with systemd; installing it takes `apt`, `pacman` or `dnf`, and the password is asked by `pkexec`, of polkit. Any other UPS, such as one with a serial cable, is [set up by hand](#a-ups-set-up-by-hand).
 - To build: Rust 1.85 or later. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers; on Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`. The window of GNOME needs the development files of GTK 4 and libadwaita; on Debian 13: `apt install libgtk-4-dev libadwaita-1-dev`.
-- To run `ups-gui`, the tray icon and the notifications: D-Bus only.
+- To run `ups-gui`, the tray icon and the notifications: D-Bus only. To save power in a blackout, `power-profiles-daemon` or `tuned-ppd`; most desktops come with one.
 - To run `ups-gui-kde`: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`.
 - To run `ups-gui-gnome`: GTK 4.14 and libadwaita 1.5, or later; GNOME 46 and later have them.
 
@@ -130,6 +131,7 @@ The settings are in the window, and in `~/.config/ups-gui/config.toml`:
 | `interval` | `5` | Seconds between two readings, 1 to 300. |
 | `notify` | `true` | Whether power changes are notified. |
 | `warn_runtime` | `5` | On battery, the minutes of runtime left under which a warning is notified, up to 120; `0` for never. |
+| `save_power` | `true` | Whether the system saves power in a blackout, with its power saver profile. |
 | `shutdown` | `never` | When to shut this computer down in a blackout: `never`, `charge`, `runtime`, `time` or `fsd`. |
 | `shutdown_charge` | `30` | The charge it is shut down at, in percent, 5 to 95, when `shutdown` is `charge`. |
 | `shutdown_runtime` | `5` | The runtime left it is shut down at, in minutes, 1 to 120, when `shutdown` is `runtime`. |

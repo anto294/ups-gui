@@ -1588,6 +1588,10 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     warn_runtime.set_subtitle(t("settings.warn_runtime_unit"));
     warn_runtime.set_value(f64::from(saved.warn_runtime.min(config::MAX_WARN_RUNTIME)));
     warn_runtime.set_sensitive(saved.notify);
+    let save_power = adw::SwitchRow::builder()
+        .title(t("settings.save_power"))
+        .active(saved.save_power)
+        .build();
     let autostart = adw::SwitchRow::builder()
         .title(t("settings.autostart"))
         .active(config::autostart_enabled())
@@ -1597,6 +1601,7 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     general.add(&icon);
     general.add(&notify);
     general.add(&warn_runtime);
+    general.add(&save_power);
     general.add(&autostart);
     page.add(&general);
     advanced_only.push(interval.clone().upcast());
@@ -1732,6 +1737,11 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     warn_runtime.connect_value_notify(move |row| {
         let minutes = row.value().round().clamp(0.0, f64::from(config::MAX_WARN_RUNTIME)) as u32;
         change(&|cfg| cfg.warn_runtime = minutes);
+    });
+    let change = Rc::clone(&on);
+    save_power.connect_active_notify(move |row| {
+        let save_power = row.is_active();
+        change(&|cfg| cfg.save_power = save_power);
     });
     let toasts = dialog.clone();
     autostart.connect_active_notify(move |row| {

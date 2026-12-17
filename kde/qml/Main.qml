@@ -1740,6 +1740,7 @@ Kirigami.ApplicationWindow {
                     "interval": interval.value,
                     "notify": notify.checked,
                     "warn_runtime": warnRuntime.value,
+                    "save_power": savePower.checked,
                     "shutdown": shutdownChoice,
                     "shutdown_charge": shutdownCharge.value,
                     "shutdown_runtime": shutdownRuntime.value,
@@ -2191,6 +2192,13 @@ Kirigami.ApplicationWindow {
                         value: parseInt(monitor.setting("warn_runtime"))
                         textFromValue: value => value === 0 ? monitor.t("settings.warn_never") : value + " min"
                         valueFromText: text => parseInt(text) || 0
+                    }
+
+                    QQC2.CheckBox {
+                        id: savePower
+
+                        text: monitor.t("settings.save_power")
+                        checked: monitor.setting("save_power") === "true"
                     }
 
                     QQC2.CheckBox {

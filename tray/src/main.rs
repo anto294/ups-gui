@@ -8,6 +8,7 @@
 mod icon;
 mod notify;
 mod power;
+mod saver;
 mod setup;
 mod theme;
 mod tray;
