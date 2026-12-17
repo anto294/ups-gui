@@ -21,6 +21,10 @@ const SCRIPT: &str = include_str!("upsmon-setup.sh");
 /// The mark.
 const VALUES: &str = "@VALUES@";
 
+/// The variables of ups.conf that tell the driver when the battery is almost empty.
+const CHARGE: &str = "override.battery.charge.low";
+const RUNTIME: &str = "override.battery.runtime.low";
+
 /// The port upsd listens on when nothing says otherwise.
 const UPSD_PORT: u16 = 3493;
 
@@ -44,27 +48,22 @@ fn build(data: &UpsData, cfg: &Config, conf: &str) -> Result<String, String> {
     if data.name.is_empty() || data.name.starts_with('-') || !data.name.chars().all(plain) {
         return Err(tf("upsmon.odd_name", &[&data.name]));
     }
-    let (name, value) = limit(data, cfg)?;
+    let limit = limit(data, cfg)?;
     let server = match cfg.port {
         UPSD_PORT => "localhost".to_string(),
         port => format!("localhost:{port}"),
     };
-    let limit = format!("{name} = {value}");
-    let done = tf(
-        "upsmon.done",
-        &[&if cfg.shutdown == ShutdownWhen::Runtime {
-            nut::duration_text(u64::from(value))
-        } else {
-            format!("{value} %")
-        }],
-    );
-    let value = value.to_string();
+    let done = match limit {
+        Some((RUNTIME, secs)) => tf("upsmon.done", &[&nut::duration_text(u64::from(secs))]),
+        Some((_, percent)) => tf("upsmon.done", &[&format!("{percent} %")]),
+        None => t("upsmon.done_low").to_string(),
+    };
+    let (name, value) = limit.map_or_else(Default::default, |(name, value)| (name, value.to_string()));
     let values = [
         ("conf", conf),
         ("user", USER),
         ("ups", &data.name),
         ("server", &server),
-        ("limit", &limit),
         ("limit_name", name),
         ("limit_value", &value),
         ("text_root", t("upsmon.root")),
@@ -79,19 +78,23 @@ fn build(data: &UpsData, cfg: &Config, conf: &str) -> Result<String, String> {
     Ok(SCRIPT.replace(VALUES, &values.join("\n")))
 }
 
-/// The limit for the driver: its variable in ups.conf and its value. The time on battery has none:
-/// the charge of the settings stands in for it. A UPS that does not give what the limit is of
-/// would never reach it, and the computer would never shut down.
-fn limit(data: &UpsData, cfg: &Config) -> Result<(&'static str, u32), String> {
+/// The limit for the driver: its variable in ups.conf and its value; None to go by what the UPS
+/// says of its battery, which is when upsmon gives the order the settings may wait for. The time on
+/// battery has none: the charge of the settings stands in for it. A UPS that does not give what the
+/// limit is of would never reach it, and the computer would never shut down.
+fn limit(data: &UpsData, cfg: &Config) -> Result<Option<(&'static str, u32)>, String> {
+    if cfg.shutdown == ShutdownWhen::Fsd {
+        return Ok(None);
+    }
     if cfg.shutdown == ShutdownWhen::Runtime {
         // Of the UPS itself, not worked out here: the driver has to know it.
         return match data.number("battery.runtime") {
-            Some(_) => Ok(("override.battery.runtime.low", cfg.shutdown_runtime * 60)),
+            Some(_) => Ok(Some((RUNTIME, cfg.shutdown_runtime * 60))),
             None => Err(t("upsmon.no_runtime").to_string()),
         };
     }
     match data.number("battery.charge") {
-        Some(_) => Ok(("override.battery.charge.low", u32::from(cfg.shutdown_charge))),
+        Some(_) => Ok(Some((CHARGE, u32::from(cfg.shutdown_charge)))),
         None => Err(t("upsmon.no_charge").to_string()),
     }
 }
@@ -127,12 +130,27 @@ mod tests {
             "conf='/etc/nut'",
             "ups='my_ups-1'",
             "server='localhost:3500'",
-            "limit='override.battery.charge.low = 45'",
+            "limit_name='override.battery.charge.low'",
+            "limit_value='45'",
             "text_done='upsmon is at work: in a blackout it shuts this computer down at 45 %, with no one logged in too.'",
         ] {
             assert!(script.lines().any(|l| l == line), "{line}");
         }
         assert!(!script.contains(VALUES));
+    }
+
+    #[test]
+    fn the_word_of_the_ups_takes_no_limit() {
+        let cfg = Config {
+            shutdown: ShutdownWhen::Fsd,
+            ..Config::default()
+        };
+        // Not even a charge is needed.
+        let mut data = ups("u");
+        data.vars.clear();
+        let script = build(&data, &cfg, "/etc/nut").unwrap();
+        assert!(script.contains("limit_name=''") && script.contains("limit_value=''"));
+        assert!(script.contains("when the UPS says its battery is almost empty"));
     }
 
     #[test]
@@ -145,7 +163,7 @@ mod tests {
         let mut data = ups("u");
         data.vars.insert("battery.runtime".into(), "900".into());
         let script = build(&data, &cfg, "/etc/nut").unwrap();
-        assert!(script.contains("override.battery.runtime.low = 300"));
+        assert!(script.contains("limit_name='override.battery.runtime.low'\nlimit_value='300'"));
         data.vars.clear();
         assert!(build(&data, &Config::default(), "/etc/nut").is_err());
         let client = Config {

@@ -201,14 +201,14 @@ What it cannot do:
 
 ### Shutdown with no one logged in
 
-For that there is `upsmon`, and ups-gui can set it up for the UPS plugged into this computer, at the charge (`shutdown_charge`) or the runtime (`shutdown = "runtime"`) of its settings:
+For that there is `upsmon`, and ups-gui can set it up for the UPS plugged into this computer, at the charge (`shutdown_charge`) or the runtime (`shutdown = "runtime"`) of its settings, or when the UPS says its battery is almost empty (`shutdown = "fsd"`):
 
 ```sh
 ups-gui --upsmon-setup              # shows the script, to read it
 ups-gui --upsmon-setup | sudo sh    # runs it
 ```
 
-The script tells the driver when the battery counts as almost empty (`ignorelb` and the limit, in `ups.conf`), gives `upsmon` a user with a password of its own in `upsd.users`, has it watch the UPS in `upsmon.conf`, and starts it as a service. It keeps a copy of each file it changes, named `*.before-ups-gui`, and can be run again after the limit changes. It stops without touching anything when `upsmon` already watches another UPS. `upsmon` then shuts the computer down with no notice to stop it, and does not hibernate it; set `shutdown` to `never` afterwards, since one of the two is enough.
+The script tells the driver when the battery counts as almost empty (`ignorelb` and the limit, in `ups.conf`; neither of them for the word of the UPS), gives `upsmon` a user with a password of its own in `upsd.users`, has it watch the UPS in `upsmon.conf`, and starts it as a service. It keeps a copy of each file it changes, named `*.before-ups-gui`, and can be run again after the limit changes. It stops without touching anything when `upsmon` already watches another UPS. `upsmon` then shuts the computer down with no notice to stop it, and does not hibernate it; set `shutdown` to `never` afterwards, since one of the two is enough.
 
 ### Runtime and time to a full charge
 

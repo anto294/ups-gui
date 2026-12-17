@@ -48,14 +48,18 @@ keep() {
 put() { cat "$work/new" > "$1"; }
 
 # ups.conf: when the driver says the battery is almost empty (LB), which is when upsmon acts. With
-# ignorelb it goes by the limit here and not by what the UPS says.
+# ignorelb it goes by the limit here and not by what the UPS says; with no limit, by the UPS.
 keep "$conf/ups.conf"
-awk -v ups="$ups" -v limit="$limit" '
+awk -v ups="$ups" -v name_of_limit="$limit_name" -v value="$limit_value" '
     /^[ \t]*\[/ {
         name = $0; sub(/^[ \t]*\[[ \t]*/, "", name); sub(/[ \t]*\].*/, "", name)
         mine = (name == ups)
         print
-        if (mine) { print "    # ups-gui: the limit of the shutdown"; print "    ignorelb"; print "    " limit }
+        if (mine && name_of_limit != "") {
+            print "    # ups-gui: the limit of the shutdown"
+            print "    ignorelb"
+            print "    " name_of_limit " = " value
+        }
         next
     }
     mine && /^[ \t]*(# ups-gui:|ignorelb[ \t]*$|override\.battery\.(charge|runtime)\.low[ \t]*=)/ { next }
@@ -115,9 +119,20 @@ systemctl restart nut-server.service
 systemctl enable nut-monitor.service
 systemctl restart nut-monitor.service
 
-# upsmon is at work when upsd knows the limit and upsmon has logged in.
+# Whether upsd has the limit from the driver; with none, whether the driver heeds the UPS again.
+limit_taken() {
+    if [ -n "$limit_name" ]; then
+        [ "$(upsc "$ups@$server" "${limit_name#override.}" 2>/dev/null)" = "$limit_value" ]
+    else
+        # A driver that is still starting says WAIT, and not yet all it goes by.
+        upsc "$ups@$server" 2>/dev/null > "$work/vars" && grep '^ups\.status: ' "$work/vars" | grep -qv WAIT &&
+            ! grep -q '^driver\.flag\.ignorelb: ' "$work/vars"
+    fi
+}
+
+# upsmon is at work when that is so and upsmon has logged in.
 tries=0
-until [ "$(upsc "$ups@$server" "${limit_name#override.}" 2>/dev/null)" = "$limit_value" ] &&
+until limit_taken &&
     upsc -c "$ups@$server" 2>/dev/null | grep -q . && systemctl is-active --quiet nut-monitor.service; do
     tries=$((tries + 1))
     [ "$tries" -le 30 ] || fail "$text_not_yet"
