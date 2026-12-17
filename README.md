@@ -93,7 +93,7 @@ sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-gnome-[0-9]*.pkg.tar.zst
 sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst
 ```
 
-A `.deb` is for the system its name ends with, such as `~ubuntu24.04`. Ubuntu 24.04 has no Kirigami for Qt 6, so there the window is that of GNOME, on Kubuntu too.
+A `.deb` is for the system in its name, such as `ubuntu24.04`. Ubuntu 24.04 has no Kirigami for Qt 6, so there the window is that of GNOME, on Kubuntu too.
 
 To build the Arch Linux packages from source, each release also has its `PKGBUILD`, the one for the AUR, in `ups-gui-<version>-aur.tar.gz`. It builds both windows, so it needs the toolkits of both:
 

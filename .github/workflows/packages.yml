@@ -139,6 +139,11 @@ jobs:
           pattern: packages-*
           path: release
           merge-multiple: true
+      # GitHub puts a dot for the ~ in the name of a file of a release: done here, before the
+      # checksums, so that they name the files as they are downloaded.
+      - name: The names GitHub gives
+        working-directory: release
+        run: for file in *~*; do mv -- "$file" "${file//\~/.}"; done
       - name: Checksums
         working-directory: release
         # To verify a download against: sha256sum -c SHA256SUMS
