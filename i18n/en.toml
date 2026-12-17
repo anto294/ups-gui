@@ -4,6 +4,8 @@
 [app]
 name = "UPS Monitor"
 unknown_option = "unknown option {0}"
+renewed = "another version was installed: starting again with it"
+not_renewed = "another version was installed, but it does not start: {0}. This one goes on."
 window_open = "the window is already open"
 window_help = """
 {0} - the window of ups-gui

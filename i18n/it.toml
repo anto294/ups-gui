@@ -12,6 +12,8 @@ Uso: {0} [OPZIONI]
   -h, --help   mostra questo aiuto
   -V, --version"""
 unknown_option = "opzione sconosciuta {0}"
+renewed = "è stata installata un'altra versione: riparto con quella"
+not_renewed = "è stata installata un'altra versione, ma non si avvia: {0}. Continua questa."
 help = """
 ups-gui - controlla un UPS gestito da NUT dall'area di notifica
 

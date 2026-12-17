@@ -18,6 +18,7 @@ use crate::named::Icons;
 use crate::notify;
 use crate::nut::{self, UpsData};
 use crate::power::{self, Wakes, Word, Words};
+use crate::renew::Renewal;
 use crate::samples;
 use crate::saver::Saver;
 use crate::shutdown::{Keeper, Step};
@@ -260,6 +261,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let mut readings = samples::Recorder::new();
     let mut keeper = Keeper::default();
     let mut saver = Saver::new();
+    let mut renewal = Renewal::new();
     let mut trial: Option<Trial> = None;
     let words = Words::new();
     if let Some(requests) = launch::trials() {
@@ -365,6 +367,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 Err(text) => notify::alert(&text, true, false),
             }
         }
+        renewal.observe(&result, keeper.counting() || trial.is_some());
         // The desktop reads the icon, the tooltip and the menu again at each update: only a
         // reading or a style that differs from the one shown is worth one.
         let next = UpsTray {
