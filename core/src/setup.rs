@@ -263,6 +263,16 @@ pub fn settings_here(cfg: &Config, plan: &Plan, outcome: &Outcome) -> Config {
     .checked()
 }
 
+/// What to say of a setup whose UPS works and whose shutdown is not as it was asked: with a charge
+/// to shut down at, or None to leave the computer on.
+pub fn partly_note(charge: Option<u8>, problem: &str) -> String {
+    let key = match charge {
+        Some(_) => "setup.partly_note",
+        None => "setup.still_shuts_down",
+    };
+    tf(key, &[&problem])
+}
+
 /// The settings for a UPS of another computer, where ups-gui does the shutdown: upsmon would
 /// need a password of that server.
 pub fn settings_there(cfg: &Config, host: &str, port: u16, charge: Option<u8>) -> Config {
@@ -452,6 +462,8 @@ mod tests {
         let cfg = settings_here(&before, &plan(Some(40)), &outcome);
         assert_eq!(cfg.shutdown, ShutdownWhen::Charge);
         assert_eq!(settings_here(&before, &plan(None), &outcome).shutdown, ShutdownWhen::Never);
+        assert!(partly_note(Some(40), "no service").contains("no service Until then ups-gui does it"));
+        assert!(partly_note(None, "no service").starts_with("NUT still shuts"));
 
         let cfg = settings_there(&before, " nas.lan ", 3493, Some(25));
         assert_eq!(

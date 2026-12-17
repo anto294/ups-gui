@@ -12,6 +12,9 @@ pub const OPTION: &str = "--upsmon-setup";
 /// The command the user runs.
 pub const COMMAND: &str = "ups-gui --upsmon-setup | sudo sh";
 
+/// The user upsmon logs in to upsd as, where the script set it up.
+pub const USER: &str = "ups-gui";
+
 /// The script, with a mark where its values go.
 const SCRIPT: &str = include_str!("upsmon-setup.sh");
 
@@ -58,6 +61,7 @@ fn build(data: &UpsData, cfg: &Config, conf: &str) -> Result<String, String> {
     let value = value.to_string();
     let values = [
         ("conf", conf),
+        ("user", USER),
         ("ups", &data.name),
         ("server", &server),
         ("limit", &limit),

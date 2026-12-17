@@ -124,11 +124,13 @@ fn carry_out(plan: &Plan) -> Result<(), String> {
     }
     say(&setup::name_line(&name));
 
-    if let Some(charge) = plan.charge {
-        say(t("setup.step_shutdown"));
-        shut_down_at(&name, charge)?;
+    match plan.charge {
+        Some(charge) => {
+            say(t("setup.step_shutdown"));
+            shut_down_at(&name, charge)
+        }
+        None => leave_on(&files.read("upsmon.conf").ok().flatten().unwrap_or_default()),
     }
-    Ok(())
 }
 
 // ---------------------------
@@ -252,6 +254,35 @@ fn shut_down_at(name: &str, charge: u8) -> Result<(), String> {
     }
     let told = setup::last_line(&String::from_utf8_lossy(&output.stderr));
     Err(told.unwrap_or_else(|| t("setup.stopped").to_string()))
+}
+
+/// Has upsmon, with those settings, no longer shut this computer down, where a setup before this one
+/// had it do so. The limit stays in ups.conf: with no upsmon it only tells when the battery is low.
+fn leave_on(upsmon_conf: &str) -> Result<(), String> {
+    let Some(ours) = watched_by_us(upsmon_conf) else {
+        return Ok(());
+    };
+    if ours {
+        say(t("setup.step_stay_on"));
+        attempt("systemctl", &["disable", "--quiet", "--now", "nut-monitor.service"]);
+    }
+    if !nut::upsmon_running() {
+        return Ok(());
+    }
+    Err(t(if ours { "setup.upsmon_stays" } else { "setup.upsmon_theirs" }).to_string())
+}
+
+/// Whether what upsmon watches is all of ups-gui, by the user it logs in as; None when it watches
+/// nothing. What someone else had it watch is not for the guided setup to take away.
+fn watched_by_us(upsmon_conf: &str) -> Option<bool> {
+    let mut users = upsmon_conf
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        .filter(|words| words.first() == Some(&"MONITOR"))
+        .map(|words| words.get(3) == Some(&upsmon::USER))
+        .peekable();
+    users.peek()?;
+    Some(users.all(|ours| ours))
 }
 
 // ---------------------------
@@ -518,6 +549,22 @@ mod tests {
         for mode in ["MODE=standalone", "MODE=\"netserver\"\n", "MODE=none\nMODE='manual'"] {
             assert_eq!(with_mode(mode), None, "{mode}");
         }
+    }
+
+    #[test]
+    fn only_what_ups_gui_had_upsmon_watch_is_taken_away() {
+        let ours = "MONITOR ups@localhost 1 ups-gui secret primary\n";
+        assert_eq!(watched_by_us(""), None);
+        assert_eq!(
+            watched_by_us("# MONITOR ups@localhost 1 me secret primary\nMINSUPPLIES 1\n"),
+            None
+        );
+        assert_eq!(watched_by_us(&format!("MINSUPPLIES 1\n  {ours}")), Some(true));
+        assert_eq!(watched_by_us("MONITOR ups@localhost 1 me secret primary"), Some(false));
+        assert_eq!(
+            watched_by_us(&format!("{ours}MONITOR ups@nas 0 me secret secondary")),
+            Some(false)
+        );
     }
 
     #[test]
