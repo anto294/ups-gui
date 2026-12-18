@@ -55,6 +55,10 @@ struct UpsTray {
     counting: bool,
     /// Whether the power saver of the system is held for the blackout.
     saving: bool,
+    /// Whether the notifications are on, for the switch of the panel of Plasma.
+    notify: bool,
+    /// Whether the power saver is to be held in a blackout, for the switch of the panel of Plasma.
+    save_power: bool,
 }
 
 // ---------------------------
@@ -118,12 +122,12 @@ impl UpsTray {
         // What the reading says: a title, the state, a sentence, the charge and the other values.
         let mut status = match &self.state {
             Some(Ok(d)) => {
-                // The charge is the bar, and is not said again below it.
+                // The charge and the load are bars, and are not said again below them.
                 let charge_name = t(if self.advanced { "value.charge" } else { "easy.charge" });
                 let rows: Vec<_> = d
                     .details(self.advanced)
                     .into_iter()
-                    .filter(|(label, _)| label != charge_name)
+                    .filter(|(label, _)| label != charge_name && label != t("value.load"))
                     .map(|(label, value)| json!({ "label": label, "value": value }))
                     .collect();
                 let (heading, state, note) = if self.advanced {
@@ -139,6 +143,9 @@ impl UpsTray {
                     "charge": d.charge_percent(),
                     "chargeText": d.charge_text().unwrap_or_default(),
                     "charging": d.is_charging(),
+                    "load": d.number("ups.load").map(|load| load.round().clamp(0.0, 100.0) as u8),
+                    "loadText": d.load_text().unwrap_or_default(),
+                    "loadLabel": t(if self.advanced { "value.load" } else { "tray.load" }),
                     "rows": rows,
                 })
             }
@@ -169,6 +176,11 @@ impl UpsTray {
             "tooltip": tip,
             "tooltipSub": tip_more,
             "counting": self.counting,
+            // What the panel can turn on and off, as the settings do: the name of its option too.
+            "switches": [
+                { "option": "--save-power", "label": t("tray.save_power"), "on": self.save_power },
+                { "option": "--notify", "label": t("tray.notify"), "on": self.notify },
+            ],
             "open": t("tray.open"),
             "configure": t("tray.configure"),
             "stop": t("shutdown.stop"),
@@ -357,6 +369,8 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             shutdown: true,
             counting: false,
             saving: false,
+            notify: true,
+            save_power: true,
         };
         Some(
             first
@@ -384,6 +398,8 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 power::tell(Word::Quit);
             } else if request == launch::STOP {
                 power::tell(Word::Stop);
+            } else if request == launch::RELOAD {
+                power::tell(Word::Reload);
             } else if let Some(action) = launch::trial_of(&request) {
                 power::tell(Word::Try(action));
             }
@@ -496,6 +512,8 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             shutdown: cfg.shutdown != ShutdownWhen::Never || nut::upsmon_running(),
             counting: keeper.counting() || trial.is_some(),
             saving: saver.saving(),
+            notify: cfg.notify,
+            save_power: cfg.save_power,
         };
         if shown.as_ref() != Some(&next) {
             if let Some(handle) = &handle {

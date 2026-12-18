@@ -29,6 +29,8 @@ Usage: ups-gui [OPTIONS]
   --report     write a report for who looks into a problem: ups-gui --report > report.txt
   --status     print the state as the panel of Plasma reads it, in JSON
   --stop       stop the countdown to the shutdown, or its trial
+  --notify=on|off  turn the notices of power changes on or off
+  --save-power=on|off  turn the power saver in a blackout on or off
   --page=PAGE  open the window on a page: overview, details, history, graphs, settings, setup, report or about
   -h, --help   show this help
   -V, --version"""
@@ -207,6 +209,9 @@ connecting = "Connecting…"
 unreachable = "UPS unreachable"
 open = "Open UPS Monitor"
 configure = "Configure UPS Monitor…"
+load = "Power use"
+notify = "Notifications"
+save_power = "Save power in a blackout"
 no_window = "The window is not installed: install ups-gui-kde or ups-gui-gnome."
 window_failed = "The window did not start: {0}"
 
