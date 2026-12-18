@@ -28,6 +28,8 @@ Aufruf: ups-gui [OPTIONEN]
   --report     einen Bericht für die Fehlersuche schreiben: ups-gui --report > bericht.txt
   --status     den Zustand so ausgeben, wie ihn das Plasma-Applet liest, als JSON
   --stop       den Countdown zum Herunterfahren oder dessen Test stoppen
+  --notify=on|off  Benachrichtigungen bei Stromänderungen ein- oder ausschalten
+  --save-power=on|off  Energiesparen bei Stromausfall ein- oder ausschalten
   --page=PAGE  das Fenster auf einer Seite öffnen: overview, details, history, graphs, settings, setup, report oder about
   -h, --help   diese Hilfe anzeigen
   -V, --version"""
@@ -206,6 +208,9 @@ connecting = "Verbindung wird hergestellt …"
 unreachable = "USV nicht erreichbar"
 open = "UPS Monitor öffnen"
 configure = "UPS Monitor einrichten …"
+load = "Verbrauch"
+notify = "Benachrichtigungen"
+save_power = "Energiesparen bei Stromausfall"
 no_window = "Das Fenster ist nicht installiert: Installieren Sie ups-gui-kde oder ups-gui-gnome."
 window_failed = "Das Fenster ist nicht gestartet: {0}"
 
