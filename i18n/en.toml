@@ -27,6 +27,8 @@ Usage: ups-gui [OPTIONS]
   --upsmon-setup  write a script that sets upsmon, the service of NUT, up to shut this computer
                down with no one logged in too: ups-gui --upsmon-setup | sudo sh
   --report     write a report for who looks into a problem: ups-gui --report > report.txt
+  --status     print the state as the panel of Plasma reads it, in JSON
+  --stop       stop the countdown to the shutdown, or its trial
   --page=PAGE  open the window on a page: overview, details, history, graphs, settings, setup, report or about
   -h, --help   show this help
   -V, --version"""
@@ -204,6 +206,7 @@ not_saved = "The report could not be saved: {0}"
 connecting = "Connecting…"
 unreachable = "UPS unreachable"
 open = "Open UPS Monitor"
+configure = "Configure UPS Monitor…"
 no_window = "The window is not installed: install ups-gui-kde or ups-gui-gnome."
 window_failed = "The window did not start: {0}"
 

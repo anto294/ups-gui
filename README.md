@@ -41,6 +41,7 @@ Early: the first releases are out. It is developed and tried on KDE Plasma (Wayl
 - **Guided setup.** For who has just bought a UPS: it finds the one plugged in by USB, asks when to shut down, says what it is going to do, sets NUT up once the system has had the password, and ends with a trial in which the plug is pulled for a moment. No terminal and no file to edit. It opens by itself at the first start, and is in the settings afterwards: see [Guided setup](#guided-setup).
 - **Tray icon.** A battery whose fill is the charge and whose colour is the state: green on line, orange on battery, red when the battery is almost empty, an exclamation mark when the UPS is in bypass or off and protects nothing, barred when the UPS cannot be reached. A bolt is beside the battery while it charges; for a UPS that does not say when it does, that is on mains power with the charge below 95 %. Its outline suits the desktop theme, or is chosen in the settings. There is a minimal look too: on KDE Plasma and GNOME it is the desktop's own battery icon, the one a laptop has in the same panel, with its bolt while there is power; elsewhere the same drawing in one colour, orange and red left for what asks for attention.
 - **Panel.** A click on the icon opens a menu the desktop draws in its own theme: model, state, charge, estimated runtime, time to a full charge, load, voltages. From it the window opens, on the overview or on the settings.
+- **Panel of Plasma.** On KDE Plasma, with `ups-gui-plasma` installed, the icon is a panel of the system tray like those of the battery and of the network, in place of the menu: the desktop's battery icon, then a click for the state, a bar for the charge, the runtime and the other values, a button that opens the window and, while a shutdown counts down, one that stops it. "Configure UPS Monitor…" in its menu opens the settings. Plasma shows it while `ups-gui` runs.
 - **Notifications.** Mains power lost, little runtime left, battery almost empty, mains power restored, the UPS in bypass or off, its battery to replace, too much load, communication with the UPS lost and restored. The notification of a blackout stays on screen until the power is back, and a click on a notification opens the window.
 - **Window.** An overview, the list of every NUT variable with a search, the history of the blackouts, the graphs, the settings, and a page about the application. It is a program of its own, one per family of desktops, so that each has the look of its desktop and none carries the toolkit of another. `ups-gui-kde` is a Kirigami window: on KDE Plasma it has the style, colours, fonts and icons of the desktop. `ups-gui-gnome` is a libadwaita window, for GNOME and the other GTK desktops; its preferences take effect as they are changed, as GNOME's do.
 - **History.** The blackouts seen while the tray icon runs: when the power went, for how long, and how far down the battery came. A blackout the computer did not see the end of, because it went off first, is told as such.
@@ -82,17 +83,19 @@ install -Dm644 packaging/linux/io.github.anto294.ups-gui.metainfo.xml -t ~/.loca
 
 ## Packages
 
-Download them from the [latest release](https://github.com/anto294/ups-gui/releases/latest). They are three, so that no desktop gets the toolkit of another: `ups-gui`, the tray icon and the notifications, and the two windows, `ups-gui-kde` and `ups-gui-gnome`. Install the first and the window of your desktop:
+Download them from the [latest release](https://github.com/anto294/ups-gui/releases/latest). They are four, so that no desktop gets the toolkit of another: `ups-gui`, the tray icon and the notifications, the two windows, `ups-gui-kde` and `ups-gui-gnome`, and `ups-gui-plasma`, the panel of KDE Plasma. Install the first and the window of your desktop, and on KDE Plasma the panel too:
 
 ```sh
 # Debian 13 and Ubuntu, with GNOME
 sudo apt install ./ups-gui_*.deb ./ups-gui-gnome_*.deb
 # Debian 13 and Ubuntu 26.04, with KDE Plasma
-sudo apt install ./ups-gui_*.deb ./ups-gui-kde_*.deb
+sudo apt install ./ups-gui_*.deb ./ups-gui-kde_*.deb ./ups-gui-plasma_*.deb
 # Arch Linux, with GNOME, then with KDE Plasma
 sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-gnome-[0-9]*.pkg.tar.zst
-sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst
+sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst ups-gui-plasma-[0-9]*.pkg.tar.zst
 ```
+
+Plasma loads a panel installed while the session runs at the next start of `ups-gui`: Quit it from the menu of the window and open UPS Monitor again, or log in again.
 
 A `.deb` is for the system in its name, such as `ubuntu24.04`. Ubuntu 24.04 has no Kirigami for Qt 6, so there the window is that of GNOME, on Kubuntu too.
 
@@ -100,10 +103,10 @@ To build the Arch Linux packages from source, each release also has its `PKGBUIL
 
 ```sh
 tar xf ups-gui-*-aur.tar.gz && cd ups-gui && makepkg -s
-sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst
+sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst ups-gui-plasma-[0-9]*.pkg.tar.zst
 ```
 
-The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, and opens every page of the window there. `scripts/vm-build.sh` with `deb`, `ubuntu24.04`, `ubuntu26.04` or `arch` does it all in the development VM and leaves the packages in `dist/`.
+The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, and opens every page of the window there; `ci/test-plasma.sh` has Plasma load the panel the same way. `scripts/vm-build.sh` with `deb`, `ubuntu24.04`, `ubuntu26.04` or `arch` does it all in the development VM and leaves the packages in `dist/`.
 
 ## Use
 
@@ -114,6 +117,8 @@ ups-gui --window   the window only
 ups-gui --setup-nut 0665:5161 charge=30    set NUT up, as root, see below
 ups-gui --upsmon-setup    write the script that sets upsmon up, see below
 ups-gui --report          write the report for a problem, see below
+ups-gui --status          the state, as the panel of Plasma reads it
+ups-gui --stop            stop the countdown to the shutdown, or its trial
 ups-gui --page=settings   the window on a page: overview, details, history, graphs, settings, setup, report or about
 ```
 
@@ -245,6 +250,8 @@ A Cargo workspace of four crates:
 - `tray/`: `ups-gui`, the tray icon and the notifications, and the part of the guided setup that runs as root (`tray/src/setup.rs`).
 - `kde/`: `ups-gui-kde`, the window of KDE: QML (`kde/qml/Main.qml`) over a QObject written in Rust (`kde/src/window.rs`) through [cxx-qt](https://github.com/KDAB/cxx-qt), with a few lines of C++ that start the Qt application (`kde/cpp/`).
 - `gnome/`: `ups-gui-gnome`, the window of GNOME: GTK 4 and libadwaita through [gtk4-rs](https://gtk-rs.org) (`gnome/src/window.rs`, and the guided setup in `gnome/src/setup.rs`).
+
+Beside them, `plasma/` is the panel of KDE Plasma: QML only, which reads what to show from `ups-gui --status`, already in the user's language (`tray/src/applet.rs`). `plasmoidviewer -a io.github.anto294.ups-gui`, of `plasma-sdk`, shows it once it is in `~/.local/share/plasma/plasmoids/` and `ups-gui` runs.
 
 A window only draws: what it shows is made in `core/src/view.rs`, the same for every toolkit.
 

@@ -26,6 +26,8 @@ Usage : ups-gui [OPTIONS]
   --upsmon-setup  écrire un script qui prépare upsmon, le service de NUT, à éteindre cet
                ordinateur même sans session ouverte : ups-gui --upsmon-setup | sudo sh
   --report     écrire un rapport pour qui cherche la cause d'un problème : ups-gui --report > rapport.txt
+  --status     afficher l'état tel que le lit le panneau de Plasma, en JSON
+  --stop       arrêter le compte à rebours de l'extinction, ou son essai
   --page=PAGE  ouvrir la fenêtre sur une page : overview, details, history, graphs, settings, setup, report ou about
   -h, --help   afficher cette aide
   -V, --version"""
@@ -203,6 +205,7 @@ not_saved = "Impossible d'enregistrer le rapport : {0}"
 connecting = "Connexion…"
 unreachable = "Onduleur injoignable"
 open = "Ouvrir UPS Monitor"
+configure = "Configurer UPS Monitor…"
 no_window = "La fenêtre n'est pas installée : installez ups-gui-kde ou ups-gui-gnome."
 window_failed = "La fenêtre n'a pas démarré : {0}"
 

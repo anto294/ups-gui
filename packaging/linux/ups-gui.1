@@ -28,6 +28,13 @@ for GNOME and the others.
 starts the one of the desktop in use, or the one that is installed. Either can be started by
 itself.
 .PP
+On KDE Plasma, with the package
+.B ups-gui-plasma
+installed, a panel of the system tray of its own takes the place of the icon, beside those of the
+battery and of the network: Plasma shows it while
+.B ups-gui
+runs.
+.PP
 It never commands the UPS. Shutting the computer down when the battery runs out is the work of
 .BR upsmon (8);
 where that does not run,
@@ -84,6 +91,14 @@ Write to the standard output a report for who looks into a problem: the versions
 Names, serial numbers, passwords and addresses are left out.
 The window has the same report, to be read and saved.
 .TP
+.B \-\-status
+Write to the standard output the state, as the panel of Plasma reads it: a JSON object, in the
+language of the user. It fails when the icon does not run, or runs without the panel.
+.TP
+.B \-\-stop
+Stop the countdown to the shutdown, or its trial, as the button of the notice does. It fails when
+the icon does not run.
+.TP
 .BI \-\-page= page
 Open the window on a page:
 .BR overview ", " details ", " history ", " graphs ", " settings ", " setup ", " report " or " about .
@@ -116,6 +131,9 @@ The blackouts seen.
 .TP
 .I ~/.local/state/ups-gui/samples.tsv
 The readings of the last day, for the graphs.
+.TP
+.I $XDG_RUNTIME_DIR/ups-gui-status.json
+What the panel of Plasma shows, while the icon runs with it.
 .TP
 .I ~/.config/autostart/io.github.anto294.ups-gui.desktop
 There while ups-gui starts at login.

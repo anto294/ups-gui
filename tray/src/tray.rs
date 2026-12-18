@@ -6,8 +6,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
+use serde_json::json;
 
 use crate::alerts::{Alerts, Conditions};
+use crate::applet::Applet;
 use crate::config::{Config, ShutdownAction, ShutdownWhen};
 use crate::db;
 use crate::history;
@@ -16,7 +18,7 @@ use crate::icon;
 use crate::launch;
 use crate::named::Icons;
 use crate::notify;
-use crate::nut::{self, UpsData};
+use crate::nut::{self, Level, UpsData};
 use crate::power::{self, Wakes, Word, Words};
 use crate::renew::Renewal;
 use crate::samples;
@@ -63,6 +65,87 @@ impl UpsTray {
             Some(Ok(d)) => d.summary(),
             Some(Err(_)) => t("tray.unreachable").into(),
         }
+    }
+
+    /// The tooltip: a title and a line under it, in plain text.
+    fn tip(&self) -> (String, String) {
+        match &self.state {
+            Some(Ok(d)) if self.advanced => (d.model(), d.summary()),
+            Some(Ok(d)) => (d.plain_state().0, d.detail_lines(false).join(" · ")),
+            Some(Err(e)) => (t("tray.unreachable").to_string(), e.clone()),
+            None => (t("app.name").to_string(), self.summary()),
+        }
+    }
+
+    /// What the panel of Plasma shows, as the JSON object it reads: the same as the icon and its
+    /// menu, in the same words, with the name of its icon in the theme of the desktop.
+    fn status(&self) -> String {
+        let reading = self.state.as_ref().map(|state| state.as_ref().ok());
+        // Breeze names its icons as most themes do: where it is not the theme, they are still found.
+        let icons = self.named.unwrap_or(Icons::Breeze { leaf: false });
+        let icon = reading.map_or_else(|| "battery-missing".into(), |data| icons.name(data, self.saving));
+        // What the reading says: a title, the state, a sentence, the charge and the other values.
+        let mut status = match &self.state {
+            Some(Ok(d)) => {
+                // The charge is the bar, and is not said again below it.
+                let charge_name = t(if self.advanced { "value.charge" } else { "easy.charge" });
+                let rows: Vec<_> = d
+                    .details(self.advanced)
+                    .into_iter()
+                    .filter(|(label, _)| label != charge_name)
+                    .map(|(label, value)| json!({ "label": label, "value": value }))
+                    .collect();
+                let (heading, state, note) = if self.advanced {
+                    (d.model(), d.status_text(), String::new())
+                } else {
+                    let (title, note) = d.plain_state();
+                    (title, String::new(), note)
+                };
+                json!({
+                    "heading": heading,
+                    "state": state,
+                    "note": note,
+                    "charge": d.charge_percent(),
+                    "chargeText": d.charge_text().unwrap_or_default(),
+                    "charging": d.is_charging(),
+                    "rows": rows,
+                })
+            }
+            Some(Err(e)) => json!({ "heading": t("tray.unreachable"), "note": e }),
+            None => json!({ "heading": t("tray.connecting") }),
+        };
+        let mut notes = Vec::new();
+        if self.saving {
+            notes.push(t("saver.on").to_string());
+        }
+        if matches!(self.state, Some(Ok(_))) && !self.shutdown {
+            notes.push(format!("{}: {}", t("shutdown.label"), t("shutdown.off")));
+        }
+        let (tip, tip_more) = self.tip();
+        // The panel stands out while there is something to see to: a blackout, a UPS that does not
+        // protect or cannot be reached, a shutdown on its way.
+        let urgent = self.counting
+            || match &self.state {
+                Some(Ok(d)) => d.level() != Level::Online,
+                Some(Err(_)) => true,
+                None => false,
+            };
+        let more = json!({
+            "title": t("app.name"),
+            "icon": icon,
+            "urgent": urgent,
+            "notes": notes,
+            "tooltip": tip,
+            "tooltipSub": tip_more,
+            "counting": self.counting,
+            "open": t("tray.open"),
+            "configure": t("tray.configure"),
+            "stop": t("shutdown.stop"),
+        });
+        if let (Some(status), serde_json::Value::Object(more)) = (status.as_object_mut(), more) {
+            status.extend(more);
+        }
+        status.to_string()
     }
 }
 
@@ -114,15 +197,10 @@ impl ksni::Tray for UpsTray {
     }
 
     fn tool_tip(&self) -> ksni::ToolTip {
-        let (title, description) = match &self.state {
-            Some(Ok(d)) if self.advanced => (d.model(), plain(&d.summary())),
-            Some(Ok(d)) => (d.plain_state().0, plain(&d.detail_lines(false).join(" · "))),
-            Some(Err(e)) => (t("tray.unreachable").to_string(), plain(e)),
-            None => (t("app.name").to_string(), self.summary()),
-        };
+        let (title, description) = self.tip();
         ksni::ToolTip {
             title,
-            description,
+            description: plain(&description),
             ..Default::default()
         }
     }
@@ -230,27 +308,36 @@ pub fn open_window(page: &str) {
 // ---------------------------
 //   run
 // ---------------------------
-/// Registers the icon, opens the window when a page is given (empty for the overview) and keeps
-/// reading the UPS. Returns only on an error: the icon could not be
-/// started, or its service ended.
+/// Registers the icon, or on Plasma feeds its panel, opens the window when a page is given (empty
+/// for the overview) and keeps reading the UPS. Returns when the window asks it to end, or on an
+/// error: the icon could not be started, or its service ended.
 pub fn run(show_window: Option<&str>) -> Result<(), String> {
+    // On Plasma its own panel takes the place of the icon, where it is installed.
+    let mut applet = Applet::start();
     // A missing system tray is no failure: the icon appears as soon as there is one, at login
     // for example, or on GNOME once the AppIndicator extension is turned on.
-    let handle = UpsTray {
-        state: None,
-        look: icon::Look {
-            style: icon::Style::Contrast,
-            minimal: false,
-        },
-        named: None,
-        advanced: false,
-        shutdown: true,
-        counting: false,
-        saving: false,
-    }
-    .assume_sni_available(true)
-    .spawn()
-    .map_err(|e| format!("the tray icon did not start: {e}"))?;
+    let handle = if applet.is_some() {
+        None
+    } else {
+        let first = UpsTray {
+            state: None,
+            look: icon::Look {
+                style: icon::Style::Contrast,
+                minimal: false,
+            },
+            named: None,
+            advanced: false,
+            shutdown: true,
+            counting: false,
+            saving: false,
+        };
+        Some(
+            first
+                .assume_sni_available(true)
+                .spawn()
+                .map_err(|e| format!("the tray icon did not start: {e}"))?,
+        )
+    };
     if let Some(page) = show_window {
         open_window(page);
     }
@@ -268,6 +355,8 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         requests.serve(|request| {
             if request == launch::QUIT {
                 power::tell(Word::Quit);
+            } else if request == launch::STOP {
+                power::tell(Word::Stop);
             } else if let Some(action) = launch::trial_of(&request) {
                 power::tell(Word::Try(action));
             }
@@ -382,8 +471,13 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             saving: saver.saving(),
         };
         if shown.as_ref() != Some(&next) {
-            if handle.update(|tray| *tray = next.clone()).is_none() {
-                return Err("the tray icon's service ended".into());
+            if let Some(handle) = &handle {
+                if handle.update(|tray| *tray = next.clone()).is_none() {
+                    return Err("the tray icon's service ended".into());
+                }
+            }
+            if let Some(applet) = &mut applet {
+                applet.show(&next.status());
             }
             shown = Some(next);
         }
