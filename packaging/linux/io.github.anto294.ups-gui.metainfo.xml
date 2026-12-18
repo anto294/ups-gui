@@ -6,6 +6,7 @@
   <name>UPS Monitor</name>
   <summary>Monitor a NUT-managed UPS from the system tray</summary>
   <summary xml:lang="it">Controlla un UPS gestito da NUT dall'area di notifica</summary>
+  <summary xml:lang="de">Eine von NUT verwaltete USV über den Systemabschnitt überwachen</summary>
   <description>
     <p>
       UPS Monitor watches a UPS managed by Network UPS Tools (NUT), on this
@@ -19,21 +20,34 @@
       le notifiche quando la corrente manca e quando torna, e una finestra con
       quello che l'UPS riporta.
     </p>
+    <p xml:lang="de">
+      UPS Monitor überwacht eine von Network UPS Tools (NUT) verwaltete USV, an
+      diesem Computer oder an einem NUT-Server im Netzwerk: ein Symbol im
+      Systemabschnitt, Benachrichtigungen, wenn der Strom ausfällt und
+      wiederkommt, und ein Fenster mit allem, was die USV meldet.
+    </p>
     <ul>
       <li>A guided setup that finds the UPS plugged in by USB and configures NUT, step by step</li>
       <li xml:lang="it">Una configurazione guidata che trova l'UPS collegato via USB e configura NUT, un passo alla volta</li>
+      <li xml:lang="de">Eine geführte Einrichtung, die die per USB angeschlossene USV findet und NUT Schritt für Schritt einrichtet</li>
       <li>A tray icon whose fill is the charge and whose colour is the state</li>
       <li xml:lang="it">Un'icona il cui riempimento è la carica e il cui colore è lo stato</li>
+      <li xml:lang="de">Ein Symbol, dessen Füllung die Ladung und dessen Farbe den Zustand zeigt</li>
       <li>Notifications for mains power lost and restored, battery almost empty, and communication lost</li>
       <li xml:lang="it">Notifiche per corrente assente e ripristinata, batteria quasi scarica e comunicazione persa</li>
+      <li xml:lang="de">Benachrichtigungen bei Netzausfall und Rückkehr des Stroms, fast leerer Batterie und verlorener Verbindung</li>
       <li>An easy interface with the essentials in plain words, and an advanced one with every value</li>
       <li xml:lang="it">Un'interfaccia semplice con l'essenziale in parole chiare, e una avanzata con tutti i valori</li>
+      <li xml:lang="de">Eine einfache Oberfläche mit dem Wichtigsten in klaren Worten und eine erweiterte mit allen Werten</li>
       <li>A built-in table of UPS models, to name a UPS that does not name itself and estimate its load and runtime</li>
       <li xml:lang="it">Una tabella di modelli di UPS, per dare un nome a un UPS che non lo riporta e stimarne carico e autonomia</li>
+      <li xml:lang="de">Eine eingebaute Tabelle von USV-Modellen, um eine USV zu benennen, die ihren Namen nicht meldet, und ihre Last und Restlaufzeit zu schätzen</li>
       <li>The shutdown of the computer in a blackout, if you ask for it: at a charge, at a runtime left, after a time on battery, or when NUT orders it</li>
       <li xml:lang="it">Lo spegnimento del computer durante un blackout, se lo chiedi: a una percentuale, a un'autonomia rimasta, dopo un tempo a batteria, o quando lo ordina NUT</li>
-      <li>English and Italian</li>
-      <li xml:lang="it">Inglese e italiano</li>
+      <li xml:lang="de">Das Herunterfahren des Computers bei einem Stromausfall, wenn Sie es wünschen: bei einer Ladung, bei einer Restlaufzeit, nach einer Zeit im Batteriebetrieb oder wenn NUT es anordnet</li>
+      <li>English, Italian and German</li>
+      <li xml:lang="it">Inglese, italiano e tedesco</li>
+      <li xml:lang="de">Englisch, Italienisch und Deutsch</li>
     </ul>
     <p>
       It never commands the UPS. Shutting the computer down is left to NUT,
@@ -43,27 +57,35 @@
       Non comanda mai l'UPS. Lo spegnimento del computer è lasciato a NUT, se le
       impostazioni non chiedono altro.
     </p>
+    <p xml:lang="de">
+      Es steuert nie die USV. Das Herunterfahren des Computers bleibt NUT
+      überlassen, sofern die Einstellungen nichts anderes verlangen.
+    </p>
   </description>
   <launchable type="desktop-id">io.github.anto294.ups-gui.desktop</launchable>
   <screenshots>
     <screenshot type="default">
       <caption>The overview on KDE Plasma</caption>
       <caption xml:lang="it">La panoramica su KDE Plasma</caption>
+      <caption xml:lang="de">Die Übersicht unter KDE Plasma</caption>
       <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-overview.png</image>
     </screenshot>
     <screenshot>
       <caption>The easy interface, in plain words</caption>
       <caption xml:lang="it">L'interfaccia semplice, in parole chiare</caption>
+      <caption xml:lang="de">Die einfache Oberfläche, in klaren Worten</caption>
       <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-easy.png</image>
     </screenshot>
     <screenshot>
       <caption>The graphs of the charge, the load and the input voltage</caption>
       <caption xml:lang="it">I grafici di carica, carico e tensione in ingresso</caption>
+      <caption xml:lang="de">Die Diagramme von Ladung, Last und Eingangsspannung</caption>
       <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-graphs.png</image>
     </screenshot>
     <screenshot>
       <caption>The window for GNOME</caption>
       <caption xml:lang="it">La finestra per GNOME</caption>
+      <caption xml:lang="de">Das Fenster für GNOME</caption>
       <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/gnome-overview.png</image>
     </screenshot>
   </screenshots>

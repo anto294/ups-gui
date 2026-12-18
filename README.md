@@ -55,7 +55,7 @@ Early: the first releases are out. It is developed and tried on KDE Plasma (Wayl
 - **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
 - **Models table.** 1818 UPS models from NUT's hardware compatibility list and devices dumps library are built in. A UPS that does not report its own name is told by what it does report (USB ids, driver, firmware family, nominal current and battery voltage). The table also gives the nominal power, so the load is shown in W or VA, and an estimate of the runtime for a UPS that reports none. Every value the UPS did not report itself is marked with ≈.
 - **Keyboard and screen readers.** Every page works without a pointer, and a screen reader such as Orca tells each value with its name, and each step of the guided setup as it comes.
-- **English and Italian**, by the language of the session.
+- **English, Italian and German**, by the language of the session.
 
 ## Requirements
 

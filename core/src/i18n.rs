@@ -1,6 +1,6 @@
 //! The texts of the interface, in English or in the language of the session.
 //!
-//! i18n/en.toml is the reference and i18n/it.toml a translation, both embedded. A text is asked
+//! i18n/en.toml is the reference and the other files of i18n/ its translations, all embedded. A text is asked
 //! for by its key, section and name ("tray.open"); what a translation lacks stays in English.
 
 use std::collections::HashMap;
@@ -11,7 +11,10 @@ use std::sync::{LazyLock, OnceLock};
 const ENGLISH: &str = include_str!("../../i18n/en.toml");
 
 /// The translations there are: the language code a locale starts with, and the embedded file.
-const TRANSLATIONS: &[(&str, &str)] = &[("it", include_str!("../../i18n/it.toml"))];
+const TRANSLATIONS: &[(&str, &str)] = &[
+    ("it", include_str!("../../i18n/it.toml")),
+    ("de", include_str!("../../i18n/de.toml")),
+];
 
 /// The code of the reference.
 const ENGLISH_CODE: &str = "en";
@@ -124,7 +127,7 @@ fn locale() -> String {
 //   translation
 // ---------------------------
 /// The code and the file of the translation for a locale, if there is one: "it_IT.UTF-8" gives
-/// Italian. A list of languages in order of preference, as LANGUAGE holds ("de:it:en"), gives
+/// Italian. A list of languages in order of preference, as LANGUAGE holds ("sv:it:en"), gives
 /// the first there is a text for: Italian here, and nothing, which is English, for "en:it".
 fn translation(locale: &str) -> Option<(&'static str, &'static str)> {
     for wanted in locale.split(':') {
@@ -259,7 +262,8 @@ mod tests {
     fn a_locale_gives_its_language_and_values_fill_a_text() {
         assert!(translation("it_IT.UTF-8").is_some());
         assert!(translation("it:en").is_some());
-        assert!(translation("de:it:en").is_some());
+        assert_eq!(translation("sv:it:en").map(|(code, _)| code), Some("it"));
+        assert_eq!(translation("de_AT.UTF-8").map(|(code, _)| code), Some("de"));
         assert!(translation("en:it").is_none());
         // A value is put in once, whatever it holds.
         assert_eq!(tf("error.closed", &[&"{0}{1}"]), "{0}{1} closed the connection");

@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added
 
 - "Quit" is back, in the menu of the window, where it is not pressed by mistake: it asks first, then ends the icon and the window.
+- The interface speaks German too, written as by those who speak it.
 
 ### Security
 

@@ -11,8 +11,10 @@
   <action id="io.github.anto294.ups-gui.setup-nut">
     <description>Set NUT up for a UPS</description>
     <description xml:lang="it">Configurare NUT per un UPS</description>
+    <description xml:lang="de">NUT für eine USV einrichten</description>
     <message>Authentication is required to set the UPS up</message>
     <message xml:lang="it">Serve l'autenticazione per configurare l'UPS</message>
+    <message xml:lang="de">Zum Einrichten der USV ist eine Authentifizierung erforderlich</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
