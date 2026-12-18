@@ -125,6 +125,43 @@ Kirigami.ApplicationWindow {
         ]
     }
 
+    // The repair of NUT: what it does is said first, with where the files of now are kept.
+    Kirigami.PromptDialog {
+        id: repairPrompt
+
+        readonly property string phase: monitor.repairPhase
+
+        property Kirigami.Action go: Kirigami.Action {
+            icon.name: "document-revert"
+            text: monitor.t("repair.button")
+            onTriggered: monitor.startRepair()
+        }
+        property Kirigami.Action cancel: Kirigami.Action {
+            icon.name: "dialog-cancel"
+            text: monitor.t("settings.cancel")
+            onTriggered: repairPrompt.close()
+        }
+        property Kirigami.Action done: Kirigami.Action {
+            icon.name: "dialog-close"
+            text: monitor.t("repair.close")
+            onTriggered: repairPrompt.close()
+        }
+
+        title: phase === "" ? monitor.t("repair.question") : phase === "working" ? monitor.t("repair.working") : monitor.t("repair.title")
+        subtitle: phase === "" ? monitor.repairLines().join("\n\n")
+                : phase === "working" ? monitor.repairStep
+                : phase === "done" ? monitor.t("repair.done")
+                : monitor.repairProblem
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: phase === "" ? [go, cancel] : phase === "working" ? [] : [done]
+        onClosed: monitor.resetRepair()
+    }
+
+    function askRepair() {
+        monitor.resetRepair();
+        repairPrompt.open();
+    }
+
     Shortcut {
         sequences: [StandardKey.Quit]
         onActivated: Qt.quit()
@@ -413,10 +450,20 @@ Kirigami.ApplicationWindow {
 
                     QQC2.Button {
                         Layout.alignment: Qt.AlignHCenter
+                        visible: monitor.repairOffered
+                        icon.name: "document-revert"
+                        text: monitor.t("repair.title")
+                        Accessible.description: monitor.t("repair.open_note")
+                        highlighted: true
+                        onClicked: root.askRepair()
+                    }
+
+                    QQC2.Button {
+                        Layout.alignment: Qt.AlignHCenter
                         visible: monitor.setupOffered
                         icon.name: "tools-wizard"
                         text: monitor.t("setup.open")
-                        highlighted: true
+                        highlighted: !monitor.repairOffered
                         onClicked: root.openPage("setup")
                     }
 
@@ -1859,6 +1906,18 @@ Kirigami.ApplicationWindow {
                         onClicked: root.openPage("setup")
 
                         QQC2.ToolTip.text: monitor.t("setup.open_note")
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    }
+
+                    QQC2.Button {
+                        visible: monitor.canRepair()
+                        icon.name: "document-revert"
+                        text: monitor.t("repair.title")
+                        Accessible.description: monitor.t("repair.open_note")
+                        onClicked: root.askRepair()
+
+                        QQC2.ToolTip.text: monitor.t("repair.open_note")
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     }

@@ -24,13 +24,14 @@ use ups_gui_core::setup as guided;
 use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, report, samples, shutdown, upsmon};
 
 /// The options of the command line.
-const OPTIONS: [&str; 11] = [
+const OPTIONS: [&str; 12] = [
     "--hidden",
     "--window",
     "--status",
     "--stop",
     upsmon::OPTION,
     guided::OPTION,
+    guided::REPAIR_OPTION,
     report::OPTION,
     "-h",
     "--help",
@@ -47,6 +48,9 @@ fn main() -> ExitCode {
     // As root, and with words of its own after it: nothing else of the command line is read.
     if args.first().is_some_and(|first| first == guided::OPTION) {
         return setup::run(&args[1..]);
+    }
+    if args.first().is_some_and(|first| first == guided::REPAIR_OPTION) {
+        return setup::repair(&args[1..]);
     }
     let has = |flag: &str| args.iter().any(|a| a == flag);
 

@@ -18,13 +18,14 @@ use ups_gui_core::i18n::{spoken, t, tf};
 use ups_gui_core::launch::{self, Requests};
 use ups_gui_core::nut::Level;
 use ups_gui_core::samples::{self, Chart, Measure};
+use ups_gui_core::setup;
 use ups_gui_core::shutdown::{self, NutLimit};
 use ups_gui_core::upsmon;
 use ups_gui_core::view::{self, View};
 use ups_gui_core::{db, AUTHOR, COPYRIGHT, HOMEPAGE, VERSION};
 
 use crate::report;
-use crate::setup::Wizard;
+use crate::setup::{News, Wizard};
 
 /// The size the window opens at.
 const DEFAULT_SIZE: (i32, i32) = (480, 600);
@@ -97,6 +98,8 @@ pub struct Ui {
     error: gtk::Label,
     /// The button of the guided setup, where that is the way out.
     to_setup: gtk::Button,
+    /// The button of the repair of NUT, where that is a way out.
+    to_repair: gtk::Button,
     /// The guided setup, while it is open.
     wizard: RefCell<Option<Rc<Wizard>>>,
     /// Whether the first reading came.
@@ -714,6 +717,13 @@ impl Ui {
                 .halign(gtk::Align::Center)
                 .css_classes(["pill", "suggested-action"])
                 .build(),
+            to_repair: gtk::Button::builder()
+                .label(t("repair.title"))
+                .tooltip_text(t("repair.open_note"))
+                .action_name("win.repair")
+                .halign(gtk::Align::Center)
+                .css_classes(["pill", "suggested-action"])
+                .build(),
             wizard: RefCell::default(),
             greeted: Cell::default(),
             warning: adw::Banner::new(""),
@@ -864,6 +874,7 @@ impl Ui {
         way_out.append(&self.steps);
         way_out.append(&self.aside);
         way_out.append(&self.error);
+        way_out.append(&self.to_repair);
         way_out.append(&self.to_setup);
         way_out.append(&to_settings);
         way_out.append(
@@ -1047,6 +1058,7 @@ impl Ui {
         action("report", |ui| ui.open("report"));
         action("about", |ui| ui.open("about"));
         action("quit", Self::ask_to_quit);
+        action("repair", Self::ask_to_repair);
         app.set_accels_for_action("win.settings", &["<Primary>comma"]);
         app.set_accels_for_action("window.close", &["<Primary>q", "<Primary>w"]);
     }
@@ -1068,6 +1080,61 @@ impl Ui {
             window.close();
         });
         dialog.present(Some(&self.window));
+    }
+
+    /// Asks whether to put NUT back as it last worked, saying first what that replaces and where
+    /// the files of now are kept; then repairs it.
+    fn ask_to_repair(self: &Rc<Self>) {
+        // Over the preferences too, where it is asked from there.
+        if !setup::can_repair() {
+            return;
+        }
+        let dialog = adw::AlertDialog::new(Some(t("repair.question")), Some(&setup::repair_lines().join("\n\n")));
+        dialog.add_responses(&[("cancel", t("settings.cancel")), ("repair", t("repair.button"))]);
+        dialog.set_response_appearance("repair", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        let ui = Rc::clone(self);
+        dialog.connect_response(Some("repair"), move |_, _| ui.repair());
+        dialog.present(Some(&self.window));
+    }
+
+    /// Repairs NUT on a thread of its own, in a dialog that tells each step and then how it went.
+    fn repair(self: &Rc<Self>) {
+        let dialog = adw::AlertDialog::new(Some(t("repair.working")), Some(t("setup.password")));
+        dialog.add_responses(&[("close", t("repair.close"))]);
+        dialog.set_close_response("close");
+        // It closes once the repair is over: the password, then the UPS, are waited for.
+        dialog.set_response_enabled("close", false);
+        dialog.set_can_close(false);
+        dialog.present(Some(&self.window));
+        let (tell, mut told) = futures_channel::mpsc::unbounded::<News>();
+        thread::spawn(move || {
+            let step = tell.clone();
+            let outcome = setup::repair(|line| {
+                let _ = step.unbounded_send(News::Step(line.to_string()));
+            });
+            let _ = tell.unbounded_send(News::End(outcome));
+        });
+        glib::spawn_future_local(async move {
+            while let Some(news) = told.next().await {
+                match news {
+                    News::Step(step) => dialog.set_body(&step),
+                    News::End(outcome) => {
+                        let (heading, body) = if outcome.problem.is_empty() {
+                            (t("repair.title"), t("repair.done").to_string())
+                        } else {
+                            (t("repair.title"), outcome.problem)
+                        };
+                        dialog.set_heading(Some(heading));
+                        dialog.set_body(&body);
+                        dialog.set_can_close(true);
+                        dialog.set_response_enabled("close", true);
+                        return;
+                    }
+                }
+            }
+        });
     }
 
     /// Opens a page: the details, the history or the graphs over the overview, the preferences
@@ -1166,6 +1233,13 @@ impl Ui {
             self.aside.set_visible(!view.guide.aside.is_empty());
             self.error.set_label(error);
             self.to_setup.set_visible(view.guide.setup);
+            self.to_repair.set_visible(view.guide.repair);
+            // One way out stands out: the repair, where there is one.
+            if view.guide.repair {
+                self.to_setup.remove_css_class("suggested-action");
+            } else {
+                self.to_setup.add_css_class("suggested-action");
+            }
             self.phases.set_visible_child_name("error");
             return;
         }
@@ -1380,6 +1454,17 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     let window = Rc::clone(ui);
     guided_row.connect_activated(move |_| window.open("setup"));
     guided.add(&guided_row);
+    // The repair, where the guided setup kept the files of NUT that worked here.
+    if saved.is_local() && setup::can_repair() {
+        let repair_row = adw::ActionRow::builder()
+            .title(t("repair.title"))
+            .subtitle(t("repair.open_note"))
+            .activatable(true)
+            .build();
+        repair_row.add_suffix(&next_arrow());
+        repair_row.set_action_name(Some("win.repair"));
+        guided.add(&repair_row);
+    }
     page.add(&guided);
 
     // The interface: easy or advanced.

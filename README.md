@@ -51,6 +51,7 @@ Early: the first releases are out. It is developed and tried on KDE Plasma (Wayl
 - **Power saving in a blackout.** While the UPS is on battery, ups-gui has the system hold its power saver profile, so that the battery lasts longer, and says so in the panel. When the power is back, or if ups-gui ends, the profile is the one of before. A profile chosen by hand during the blackout wins. The settings turn it off.
 - **A check on the shutdown.** The window says whether this computer will shut down by itself when the battery runs out, by `upsmon` or by ups-gui, and at which limit, and warns when nothing will, or when something would get in the way.
 - **A guide when nothing answers.** At the first start, or when a reading fails, the window says what is missing and the steps that put it right: NUT not installed, `upsd` not running or not listening, a server that does not answer, no UPS in `upsd`, a UPS of another name, a driver that lost its UPS, as after a suspend. Where the guided setup puts it right, its button is there, and the easy interface leaves the commands out.
+- **Repair.** Where NUT of this computer worked once and no longer does, as after its files were changed by hand, "Repair NUT" puts it back as the guided setup last saw it work. It says first that changes made by hand are replaced, and where the files of now are kept: see [Repair](#repair).
 - **A report for a problem.** "Report a problem", in the menu, shows one text with what it takes to find out why something does not work, to be read, saved and dragged into an issue: see [Reporting a problem](#reporting-a-problem).
 - **Easy and advanced.** The easy interface, the default, shows the essentials in plain words: whether the power is there, the battery, and how long it lasts. The advanced one has every value and every setting.
 - **Two modes.** Standalone, with NUT on this computer, or client of a NUT server on the network.
@@ -115,6 +116,7 @@ ups-gui            the tray icon, and the window
 ups-gui --hidden   the tray icon only (what the start at login runs)
 ups-gui --window   the window only
 ups-gui --setup-nut 0665:5161 charge=30    set NUT up, as root, see below
+ups-gui --repair-nut                       put NUT back as it last worked, as root, see below
 ups-gui --upsmon-setup    write the script that sets upsmon up, see below
 ups-gui --report          write the report for a problem, see below
 ups-gui --status          the state, as the panel of Plasma reads it
@@ -168,6 +170,16 @@ With a time on battery chosen in place of a charge, it is ups-gui that shuts the
 "When the UPS says the battery is almost empty" is the `LB` flag of the UPS, at which `upsmon` gives its order (`FSD`) and shuts down. It does not depend on a charge that may be a guess, but how long is left then is up to the UPS, and some raise it late or never. So ups-gui is a net under it: while its icon runs it shuts down at 15 %, or at 25 % where the charge is a guess, should the word not have come. With no one logged in there is no net: let the battery run down once, with the work saved, before trusting the flag.
 
 For a UPS plugged into another computer, or into a NAS such as those of Synology and QNAP, it asks only for the address, changes nothing there, and has ups-gui do the shutdown: `upsmon` would need a password of that server.
+
+### Repair
+
+At its end, once the UPS answers, the guided setup keeps a copy of the files of NUT that work in `/var/lib/ups-gui/nut-good`, for root alone. When NUT of this computer stops working, after a change by hand, an update or a driver that lost the UPS, the window offers "Repair NUT", which is in the settings too. It says what it is going to do, and runs one command as root once the system has had the password:
+
+```sh
+sudo ups-gui --repair-nut
+```
+
+It keeps a copy of the files of NUT as they are now in `/var/lib/ups-gui/nut-before-repair`, in the place of that of the repair before; puts back those of the copy that works, replacing what was changed since; starts NUT again, `upsmon` too where the guided setup had set it up, and the service for the suspend; and waits for the UPS to answer. It takes no other word, and does nothing without a copy that works: then the guided setup is the way.
 
 ### A UPS set up by hand
 

@@ -23,6 +23,8 @@ Uso: ups-gui [OPÇÕES]
   --window     abrir só a janela (o que o ícone executa)
   --setup-nut  configurar o NUT para um nobreak conectado via USB, como root; é o que a
                configuração guiada da janela executa: sudo ups-gui --setup-nut 0665:5161 charge=30
+  --repair-nut deixar o NUT como a configuração guiada o viu funcionar da última vez, como root;
+               a janela executa: sudo ups-gui --repair-nut
   --upsmon-setup  gerar um script que prepara o upsmon, o serviço do NUT, para desligar este
                computador mesmo sem ninguém conectado: ups-gui --upsmon-setup | sudo sh
   --report     gerar um relatório para quem for investigar um problema: ups-gui --report > relatorio.txt
@@ -85,6 +87,8 @@ upsd = "Erro do upsd: {0}"
 [guide]
 easy_setup = "Ainda não há nenhum nobreak configurado"
 easy_setup_note = "Conecte o nobreak a este computador com o cabo USB dele: a configuração guiada cuida do resto. Também serve para um nobreak conectado a outro computador ou a um NAS."
+easy_repair = "O NUT, o programa que conversa com o nobreak, não funciona mais como antes"
+easy_repair_note = "“Reparar” o deixa como estava da última vez que funcionou."
 no_nut = "O NUT não parece estar instalado neste computador"
 install = "Instale o NUT: o pacote se chama nut, ou nut-server e nut-client no Debian e no Ubuntu."
 describe = "Descreva o seu nobreak em {0}/ups.conf: o comando nut-scanner -U sugere as linhas para um conectado via USB."
@@ -155,6 +159,7 @@ will_shut_down_anyway = "Sem ninguém conectado, ou se a bateria chegar lá ante
 will_shut_down_low = "Em uma queda de energia, este computador será desligado quando o nobreak avisar que a bateria está quase descarregada (FSD), mesmo sem ninguém conectado."
 will_shut_down_net = "Se o nobreak avisar tarde ou nunca, o ups-gui desligará este computador em {0}%, enquanto a sua sessão estiver aberta."
 will_not_shut_down = "Em uma queda de energia, este computador não será desligado: você só receberá avisos."
+will_keep = "Uma cópia dos arquivos do NUT será guardada quando estiverem funcionando, em {0}, para “Reparar o NUT”."
 password = "O sistema vai pedir a senha de um administrador."
 by_hand = "O mesmo pelo terminal"
 start = "Configurar"
@@ -436,3 +441,21 @@ bypass_note = "O nobreak está em bypass: os seus aparelhos recebem a energia da
 off_note = "A saída do nobreak está desligada."
 charge = "Bateria"
 runtime = "Autonomia na bateria"
+
+[repair]
+title = "Reparar o NUT"
+open_note = "Deixa o NUT como estava da última vez que funcionou"
+question = "Deixar o NUT como estava da última vez que funcionou?"
+will_put_back = "Os arquivos do NUT em {0} voltam a ser os que a configuração guiada viu funcionando, e o NUT reinicia."
+will_replace = "As mudanças feitas à mão desde então são substituídas. Os arquivos como estão agora ficam copiados em {0}."
+button = "Reparar"
+working = "Reparando o NUT…"
+done = "O NUT está em ordem de novo: o nobreak responde."
+step_keep = "Copiando os arquivos do NUT como estão agora…"
+step_put_back = "Recolocando os arquivos que funcionavam…"
+no_copy = "Não há uma cópia dos arquivos do NUT que funcionavam: refaça a configuração guiada."
+not_kept = "Não foi possível copiar os arquivos do NUT, então nada foi mudado: {0}"
+not_put_back = "Não foi possível recolocar {0}: {1}"
+no_answer = "Os arquivos voltaram e o NUT reiniciou, mas o nobreak ainda não responde: verifique o cabo. Os arquivos como estavam antes estão em {0}."
+usage = "--repair-nut não aceita outras palavras: sudo ups-gui --repair-nut"
+close = "Fechar"

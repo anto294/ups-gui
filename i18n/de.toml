@@ -23,6 +23,8 @@ Aufruf: ups-gui [OPTIONEN]
   --window     nur das Fenster öffnen (das, was das Symbol startet)
   --setup-nut  NUT für eine per USB angeschlossene USV einrichten, als root; die geführte
                Einrichtung des Fensters ruft das auf: sudo ups-gui --setup-nut 0665:5161 charge=30
+  --repair-nut  NUT so wiederherstellen, wie die geführte Einrichtung es zuletzt funktionieren
+               sah, als root; das Fenster ruft das auf: sudo ups-gui --repair-nut
   --upsmon-setup  ein Skript schreiben, das upsmon, den Dienst von NUT, so einrichtet, dass er
                diesen Computer auch herunterfährt, wenn niemand angemeldet ist: ups-gui --upsmon-setup | sudo sh
   --report     einen Bericht für die Fehlersuche schreiben: ups-gui --report > bericht.txt
@@ -85,6 +87,8 @@ upsd = "upsd-Fehler: {0}"
 [guide]
 easy_setup = "Noch keine USV eingerichtet"
 easy_setup_note = "Schließen Sie die USV mit ihrem USB-Kabel an diesen Computer an: Den Rest erledigt die geführte Einrichtung. Sie eignet sich auch für eine USV, die an einem anderen Computer oder einem NAS hängt."
+easy_repair = "NUT, das Programm, das mit der USV spricht, funktioniert nicht mehr wie zuvor"
+easy_repair_note = "„Reparieren“ stellt es so wieder her, wie es zuletzt funktioniert hat."
 no_nut = "NUT scheint auf diesem Computer nicht installiert zu sein"
 install = "Installieren Sie NUT: Das Paket heißt nut, unter Debian und Ubuntu nut-server und nut-client."
 describe = "Beschreiben Sie Ihre USV in {0}/ups.conf: Der Befehl nut-scanner -U schlägt die Zeilen für eine USV an USB vor."
@@ -155,6 +159,7 @@ will_shut_down_anyway = "Ist niemand angemeldet oder erreicht die Batterie vorhe
 will_shut_down_low = "Bei einem Stromausfall fährt dieser Computer herunter, sobald die USV meldet, dass die Batterie fast leer ist (FSD), auch wenn niemand angemeldet ist."
 will_shut_down_net = "Meldet die USV das spät oder nie, fährt ups-gui diesen Computer bei {0} % herunter, solange Sie angemeldet sind."
 will_not_shut_down = "Bei einem Stromausfall wird dieser Computer nicht heruntergefahren: Sie werden nur benachrichtigt."
+will_keep = "Eine Kopie der Dateien von NUT wird aufbewahrt, sobald sie funktionieren, in {0}, für „NUT reparieren“."
 password = "Das System fragt nach dem Passwort eines Administrators."
 by_hand = "Dasselbe im Terminal"
 start = "Einrichten"
@@ -436,3 +441,21 @@ bypass_note = "Die USV ist im Bypass: Ihre Geräte bekommen den Netzstrom ungefi
 off_note = "Der Ausgang der USV ist aus."
 charge = "Batterie"
 runtime = "Laufzeit mit Batterie"
+
+[repair]
+title = "NUT reparieren"
+open_note = "Stellt NUT so wieder her, wie es zuletzt funktioniert hat"
+question = "NUT so wiederherstellen, wie es zuletzt funktioniert hat?"
+will_put_back = "Die Dateien von NUT in {0} werden auf die zurückgesetzt, die die geführte Einrichtung funktionieren sah, und NUT startet neu."
+will_replace = "Änderungen, die seitdem von Hand gemacht wurden, werden ersetzt. Die Dateien, wie sie jetzt sind, bleiben als Kopie in {0}."
+button = "Reparieren"
+working = "NUT wird repariert …"
+done = "NUT ist wieder in Ordnung: Die USV antwortet."
+step_keep = "Die Dateien von NUT werden kopiert, wie sie jetzt sind …"
+step_put_back = "Die Dateien, die funktioniert haben, werden zurückgelegt …"
+no_copy = "Es gibt keine Kopie der Dateien von NUT, die funktioniert haben: Führen Sie die geführte Einrichtung erneut aus."
+not_kept = "Die Dateien von NUT konnten nicht kopiert werden, darum wurde nichts geändert: {0}"
+not_put_back = "{0} konnte nicht zurückgelegt werden: {1}"
+no_answer = "Die Dateien sind zurückgelegt und NUT ist neu gestartet, aber die USV antwortet noch nicht: Prüfen Sie ihr Kabel. Die Dateien, wie sie vorher waren, liegen in {0}."
+usage = "--repair-nut nimmt keine weiteren Wörter: sudo ups-gui --repair-nut"
+close = "Schließen"
