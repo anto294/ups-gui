@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- The icon waits with a few threads, where it had one for each core of the computer besides: 9 in place of 16 on one of twelve cores, and a little less memory.
+
 ## [0.4.0] - 2026-12-18
 
 Who set NUT up with the guided setup should run it once more after the update: the driver of the UPS then sleeps with the computer, and the UPS is read again after a suspend.
