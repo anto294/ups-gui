@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed
 
 - The icon waits with a few threads, where it had one for each core of the computer besides: 9 in place of 16 on one of twelve cores, and a little less memory.
+- The panel of Plasma takes the state apart only when it has changed, not every two seconds.
 
 ## [0.4.0] - 2026-12-18
 
