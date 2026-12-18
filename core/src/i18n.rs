@@ -14,6 +14,7 @@ const ENGLISH: &str = include_str!("../../i18n/en.toml");
 const TRANSLATIONS: &[(&str, &str)] = &[
     ("it", include_str!("../../i18n/it.toml")),
     ("de", include_str!("../../i18n/de.toml")),
+    ("fr", include_str!("../../i18n/fr.toml")),
 ];
 
 /// The code of the reference.
