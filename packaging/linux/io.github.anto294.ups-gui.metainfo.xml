@@ -8,6 +8,7 @@
   <summary xml:lang="it">Controlla un UPS gestito da NUT dall'area di notifica</summary>
   <summary xml:lang="de">Eine von NUT verwaltete USV über den Systemabschnitt überwachen</summary>
   <summary xml:lang="fr">Surveiller un onduleur géré par NUT depuis la zone de notification</summary>
+  <summary xml:lang="es">Vigila un SAI gestionado por NUT desde el área de notificación</summary>
   <description>
     <p>
       UPS Monitor watches a UPS managed by Network UPS Tools (NUT), on this
@@ -33,35 +34,48 @@
       de notification, des notifications quand le courant est coupé et quand
       il revient, et une fenêtre avec ce que rapporte l'onduleur.
     </p>
+    <p xml:lang="es">
+      UPS Monitor vigila un SAI gestionado por Network UPS Tools (NUT), en
+      este equipo o en un servidor NUT de la red: un icono en el área de
+      notificación, notificaciones cuando se va la luz y cuando vuelve, y una
+      ventana con lo que indica el SAI.
+    </p>
     <ul>
       <li>A guided setup that finds the UPS plugged in by USB and configures NUT, step by step</li>
       <li xml:lang="it">Una configurazione guidata che trova l'UPS collegato via USB e configura NUT, un passo alla volta</li>
       <li xml:lang="de">Eine geführte Einrichtung, die die per USB angeschlossene USV findet und NUT Schritt für Schritt einrichtet</li>
       <li xml:lang="fr">Une configuration guidée qui trouve l'onduleur branché en USB et configure NUT, étape par étape</li>
+      <li xml:lang="es">Una configuración guiada que encuentra el SAI conectado por USB y configura NUT, paso a paso</li>
       <li>A tray icon whose fill is the charge and whose colour is the state</li>
       <li xml:lang="it">Un'icona il cui riempimento è la carica e il cui colore è lo stato</li>
       <li xml:lang="de">Ein Symbol, dessen Füllung die Ladung und dessen Farbe den Zustand zeigt</li>
       <li xml:lang="fr">Une icône dont le remplissage indique la charge, et la couleur l'état</li>
+      <li xml:lang="es">Un icono cuyo relleno es la carga y cuyo color es el estado</li>
       <li>Notifications for mains power lost and restored, battery almost empty, and communication lost</li>
       <li xml:lang="it">Notifiche per corrente assente e ripristinata, batteria quasi scarica e comunicazione persa</li>
       <li xml:lang="de">Benachrichtigungen bei Netzausfall und Rückkehr des Stroms, fast leerer Batterie und verlorener Verbindung</li>
       <li xml:lang="fr">Des notifications en cas de coupure et de retour du courant, de batterie presque vide et de communication perdue</li>
+      <li xml:lang="es">Notificaciones de corte y vuelta de la corriente, batería casi agotada y comunicación perdida</li>
       <li>An easy interface with the essentials in plain words, and an advanced one with every value</li>
       <li xml:lang="it">Un'interfaccia semplice con l'essenziale in parole chiare, e una avanzata con tutti i valori</li>
       <li xml:lang="de">Eine einfache Oberfläche mit dem Wichtigsten in klaren Worten und eine erweiterte mit allen Werten</li>
       <li xml:lang="fr">Une interface simple avec l'essentiel en mots clairs, et une interface avancée avec toutes les valeurs</li>
+      <li xml:lang="es">Una interfaz sencilla con lo esencial en palabras claras, y otra avanzada con todos los valores</li>
       <li>A built-in table of UPS models, to name a UPS that does not name itself and estimate its load and runtime</li>
       <li xml:lang="it">Una tabella di modelli di UPS, per dare un nome a un UPS che non lo riporta e stimarne carico e autonomia</li>
       <li xml:lang="de">Eine eingebaute Tabelle von USV-Modellen, um eine USV zu benennen, die ihren Namen nicht meldet, und ihre Last und Restlaufzeit zu schätzen</li>
       <li xml:lang="fr">Une table intégrée de modèles d'onduleurs, pour nommer un onduleur qui ne donne pas son nom et estimer sa charge et son autonomie</li>
+      <li xml:lang="es">Una tabla integrada de modelos de SAI, para poner nombre a un SAI que no lo indica y estimar su carga y su autonomía</li>
       <li>The shutdown of the computer in a blackout, if you ask for it: at a charge, at a runtime left, after a time on battery, or when NUT orders it</li>
       <li xml:lang="it">Lo spegnimento del computer durante un blackout, se lo chiedi: a una percentuale, a un'autonomia rimasta, dopo un tempo a batteria, o quando lo ordina NUT</li>
       <li xml:lang="de">Das Herunterfahren des Computers bei einem Stromausfall, wenn Sie es wünschen: bei einer Ladung, bei einer Restlaufzeit, nach einer Zeit im Batteriebetrieb oder wenn NUT es anordnet</li>
       <li xml:lang="fr">L'arrêt de l'ordinateur pendant une coupure, si vous le demandez : à un niveau de charge, à une autonomie restante, après un temps sur batterie, ou quand NUT l'ordonne</li>
-      <li>English, Italian, German and French</li>
-      <li xml:lang="it">Inglese, italiano, tedesco e francese</li>
-      <li xml:lang="de">Englisch, Italienisch, Deutsch und Französisch</li>
-      <li xml:lang="fr">Anglais, italien, allemand et français</li>
+      <li xml:lang="es">El apagado del equipo durante un apagón, si lo pides: a un porcentaje, a una autonomía restante, tras un tiempo con batería o cuando lo ordene NUT</li>
+      <li>English, Italian, German, French and Spanish</li>
+      <li xml:lang="it">Inglese, italiano, tedesco, francese e spagnolo</li>
+      <li xml:lang="de">Englisch, Italienisch, Deutsch, Französisch und Spanisch</li>
+      <li xml:lang="fr">Anglais, italien, allemand, français et espagnol</li>
+      <li xml:lang="es">Inglés, italiano, alemán, francés y español</li>
     </ul>
     <p>
       It never commands the UPS. Shutting the computer down is left to NUT,
@@ -79,6 +93,10 @@
       Il ne commande jamais l'onduleur. L'arrêt de l'ordinateur est laissé à
       NUT, sauf si les paramètres demandent autre chose.
     </p>
+    <p xml:lang="es">
+      Nunca da órdenes al SAI. El apagado del equipo se deja a NUT, salvo que
+      los ajustes pidan otra cosa.
+    </p>
   </description>
   <launchable type="desktop-id">io.github.anto294.ups-gui.desktop</launchable>
   <screenshots>
@@ -87,6 +105,7 @@
       <caption xml:lang="it">La panoramica su KDE Plasma</caption>
       <caption xml:lang="de">Die Übersicht unter KDE Plasma</caption>
       <caption xml:lang="fr">La vue d'ensemble sous KDE Plasma</caption>
+      <caption xml:lang="es">El resumen en KDE Plasma</caption>
       <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-overview.png</image>
     </screenshot>
     <screenshot>
@@ -94,6 +113,7 @@
       <caption xml:lang="it">L'interfaccia semplice, in parole chiare</caption>
       <caption xml:lang="de">Die einfache Oberfläche, in klaren Worten</caption>
       <caption xml:lang="fr">L'interface simple, en mots clairs</caption>
+      <caption xml:lang="es">La interfaz sencilla, en palabras claras</caption>
       <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-easy.png</image>
     </screenshot>
     <screenshot>
@@ -101,6 +121,7 @@
       <caption xml:lang="it">I grafici di carica, carico e tensione in ingresso</caption>
       <caption xml:lang="de">Die Diagramme von Ladung, Last und Eingangsspannung</caption>
       <caption xml:lang="fr">Les graphiques du niveau de batterie, de la charge et de la tension d'entrée</caption>
+      <caption xml:lang="es">Los gráficos de la carga de la batería, la carga de salida y la tensión de entrada</caption>
       <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-graphs.png</image>
     </screenshot>
     <screenshot>
@@ -108,6 +129,7 @@
       <caption xml:lang="it">La finestra per GNOME</caption>
       <caption xml:lang="de">Das Fenster für GNOME</caption>
       <caption xml:lang="fr">La fenêtre pour GNOME</caption>
+      <caption xml:lang="es">La ventana para GNOME</caption>
       <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/gnome-overview.png</image>
     </screenshot>
   </screenshots>
