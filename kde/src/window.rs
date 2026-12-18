@@ -444,9 +444,9 @@ impl qobject::Monitor {
         QString::from(i18n::text(&key).unwrap_or(&key))
     }
 
-    /// A saved setting as text.
+    /// A saved setting as text, as it is on disk: the panel of Plasma may have changed one.
     fn setting(&self, name: &QString) -> QString {
-        let saved = &self.rust().saved;
+        let saved = &Config::read().unwrap_or_else(|_| self.rust().saved.clone());
         let text = match name.to_string().as_str() {
             "host" => saved.host.clone(),
             "port" => saved.port.to_string(),
@@ -564,14 +564,21 @@ impl qobject::Monitor {
     /// Saves the settings and hands them to the reading thread; the answer is empty, or why
     /// saving failed.
     fn save(mut self: Pin<&mut Self>, names: &QStringList, values: &QStringList) -> QString {
-        let mut cfg = self.rust().saved.clone();
+        let saved = self.rust().saved.clone();
+        // On the settings as they are on disk, with only what the page changed: the panel of
+        // Plasma may have changed one since the page was filled in.
+        let mut cfg = Config::read().unwrap_or_else(|_| saved.clone());
         let mut autostart = config::autostart_enabled();
         for (name, value) in names.iter().zip(values.iter()) {
             let (name, value) = (name.to_string(), value.to_string());
             if name == "autostart" {
                 autostart = value == "true";
             } else {
-                edit(&mut cfg, &name, value);
+                let mut probe = saved.clone();
+                edit(&mut probe, &name, value.clone());
+                if probe != saved {
+                    edit(&mut cfg, &name, value);
+                }
             }
         }
         match self.as_mut().adopt(cfg.checked(), autostart) {
