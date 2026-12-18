@@ -13,10 +13,12 @@
     <description xml:lang="it">Configurare NUT per un UPS</description>
     <description xml:lang="de">NUT für eine USV einrichten</description>
     <description xml:lang="fr">Configurer NUT pour un onduleur</description>
+    <description xml:lang="es">Configurar NUT para un SAI</description>
     <message>Authentication is required to set the UPS up</message>
     <message xml:lang="it">Serve l'autenticazione per configurare l'UPS</message>
     <message xml:lang="de">Zum Einrichten der USV ist eine Authentifizierung erforderlich</message>
     <message xml:lang="fr">Une authentification est requise pour configurer l'onduleur</message>
+    <message xml:lang="es">Se necesita autenticación para configurar el SAI</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
