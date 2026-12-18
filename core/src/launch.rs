@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -142,10 +142,31 @@ impl Requests {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
             _ => {}
         }
-        let listener = UnixListener::bind(path)?;
-        // The user's own: the folder of the session is, but its stand-in, the temporary one, is not.
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
-        Ok(Self { listener, known })
+        // The socket is the user's own from its first instant. The folder of the session is, but its
+        // stand-in, the temporary one, is open to all: there the socket is made in a folder of the
+        // user's own, and moved to its place only once no one else can reach it.
+        let name = path.file_name().ok_or(io::ErrorKind::InvalidInput)?;
+        let private = path.with_file_name(format!(".{}.{}", name.to_string_lossy(), std::process::id()));
+        let made = private.join(name);
+        let folder = fs::DirBuilder::new().mode(0o700).create(&private);
+        if folder.as_ref().is_err_and(|e| e.kind() == io::ErrorKind::AlreadyExists) {
+            // Left by a program of the same number that ended before it could take it away.
+            fs::remove_dir_all(&private)?;
+            fs::DirBuilder::new().mode(0o700).create(&private)?;
+        } else {
+            folder?;
+        }
+        let listener = UnixListener::bind(&made).and_then(|listener| {
+            fs::set_permissions(&made, fs::Permissions::from_mode(0o600))?;
+            fs::rename(&made, path)?;
+            Ok(listener)
+        });
+        let _ = fs::remove_file(&made);
+        let _ = fs::remove_dir(&private);
+        Ok(Self {
+            listener: listener?,
+            known,
+        })
     }
 
     /// Hands each request to `take`, from a thread of its own, for as long as the program runs. To
@@ -310,6 +331,9 @@ mod tests {
         assert_eq!(pages.recv_timeout(wait).as_deref(), Ok("settings"));
         // What is not a page is dropped: the next one is the empty request, to come forward.
         assert_eq!(pages.recv_timeout(wait).as_deref(), Ok(""));
+        // The user's own, and nothing else is left beside it.
+        assert_eq!(std::fs::metadata(&socket).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(std::fs::read_dir(&base).unwrap().count(), 1);
         std::fs::remove_dir_all(&base).unwrap();
     }
 
