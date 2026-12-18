@@ -150,6 +150,21 @@ pub fn message(text: &str) {
     });
 }
 
+/// Takes the lasting notification off the screen, as the icon ends: no other would take its place.
+pub fn close_lasting() {
+    let Ok(mut center) = center().lock() else { return };
+    let (Some(conn), id) = (center.conn.clone(), center.lasting) else {
+        return;
+    };
+    if id == 0 {
+        return;
+    }
+    center.lasting = 0;
+    if let Err(e) = conn.call_method(Some(SERVICE.0), SERVICE.1, Some(SERVICE.2), "CloseNotification", &(id,)) {
+        eprintln!("ups-gui: notification not closed: {e}");
+    }
+}
+
 // ---------------------------
 //   send
 // ---------------------------

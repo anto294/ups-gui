@@ -778,6 +778,9 @@ impl Ui {
         menu.append(Some(t("window.settings")), Some("win.settings"));
         menu.append(Some(t("report.title")), Some("win.report"));
         menu.append(Some(&tf("window.about", &[&t("app.name")])), Some("win.about"));
+        let last = gio::Menu::new();
+        last.append(Some(t("window.quit")), Some("win.quit"));
+        menu.append_section(None, &last);
         let header = adw::HeaderBar::new();
         header.pack_end(
             &gtk::MenuButton::builder()
@@ -1043,8 +1046,28 @@ impl Ui {
         action("setup", |ui| ui.open("setup"));
         action("report", |ui| ui.open("report"));
         action("about", |ui| ui.open("about"));
+        action("quit", Self::ask_to_quit);
         app.set_accels_for_action("win.settings", &["<Primary>comma"]);
         app.set_accels_for_action("window.close", &["<Primary>q", "<Primary>w"]);
+    }
+
+    /// Asks whether to end the tray icon too, as it ends the notifications and the shutdown of
+    /// ups-gui; then ends it, and the window with it.
+    fn ask_to_quit(self: &Rc<Self>) {
+        if self.window.visible_dialog().is_some() {
+            return;
+        }
+        let dialog = adw::AlertDialog::new(Some(t("window.quit_title")), Some(t("window.quit_note")));
+        dialog.add_responses(&[("cancel", t("settings.cancel")), ("quit", t("window.quit_button"))]);
+        dialog.set_response_appearance("quit", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        let window = self.window.clone();
+        dialog.connect_response(Some("quit"), move |_, _| {
+            launch::quit_icon();
+            window.close();
+        });
+        dialog.present(Some(&self.window));
     }
 
     /// Opens a page: the details, the history or the graphs over the overview, the preferences

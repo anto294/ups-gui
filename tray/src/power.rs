@@ -37,6 +37,8 @@ pub enum Word {
     Stop,
     /// To try the shutdown, without turning the computer off.
     Try(ShutdownAction),
+    /// To end the icon, from the menu of the window, once asked.
+    Quit,
 }
 
 // ---------------------------
