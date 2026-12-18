@@ -38,6 +38,8 @@ pub struct Applet {
     bus: Connection,
     /// Whether the name is held.
     named: bool,
+    /// The coloured icon drawn last, when the panel has it in place of the desktop's own.
+    picture: Option<PathBuf>,
 }
 
 // ---------------------------
@@ -53,13 +55,18 @@ impl Applet {
         }
         let path = status_path()?;
         let bus = connection::Builder::session().ok()?.build().ok()?;
-        Some(Self { path, bus, named: false })
+        Some(Self {
+            path,
+            bus,
+            named: false,
+            picture: None,
+        })
     }
 
     /// Hands the applet what it shows: a JSON object, which only it reads. The file is replaced
     /// whole, so that it never reads one half written.
     pub fn show(&mut self, status: &str) {
-        if let Err(e) = write(&self.path, status) {
+        if let Err(e) = write(&self.path, status.as_bytes()) {
             eprintln!("ups-gui: {}: {e}", self.path.display());
             return;
         }
@@ -85,11 +92,33 @@ impl Applet {
     }
 }
 
+impl Applet {
+    /// The file of the coloured icon of a look: `name` tells the look, `draw` makes the PNG. Each
+    /// look has a file of its own, since Plasma does not read a file again under the same name;
+    /// the one before goes. None when it cannot be written.
+    pub fn picture(&mut self, name: &str, draw: impl FnOnce() -> Vec<u8>) -> Option<String> {
+        let path = self.path.with_file_name(format!("ups-gui-icon-{name}.png"));
+        if self.picture.as_ref() != Some(&path) {
+            if let Err(e) = write(&path, &draw()) {
+                eprintln!("ups-gui: {}: {e}", path.display());
+                return None;
+            }
+            if let Some(before) = self.picture.replace(path.clone()) {
+                let _ = fs::remove_file(before);
+            }
+        }
+        Some(path.to_string_lossy().into_owned())
+    }
+}
+
 impl Drop for Applet {
     /// The applet goes with the name, and what it read with it.
     fn drop(&mut self) {
         let _ = self.bus.release_name(BUS_NAME);
         let _ = fs::remove_file(&self.path);
+        if let Some(picture) = &self.picture {
+            let _ = fs::remove_file(picture);
+        }
     }
 }
 
@@ -116,7 +145,7 @@ fn status_path() -> Option<PathBuf> {
 }
 
 /// Writes a file whole: beside it first, then in its place.
-fn write(path: &Path, text: &str) -> io::Result<()> {
+fn write(path: &Path, data: &[u8]) -> io::Result<()> {
     let name = path.file_name().ok_or(io::ErrorKind::InvalidInput)?;
     let next = path.with_file_name(format!(".{}.{}", name.to_string_lossy(), std::process::id()));
     let mut file = OpenOptions::new()
@@ -125,7 +154,7 @@ fn write(path: &Path, text: &str) -> io::Result<()> {
         .truncate(true)
         .mode(0o600)
         .open(&next)?;
-    file.write_all(text.as_bytes())?;
+    file.write_all(data)?;
     drop(file);
     fs::rename(&next, path)
 }
@@ -176,8 +205,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ups-gui-status-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join(STATUS_FILE);
-        write(&path, "{\"a\":1}").unwrap();
-        write(&path, "{}").unwrap();
+        write(&path, b"{\"a\":1}").unwrap();
+        write(&path, b"{}").unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
         assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
