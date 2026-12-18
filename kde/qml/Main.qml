@@ -101,6 +101,30 @@ Kirigami.ApplicationWindow {
         onTriggered: now = Date.now()
     }
 
+    // The icon too: asked first, as it ends the notifications and the shutdown of ups-gui.
+    Kirigami.PromptDialog {
+        id: quitPrompt
+
+        title: monitor.t("window.quit_title")
+        subtitle: monitor.t("window.quit_note")
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                icon.name: "application-exit"
+                text: monitor.t("window.quit_button")
+                onTriggered: {
+                    monitor.quitIcon();
+                    Qt.quit();
+                }
+            },
+            Kirigami.Action {
+                icon.name: "dialog-cancel"
+                text: monitor.t("settings.cancel")
+                onTriggered: quitPrompt.close()
+            }
+        ]
+    }
+
     Shortcut {
         sequences: [StandardKey.Quit]
         onActivated: Qt.quit()
@@ -288,6 +312,12 @@ Kirigami.ApplicationWindow {
                     // In the menu of the page, where the desktop's applications keep it.
                     displayHint: Kirigami.DisplayHint.AlwaysHide
                     onTriggered: root.pageStack.layers.push(aboutPage)
+                },
+                Kirigami.Action {
+                    icon.name: "application-exit"
+                    text: monitor.t("window.quit")
+                    displayHint: Kirigami.DisplayHint.AlwaysHide
+                    onTriggered: quitPrompt.open()
                 }
             ]
 

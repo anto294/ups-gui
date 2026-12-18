@@ -172,6 +172,11 @@ pub mod qobject {
         #[cxx_name = "tryShutdown"]
         fn try_shutdown(self: &Monitor, action: &QString) -> QString;
 
+        /// Ends the tray icon, as the user asked: its notifications, and the shutdown it does.
+        #[qinvokable]
+        #[cxx_name = "quitIcon"]
+        fn quit_icon(self: &Monitor);
+
         /// A fact about the application: id, homepage, bugs, issue_page (where a problem is told),
         /// license, author or copyright.
         #[qinvokable]
@@ -482,6 +487,10 @@ impl qobject::Monitor {
     }
 
     /// Asks the tray icon to try the shutdown.
+    fn quit_icon(&self) {
+        launch::quit_icon();
+    }
+
     fn try_shutdown(&self, action: &QString) -> QString {
         QString::from(launch::try_shutdown(ShutdownAction::from_name(&action.to_string())))
     }

@@ -45,6 +45,9 @@ const TRAY_SOCKET: &str = "ups-gui-tray.sock";
 /// What a request to try the shutdown starts with, before the name of the way to turn off.
 const TRIAL: &str = "try ";
 
+/// The request that ends the tray icon, from the menu of the window.
+pub const QUIT: &str = "quit";
+
 /// The longest request read: the name of a page, or of a trial.
 const MAX_REQUEST: u64 = 64;
 
@@ -181,10 +184,20 @@ fn ask(path: &Path, request: &str) -> bool {
 // ---------------------------
 //   The trial of the shutdown
 // ---------------------------
-/// The requests to try the shutdown, for the tray icon, which holds its lock; None when they
-/// cannot be listened for.
+/// The requests of the window to the tray icon, which holds its lock: to try the shutdown, or to
+/// end. None when they cannot be listened for.
 pub fn trials() -> Option<Requests> {
-    Requests::bind(&config::runtime_dir().join(TRAY_SOCKET), |line| trial_of(line).is_some()).ok()
+    Requests::bind(&config::runtime_dir().join(TRAY_SOCKET), is_for_icon).ok()
+}
+
+/// Whether a line is a request the tray icon takes.
+fn is_for_icon(line: &str) -> bool {
+    line == QUIT || trial_of(line).is_some()
+}
+
+/// Ends the tray icon, as the user asked from the window; false when none runs.
+pub fn quit_icon() -> bool {
+    ask(&config::runtime_dir().join(TRAY_SOCKET), QUIT)
 }
 
 /// How the computer is to turn off in the trial a request asks for.
@@ -307,6 +320,9 @@ mod tests {
         assert_eq!(trial_of("try reboot"), None);
         assert_eq!(trial_of("poweroff"), None);
         assert_eq!(trial_of(""), None);
+        // The icon takes those and the word to end, and nothing else.
+        assert!(is_for_icon("try poweroff") && is_for_icon(QUIT));
+        assert!(!is_for_icon("quit now") && !is_for_icon("settings") && !is_for_icon(""));
     }
 
     #[test]

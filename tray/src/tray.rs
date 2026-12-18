@@ -266,7 +266,9 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let words = Words::new();
     if let Some(requests) = launch::trials() {
         requests.serve(|request| {
-            if let Some(action) = launch::trial_of(&request) {
+            if request == launch::QUIT {
+                power::tell(Word::Quit);
+            } else if let Some(action) = launch::trial_of(&request) {
                 power::tell(Word::Try(action));
             }
         });
@@ -387,6 +389,18 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         }
         let pause = if trial.is_some() { 1 } else { keeper.pause(&cfg) };
         match words.wait(Duration::from_secs(pause)) {
+            // What runs ends with a word before the icon does: no notice stays on screen to say the
+            // computer turns off, with a button that no one hears any more.
+            Some(Word::Quit) => {
+                if trial.take().is_some() {
+                    notify::alert(t("trial.quit"), false, false);
+                } else if keeper.stop() {
+                    notify::alert(t("shutdown.quit"), false, false);
+                } else {
+                    notify::close_lasting();
+                }
+                return Ok(());
+            }
             Some(Word::Stop) if trial.take().is_some() => notify::alert(t("trial.stopped"), false, false),
             Some(Word::Stop) if keeper.stop() => notify::alert(t("shutdown.stopped"), false, false),
             Some(Word::Try(action)) if !keeper.counting() => {
