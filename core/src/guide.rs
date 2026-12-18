@@ -2,9 +2,12 @@
 //! start with no NUT yet, a server that does not listen, a UPS upsd does not know, a driver that
 //! lost its UPS: each has its own.
 
+use std::path::Path;
+
 use crate::config::{self, Config};
 use crate::i18n::{t, tf};
 use crate::nut::{self, Cause, Failure};
+use crate::setup;
 
 // ---------------------------
 //   Guide
@@ -34,6 +37,8 @@ pub struct Local {
     pub running: bool,
     /// The folder of the settings of NUT.
     pub conf: &'static str,
+    /// Whether the guided setup has the driver of the UPS sleep with the computer.
+    pub sleeps: bool,
 }
 
 // ---------------------------
@@ -46,6 +51,7 @@ impl Local {
             installed: nut::upsd_installed(),
             running: nut::upsd_running(),
             conf: nut::conf_dir(),
+            sleeps: Path::new(setup::SLEEP_UNIT).exists(),
         }
     }
 }
@@ -136,6 +142,21 @@ fn build(failure: &Failure, cfg: &Config, local: Local) -> Guide {
             }],
             String::new(),
         ),
+        // Many drivers lose the UPS while the computer sleeps; the guided setup has them let go of it.
+        Cause::Driver if here && local.installed && !local.sleeps => (
+            text("guide.driver"),
+            if cfg.advanced {
+                vec![
+                    text("guide.driver_sleep"),
+                    text("guide.cable"),
+                    text("guide.restart_driver"),
+                    text("guide.driver_log"),
+                ]
+            } else {
+                vec![text("guide.driver_sleep"), text("guide.cable")]
+            },
+            String::new(),
+        ),
         Cause::Driver => (
             text("guide.driver"),
             vec![text("guide.cable"), text("guide.restart_driver"), text("guide.driver_log")],
@@ -147,9 +168,10 @@ fn build(failure: &Failure, cfg: &Config, local: Local) -> Guide {
     let setup = match failure.cause {
         Cause::NoServer => here && !local.running,
         Cause::NoUps => here,
+        Cause::Driver => here && local.installed && !local.sleeps,
         _ => false,
     };
-    if setup && !cfg.advanced {
+    if setup && !cfg.advanced && failure.cause != Cause::Driver {
         // The easy interface leaves the files and the commands to the guided setup.
         return Guide {
             title: text("guide.easy_setup"),
@@ -178,12 +200,13 @@ mod tests {
         }
     }
 
-    /// A computer with NUT in that state.
+    /// A computer with NUT in that state, its driver sleeping with it.
     fn local(installed: bool, running: bool) -> Local {
         Local {
             installed,
             running,
             conf: "/etc/nut",
+            sleeps: true,
         }
     }
 
@@ -228,6 +251,34 @@ mod tests {
         assert_eq!(offered(Cause::NoServer, "nas", false, false), (false, 3));
         assert_eq!(offered(Cause::NoUps, "nas", false, true), (false, 2));
         assert_eq!(offered(Cause::Driver, "localhost", false, true), (false, 3));
+    }
+
+    #[test]
+    fn a_driver_that_does_not_sleep_with_the_computer_is_sent_to_the_guided_setup() {
+        let awake = Local {
+            sleeps: false,
+            ..local(true, true)
+        };
+        let easy = build(&failure(Cause::Driver), &Config::default(), awake);
+        assert_eq!(easy.title, "The driver of the UPS does not answer");
+        assert!(easy.setup);
+        assert_eq!(easy.steps.len(), 2);
+        assert!(easy.steps[0].contains("guided setup again"));
+
+        let advanced = Config {
+            advanced: true,
+            ..Config::default()
+        };
+        let steps = build(&failure(Cause::Driver), &advanced, awake).steps;
+        assert_eq!(steps.len(), 4);
+        assert!(steps.iter().any(|step| step.contains("systemctl restart")));
+
+        // A server on another computer is set up there.
+        let nas = Config {
+            host: "nas".into(),
+            ..Config::default()
+        };
+        assert!(!build(&failure(Cause::Driver), &nas, awake).setup);
     }
 
     #[test]
