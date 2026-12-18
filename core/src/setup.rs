@@ -31,6 +31,10 @@ const LANGUAGE: &str = "lang=";
 /// The port upsd listens on once it is set up.
 pub const UPSD_PORT: u16 = 3493;
 
+/// The service the guided setup writes so that the driver of the UPS lets go of it while the
+/// computer sleeps, and finds it again when it wakes up: many lose it otherwise.
+pub const SLEEP_UNIT: &str = "/etc/systemd/system/ups-gui-nut-sleep.service";
+
 /// The program that asks for the password, and runs another as root.
 const ASKS_PASSWORD: &str = "pkexec";
 

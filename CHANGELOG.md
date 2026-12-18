@@ -13,6 +13,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- After a suspend the UPS is read again. Many drivers of NUT lose it while the computer sleeps, and only tell that their data are stale: the guided setup now has systemd stop the driver before the computer sleeps and start it again when it wakes up. Who set NUT up with it before should run it once more.
 - On KDE the long text of a checkbox or of a choice goes on a new line, where before it ran past the edge of a narrow window.
 
 ### Security
