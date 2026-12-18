@@ -26,6 +26,8 @@ Uso: ups-gui [OPÇÕES]
   --upsmon-setup  gerar um script que prepara o upsmon, o serviço do NUT, para desligar este
                computador mesmo sem ninguém conectado: ups-gui --upsmon-setup | sudo sh
   --report     gerar um relatório para quem for investigar um problema: ups-gui --report > relatorio.txt
+  --status     mostrar o estado como o painel do Plasma o lê, em JSON
+  --stop       parar a contagem regressiva do desligamento, ou o teste dele
   --page=PAGE  abrir a janela em uma página: overview, details, history, graphs, settings, setup, report ou about
   -h, --help   mostrar esta ajuda
   -V, --version"""
@@ -203,6 +205,7 @@ not_saved = "Não foi possível salvar o relatório: {0}"
 connecting = "Conectando…"
 unreachable = "Nobreak inacessível"
 open = "Abrir o UPS Monitor"
+configure = "Configurar o UPS Monitor…"
 no_window = "A janela não está instalada: instale ups-gui-kde ou ups-gui-gnome."
 window_failed = "A janela não iniciou: {0}"
 

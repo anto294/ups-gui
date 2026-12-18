@@ -1,10 +1,11 @@
 # Maintainer: anto294 <10341813+anto294@users.noreply.github.com>
 #
-# Arch Linux packages of ups-gui: the tray icon, and one window per family of desktops. The
-# checksum is the one of the archive of the tagged version, to be filled in at each release.
+# Arch Linux packages of ups-gui: the tray icon, one window per family of desktops, and the panel
+# of Plasma. The checksum is the one of the archive of the tagged version, to be filled in at each
+# release.
 
 pkgbase=ups-gui
-pkgname=('ups-gui' 'ups-gui-kde' 'ups-gui-gnome')
+pkgname=('ups-gui' 'ups-gui-kde' 'ups-gui-gnome' 'ups-gui-plasma')
 pkgver=0.3.0
 pkgrel=1
 arch=('x86_64' 'aarch64')
@@ -41,6 +42,7 @@ package_ups-gui() {
   depends=('glibc' 'libgcc' 'hicolor-icon-theme')
   optdepends=('ups-gui-kde: the window for KDE Plasma and LXQt'
               'ups-gui-gnome: the window for GNOME and the other desktops'
+              'ups-gui-plasma: the panel in the system tray of KDE Plasma'
               'nut: to manage a UPS connected to this computer'
               'power-profiles-daemon: to save power in a blackout (or tuned-ppd)'
               'polkit: to ask for the password in the guided setup'
@@ -75,4 +77,15 @@ package_ups-gui-gnome() {
   cd "$pkgbase-$pkgver"
   install -Dm755 target/release/ups-gui-gnome -t "$pkgdir/usr/bin"
   install -Dm644 packaging/linux/ups-gui-gnome.1 -t "$pkgdir/usr/share/man/man1"
+}
+
+package_ups-gui-plasma() {
+  pkgdesc='Monitor a UPS managed by NUT: the panel in the system tray of KDE Plasma'
+  arch=('any')
+  depends=("ups-gui=$pkgver-$pkgrel" 'plasma-workspace' 'plasma5support')
+
+  cd "$pkgbase-$pkgver"
+  local applet="$pkgdir/usr/share/plasma/plasmoids/io.github.anto294.ups-gui"
+  install -Dm644 plasma/metadata.json -t "$applet"
+  install -Dm644 plasma/contents/ui/main.qml -t "$applet/contents/ui"
 }

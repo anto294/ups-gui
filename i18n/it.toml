@@ -26,6 +26,8 @@ Uso: ups-gui [OPZIONI]
   --upsmon-setup  scrive uno script che prepara upsmon, il servizio di NUT, a spegnere questo
                computer anche senza nessuno collegato: ups-gui --upsmon-setup | sudo sh
   --report     scrive un rapporto per chi cerca la causa di un problema: ups-gui --report > rapporto.txt
+  --status     stampa lo stato come lo legge il pannello di Plasma, in JSON
+  --stop       ferma il conto alla rovescia dello spegnimento, o la sua prova
   --page=PAGE  apre la finestra su una pagina: overview, details, history, graphs, settings, setup, report o about
   -h, --help   mostra questo aiuto
   -V, --version"""
@@ -203,6 +205,7 @@ not_saved = "Il rapporto non si è potuto salvare: {0}"
 connecting = "Connessione in corso…"
 unreachable = "UPS non raggiungibile"
 open = "Apri UPS Monitor"
+configure = "Configura UPS Monitor…"
 no_window = "La finestra non è installata: installa ups-gui-kde o ups-gui-gnome."
 window_failed = "La finestra non si è avviata: {0}"
 

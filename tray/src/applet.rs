@@ -1,0 +1,186 @@
+//! The panel of Plasma: an applet of its system tray, beside those of the battery and of the
+//! network, that takes the place of the icon on KDE when it is installed. It is drawn by Plasma, in
+//! QML; what it shows comes from here, in a file of the session that `ups-gui --status` prints.
+//!
+//! Plasma shows the applet only while this program holds its name on the bus of the session: it is
+//! there while the readings run, as the icon was, and gone with them.
+
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use zbus::blocking::{connection, Connection};
+use zbus::names::BusName;
+
+/// The applet, as Plasma knows it: the name of its folder and of its package.
+pub const ID: &str = "io.github.anto294.ups-gui";
+
+/// The name held on the bus while the readings run: the applet is shown only while it is there.
+pub const BUS_NAME: &str = "io.github.anto294.UpsGui";
+
+/// The file of the session that has what the applet shows.
+const STATUS_FILE: &str = "ups-gui-status.json";
+
+/// Where the data of applications is looked for when the environment does not say.
+const DATA_DIRS: &str = "/usr/local/share:/usr/share";
+
+// ---------------------------
+//   Applet
+// ---------------------------
+/// The applet of this session, from the first thing it is told until the program ends.
+pub struct Applet {
+    /// The file it reads.
+    path: PathBuf,
+    /// The bus of the session; the name is asked for once the file is there, so that the applet
+    /// never comes up empty.
+    bus: Connection,
+    /// Whether the name is held.
+    named: bool,
+}
+
+// ---------------------------
+//   Applet impl
+// ---------------------------
+impl Applet {
+    /// The applet, on Plasma when it is installed; None elsewhere, and where the session has no
+    /// folder of its own or no bus: the icon stands in for it there.
+    pub fn start() -> Option<Self> {
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        if !is_plasma(&desktop) || !installed(&data_dirs()) {
+            return None;
+        }
+        let path = status_path()?;
+        let bus = connection::Builder::session().ok()?.build().ok()?;
+        Some(Self { path, bus, named: false })
+    }
+
+    /// Hands the applet what it shows: a JSON object, which only it reads. The file is replaced
+    /// whole, so that it never reads one half written.
+    pub fn show(&mut self, status: &str) {
+        if let Err(e) = write(&self.path, status) {
+            eprintln!("ups-gui: {}: {e}", self.path.display());
+            return;
+        }
+        if !self.named {
+            // Plasma learns of an applet installed while it runs from this word, which the tools of
+            // KDE say once they have installed one: a package of the system does not. It is not
+            // news to a Plasma that knows the applet already.
+            let installed = self.bus.emit_signal(
+                None::<BusName>,
+                "/KPackage/Plasma/Applet",
+                "org.kde.plasma.kpackage",
+                "packageInstalled",
+                &(ID,),
+            );
+            if let Err(e) = installed {
+                eprintln!("ups-gui: {ID}: {e}");
+            }
+            match self.bus.request_name(BUS_NAME) {
+                Ok(()) => self.named = true,
+                Err(e) => eprintln!("ups-gui: {BUS_NAME}: {e}"),
+            }
+        }
+    }
+}
+
+impl Drop for Applet {
+    /// The applet goes with the name, and what it read with it.
+    fn drop(&mut self) {
+        let _ = self.bus.release_name(BUS_NAME);
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+// ---------------------------
+//   print_status
+// ---------------------------
+/// What `ups-gui --status` does: prints what the applet shows, for it to read. With no readings
+/// running, nothing, and it fails.
+pub fn print_status() -> ExitCode {
+    match status_path().map(fs::read_to_string) {
+        Some(Ok(status)) => {
+            print!("{status}");
+            ExitCode::SUCCESS
+        }
+        _ => ExitCode::FAILURE,
+    }
+}
+
+/// The file of the applet, in the folder of the session: only there is it the user's own.
+fn status_path() -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|dir| !dir.is_empty())
+        .map(|dir| PathBuf::from(dir).join(STATUS_FILE))
+}
+
+/// Writes a file whole: beside it first, then in its place.
+fn write(path: &Path, text: &str) -> io::Result<()> {
+    let name = path.file_name().ok_or(io::ErrorKind::InvalidInput)?;
+    let next = path.with_file_name(format!(".{}.{}", name.to_string_lossy(), std::process::id()));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&next)?;
+    file.write_all(text.as_bytes())?;
+    drop(file);
+    fs::rename(&next, path)
+}
+
+/// Whether a desktop, as XDG_CURRENT_DESKTOP names it, is KDE Plasma.
+fn is_plasma(desktop: &str) -> bool {
+    desktop.split(':').any(|name| name.eq_ignore_ascii_case("KDE"))
+}
+
+/// The folders of the data of applications: the user's own first, as Plasma looks in them.
+fn data_dirs() -> Vec<PathBuf> {
+    let home = std::env::var_os("XDG_DATA_HOME")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/share")));
+    let dirs = std::env::var("XDG_DATA_DIRS").ok().filter(|dirs| !dirs.is_empty());
+    home.into_iter()
+        .chain(std::env::split_paths(dirs.as_deref().unwrap_or(DATA_DIRS)))
+        .collect()
+}
+
+/// Whether the applet is installed in one of the folders.
+fn installed(dirs: &[PathBuf]) -> bool {
+    dirs.iter()
+        .any(|dir| dir.join("plasma/plasmoids").join(ID).join("metadata.json").is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_applet_is_for_plasma_where_it_is_installed() {
+        assert!(is_plasma("KDE") && is_plasma("ubuntu:KDE"));
+        assert!(!is_plasma("GNOME") && !is_plasma(""));
+        let dir = std::env::temp_dir().join(format!("ups-gui-applet-{}", std::process::id()));
+        let package = dir.join("plasma/plasmoids").join(ID);
+        fs::create_dir_all(&package).unwrap();
+        assert!(!installed(std::slice::from_ref(&dir)));
+        fs::write(package.join("metadata.json"), "{}").unwrap();
+        assert!(installed(&[PathBuf::from("/nowhere"), dir.clone()]));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_file_is_written_whole_and_is_the_users_own() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("ups-gui-status-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(STATUS_FILE);
+        write(&path, "{\"a\":1}").unwrap();
+        write(&path, "{}").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
+        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}
