@@ -11,6 +11,9 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate::config::Config;
+use crate::i18n::tf;
+use crate::launch;
 use zbus::blocking::{connection, Connection};
 use zbus::names::BusName;
 
@@ -123,6 +126,44 @@ impl Drop for Applet {
 }
 
 // ---------------------------
+//   switch
+// ---------------------------
+/// The options that turn a setting on or off, as the switches of the panel do.
+pub const SWITCHES: [&str; 2] = ["--notify=", "--save-power="];
+
+/// The setting an argument turns on or off; None when it is not one of the switches.
+pub fn switch_of(arg: &str) -> Option<(&'static str, bool)> {
+    SWITCHES.iter().find_map(|option| match arg.strip_prefix(option)? {
+        "on" => Some((*option, true)),
+        "off" => Some((*option, false)),
+        _ => None,
+    })
+}
+
+/// What `ups-gui --notify=on` and the like do: saves the setting, and has the icon read it at
+/// once. A settings file that cannot be read is left as it is.
+pub fn switch(option: &str, on: bool) -> ExitCode {
+    let mut cfg = match Config::read() {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("ups-gui: {}", tf("settings.unreadable", &[&e]));
+            return ExitCode::FAILURE;
+        }
+    };
+    if option == SWITCHES[0] {
+        cfg.notify = on;
+    } else {
+        cfg.save_power = on;
+    }
+    if let Err(e) = cfg.save() {
+        eprintln!("ups-gui: {}", tf("settings.save_failed", &[&e]));
+        return ExitCode::FAILURE;
+    }
+    launch::reload_icon();
+    ExitCode::SUCCESS
+}
+
+// ---------------------------
 //   print_status
 // ---------------------------
 /// What `ups-gui --status` does: prints what the applet shows, for it to read. With no readings
@@ -197,6 +238,15 @@ mod tests {
         fs::write(package.join("metadata.json"), "{}").unwrap();
         assert!(installed(&[PathBuf::from("/nowhere"), dir.clone()]));
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_switch_is_on_or_off_and_nothing_else() {
+        assert_eq!(switch_of("--notify=on"), Some(("--notify=", true)));
+        assert_eq!(switch_of("--save-power=off"), Some(("--save-power=", false)));
+        assert_eq!(switch_of("--notify=yes"), None);
+        assert_eq!(switch_of("--notify"), None);
+        assert_eq!(switch_of("--shutdown=on"), None);
     }
 
     #[test]

@@ -159,6 +159,34 @@ PlasmoidItem {
                         opacity: 0.75
                     }
 
+                    // The power the devices draw from the UPS: the more, the sooner the battery ends.
+                    RowLayout {
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        spacing: Kirigami.Units.smallSpacing
+                        visible: root.ups.load !== undefined && root.ups.load !== null
+
+                        PlasmaComponents3.Label {
+                            Layout.fillWidth: true
+                            text: root.ups.loadLabel ?? ""
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                        }
+                        PlasmaComponents3.Label {
+                            text: root.ups.loadText ?? ""
+                            textFormat: Text.PlainText
+                        }
+                    }
+                    PlasmaComponents3.ProgressBar {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        Layout.bottomMargin: Kirigami.Units.smallSpacing
+                        from: 0
+                        to: 100
+                        value: root.ups.load ?? 0
+                        visible: root.ups.load !== undefined && root.ups.load !== null
+                        Accessible.name: `${root.ups.loadLabel ?? ""} ${root.ups.loadText ?? ""}`
+                    }
+
                     Repeater {
                         model: root.ups.rows ?? []
 
@@ -200,6 +228,44 @@ PlasmoidItem {
                             font: Kirigami.Theme.smallFont
                             color: Kirigami.Theme.neutralTextColor
                         }
+                    }
+                }
+            }
+
+            // What the panel turns on and off at once, as the settings do.
+            Kirigami.Separator {
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                visible: root.known
+            }
+            Repeater {
+                model: root.known ? (root.ups.switches ?? []) : []
+
+                delegate: RowLayout {
+                    id: row
+
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Kirigami.Units.smallSpacing
+                    Layout.rightMargin: Kirigami.Units.smallSpacing
+                    spacing: Kirigami.Units.gridUnit
+
+                    Kirigami.Icon {
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                        source: row.modelData.option === "--notify" ? "notifications" : "battery-profile-powersave"
+                    }
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        text: row.modelData.label
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                    }
+                    PlasmaComponents3.Switch {
+                        checked: row.modelData.on
+                        Accessible.name: row.modelData.label
+                        onToggled: runner.run(`ups-gui ${row.modelData.option}=${checked ? "on" : "off"}`)
                     }
                 }
             }

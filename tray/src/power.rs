@@ -39,6 +39,8 @@ pub enum Word {
     Try(ShutdownAction),
     /// To end the icon, from the menu of the window, once asked.
     Quit,
+    /// To read the settings again at once, changed by the panel of Plasma.
+    Reload,
 }
 
 // ---------------------------

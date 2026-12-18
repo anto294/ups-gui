@@ -28,6 +28,8 @@ Uso: ups-gui [OPCIONES]
   --report     escribir un informe para quien investigue un problema: ups-gui --report > informe.txt
   --status     mostrar el estado tal como lo lee el panel de Plasma, en JSON
   --stop       detener la cuenta atrás del apagado, o su prueba
+  --notify=on|off  activar o desactivar los avisos de cambios en la alimentación
+  --save-power=on|off  activar o desactivar el ahorro de energía en un apagón
   --page=PAGE  abrir la ventana en una página: overview, details, history, graphs, settings, setup, report o about
   -h, --help   mostrar esta ayuda
   -V, --version"""
@@ -206,6 +208,9 @@ connecting = "Conectando…"
 unreachable = "SAI inaccesible"
 open = "Abrir UPS Monitor"
 configure = "Configurar UPS Monitor…"
+load = "Consumo"
+notify = "Notificaciones"
+save_power = "Ahorro de energía en un apagón"
 no_window = "La ventana no está instalada: instala ups-gui-kde o ups-gui-gnome."
 window_failed = "La ventana no se ha iniciado: {0}"
 

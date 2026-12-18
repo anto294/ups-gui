@@ -51,7 +51,7 @@ fn main() -> ExitCode {
     let has = |flag: &str| args.iter().any(|a| a == flag);
 
     let page = args.iter().find_map(|a| launch::page_of(a)).unwrap_or_default();
-    let known = |a: &String| OPTIONS.contains(&a.as_str()) || launch::page_of(a).is_some();
+    let known = |a: &String| OPTIONS.contains(&a.as_str()) || launch::page_of(a).is_some() || applet::switch_of(a).is_some();
     if let Some(unknown) = args.iter().find(|a| !known(a)) {
         eprintln!("ups-gui: {}\n\n{}", tf("app.unknown_option", &[unknown]), t("app.help"));
         return ExitCode::from(2);
@@ -71,6 +71,9 @@ fn main() -> ExitCode {
     // For the panel of Plasma: what it shows, and its button that stops the shutdown.
     if has("--status") {
         return applet::print_status();
+    }
+    if let Some((option, on)) = args.iter().find_map(|a| applet::switch_of(a)) {
+        return applet::switch(option, on);
     }
     if has("--stop") {
         return if launch::stop_icon() {
@@ -148,7 +151,12 @@ mod tests {
     fn the_manual_page_has_every_option_and_every_page() {
         // In a manual page a hyphen to be typed is written "\-".
         let manual = include_str!("../../packaging/linux/ups-gui.1").replace("\\-", "-");
-        for word in OPTIONS.into_iter().chain([launch::PAGE_OPTION]).chain(launch::PAGES) {
+        for word in OPTIONS
+            .into_iter()
+            .chain([launch::PAGE_OPTION])
+            .chain(launch::PAGES)
+            .chain(applet::SWITCHES)
+        {
             assert!(manual.contains(word), "{word} is not in the manual page");
         }
     }
