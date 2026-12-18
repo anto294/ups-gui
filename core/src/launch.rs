@@ -51,6 +51,9 @@ pub const QUIT: &str = "quit";
 /// The request that stops the countdown to the shutdown, or the trial, from the panel of Plasma.
 pub const STOP: &str = "stop";
 
+/// The request to read the settings again at once, changed by the panel of Plasma.
+pub const RELOAD: &str = "reload";
+
 /// The longest request read: the name of a page, or of a trial.
 const MAX_REQUEST: u64 = 64;
 
@@ -216,7 +219,7 @@ pub fn trials() -> Option<Requests> {
 
 /// Whether a line is a request the tray icon takes.
 fn is_for_icon(line: &str) -> bool {
-    line == QUIT || line == STOP || trial_of(line).is_some()
+    line == QUIT || line == STOP || line == RELOAD || trial_of(line).is_some()
 }
 
 /// Ends the tray icon, as the user asked from the window; false when none runs.
@@ -228,6 +231,11 @@ pub fn quit_icon() -> bool {
 /// false when no icon runs.
 pub fn stop_icon() -> bool {
     ask(&config::runtime_dir().join(TRAY_SOCKET), STOP)
+}
+
+/// Has the tray icon read the settings again at once; false when none runs.
+pub fn reload_icon() -> bool {
+    ask(&config::runtime_dir().join(TRAY_SOCKET), RELOAD)
 }
 
 /// How the computer is to turn off in the trial a request asks for.
@@ -353,8 +361,8 @@ mod tests {
         assert_eq!(trial_of("try reboot"), None);
         assert_eq!(trial_of("poweroff"), None);
         assert_eq!(trial_of(""), None);
-        // The icon takes those, the word to end and the one to stop, and nothing else.
-        assert!(is_for_icon("try poweroff") && is_for_icon(QUIT) && is_for_icon(STOP));
+        // The icon takes those and its three words, and nothing else.
+        assert!(is_for_icon("try poweroff") && is_for_icon(QUIT) && is_for_icon(STOP) && is_for_icon(RELOAD));
         assert!(!is_for_icon("quit now") && !is_for_icon("settings") && !is_for_icon(""));
     }
 
