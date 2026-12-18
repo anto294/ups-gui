@@ -70,6 +70,8 @@ pub mod qobject {
         #[qproperty(QString, aside)]
         // Whether the guided setup is the way out of it.
         #[qproperty(bool, setup_offered, cxx_name = "setupOffered")]
+        // Whether a repair of NUT is a way out of it.
+        #[qproperty(bool, repair_offered, cxx_name = "repairOffered")]
         // The state in words, and as a level: "online", "battery", "low", "unprotected" or "unknown".
         #[qproperty(QString, status)]
         #[qproperty(QString, level)]
@@ -116,6 +118,11 @@ pub mod qobject {
         #[qproperty(QString, setup_phase, cxx_name = "setupPhase")]
         #[qproperty(QString, setup_step, cxx_name = "setupStep")]
         #[qproperty(QString, setup_problem, cxx_name = "setupProblem")]
+        // For the repair of NUT: "", "working", "done" or "failed", the step it is at, and what
+        // went wrong.
+        #[qproperty(QString, repair_phase, cxx_name = "repairPhase")]
+        #[qproperty(QString, repair_step, cxx_name = "repairStep")]
+        #[qproperty(QString, repair_problem, cxx_name = "repairProblem")]
         // The trial at its end: "charging", "ready", "out" or "done", and what to do.
         #[qproperty(QString, proof)]
         #[qproperty(QString, proof_text, cxx_name = "proofText")]
@@ -221,6 +228,26 @@ pub mod qobject {
         #[cxx_name = "resetSetup"]
         fn reset_setup(self: Pin<&mut Monitor>);
 
+        /// Whether NUT of this computer can be repaired: the guided setup kept the files that worked.
+        #[qinvokable]
+        #[cxx_name = "canRepair"]
+        fn can_repair(self: &Monitor) -> bool;
+
+        /// What a repair is going to do, in plain words.
+        #[qinvokable]
+        #[cxx_name = "repairLines"]
+        fn repair_lines(self: &Monitor) -> QStringList;
+
+        /// Puts NUT back as the guided setup last saw it work.
+        #[qinvokable]
+        #[cxx_name = "startRepair"]
+        fn start_repair(self: Pin<&mut Monitor>);
+
+        /// Takes the repair back to its question, unless it is under way.
+        #[qinvokable]
+        #[cxx_name = "resetRepair"]
+        fn reset_repair(self: Pin<&mut Monitor>);
+
         /// Writes the report for an issue, to be read before it is saved.
         #[qinvokable]
         #[cxx_name = "writeReport"]
@@ -267,6 +294,7 @@ pub struct MonitorRust {
     steps: QStringList,
     aside: QString,
     setup_offered: bool,
+    repair_offered: bool,
     status: QString,
     level: QString,
     charging: bool,
@@ -296,6 +324,9 @@ pub struct MonitorRust {
     setup_phase: QString,
     setup_step: QString,
     setup_problem: QString,
+    repair_phase: QString,
+    repair_step: QString,
+    repair_problem: QString,
     proof: QString,
     proof_text: QString,
     report: QString,
@@ -399,6 +430,7 @@ impl qobject::Monitor {
             self.as_mut().set_steps(list(&view.guide.steps));
             self.as_mut().set_aside(QString::from(&view.guide.aside));
             self.as_mut().set_setup_offered(view.guide.setup);
+            self.as_mut().set_repair_offered(view.guide.repair);
             self.as_mut().set_phase(QString::from("error"));
             return;
         }
@@ -746,6 +778,46 @@ impl qobject::Monitor {
         }
         self.as_mut().set_setup_problem(QString::default());
         self.as_mut().set_setup_phase(QString::default());
+    }
+
+    /// Whether NUT of this computer can be repaired.
+    fn can_repair(&self) -> bool {
+        self.rust().saved.is_local() && setup::can_repair()
+    }
+
+    /// What a repair is going to do.
+    fn repair_lines(&self) -> QStringList {
+        list(&setup::repair_lines())
+    }
+
+    /// Repairs NUT, on a thread of its own: the UPS is waited for.
+    fn start_repair(mut self: Pin<&mut Self>) {
+        if *self.repair_phase() == QString::from("working") {
+            return;
+        }
+        self.as_mut().set_repair_problem(QString::default());
+        self.as_mut().set_repair_step(QString::from(t("setup.password")));
+        self.as_mut().set_repair_phase(QString::from("working"));
+        let qt_thread = self.qt_thread();
+        thread::spawn(move || {
+            let outcome = setup::repair(|step| {
+                let step = step.to_string();
+                let _ = qt_thread.queue(move |monitor| monitor.set_repair_step(QString::from(&step)));
+            });
+            let _ = qt_thread.queue(move |mut monitor| {
+                let phase = if outcome.problem.is_empty() { "done" } else { "failed" };
+                monitor.as_mut().set_repair_problem(QString::from(&outcome.problem));
+                monitor.as_mut().set_repair_phase(QString::from(phase));
+            });
+        });
+    }
+
+    /// Takes the repair back to its question.
+    fn reset_repair(mut self: Pin<&mut Self>) {
+        if *self.repair_phase() != QString::from("working") {
+            self.as_mut().set_repair_problem(QString::default());
+            self.as_mut().set_repair_phase(QString::default());
+        }
     }
 }
 

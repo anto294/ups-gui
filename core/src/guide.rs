@@ -23,6 +23,8 @@ pub struct Guide {
     pub aside: String,
     /// Whether the guided setup is the way out: NUT is missing here, stopped, or has no UPS.
     pub setup: bool,
+    /// Whether a repair is a way out: NUT of this computer worked once, and does not now.
+    pub repair: bool,
 }
 
 // ---------------------------
@@ -37,8 +39,20 @@ pub struct Local {
     pub running: bool,
     /// The folder of the settings of NUT.
     pub conf: &'static str,
-    /// Whether the guided setup has the driver of the UPS sleep with the computer.
+    /// What the guided setup left here.
+    pub left: Left,
+}
+
+// ---------------------------
+//   Left
+// ---------------------------
+/// What the guided setup leaves on this computer, besides the files of NUT.
+#[derive(Clone, Copy, Debug)]
+pub struct Left {
+    /// Whether it has the driver of the UPS sleep with the computer.
     pub sleeps: bool,
+    /// Whether it has kept the files of NUT that worked, for a repair.
+    pub repairable: bool,
 }
 
 // ---------------------------
@@ -51,7 +65,10 @@ impl Local {
             installed: nut::upsd_installed(),
             running: nut::upsd_running(),
             conf: nut::conf_dir(),
-            sleeps: Path::new(setup::SLEEP_UNIT).exists(),
+            left: Left {
+                sleeps: Path::new(setup::SLEEP_UNIT).exists(),
+                repairable: setup::can_repair(),
+            },
         }
     }
 }
@@ -76,6 +93,7 @@ pub fn unreadable(error: &str) -> Guide {
         ],
         aside: t("guide.unreadable_off").to_string(),
         setup: false,
+        repair: false,
     }
 }
 
@@ -143,7 +161,7 @@ fn build(failure: &Failure, cfg: &Config, local: Local) -> Guide {
             String::new(),
         ),
         // Many drivers lose the UPS while the computer sleeps; the guided setup has them let go of it.
-        Cause::Driver if here && local.installed && !local.sleeps => (
+        Cause::Driver if here && local.installed && !local.left.sleeps => (
             text("guide.driver"),
             if cfg.advanced {
                 vec![
@@ -168,9 +186,27 @@ fn build(failure: &Failure, cfg: &Config, local: Local) -> Guide {
     let setup = match failure.cause {
         Cause::NoServer => here && !local.running,
         Cause::NoUps => here,
-        Cause::Driver => here && local.installed && !local.sleeps,
+        Cause::Driver => here && local.installed && !local.left.sleeps,
         _ => false,
     };
+    // What breaks NUT of this computer, where it worked: stopped, without the UPS, a driver lost.
+    let repair = here
+        && local.installed
+        && local.left.repairable
+        && matches!(
+            failure.cause,
+            Cause::NoServer | Cause::NoUps | Cause::NotFound(_) | Cause::Driver
+        );
+    if repair && !cfg.advanced && failure.cause != Cause::Driver {
+        // The easy interface leaves the files and the commands to the repair.
+        return Guide {
+            title: text("guide.easy_repair"),
+            steps: vec![text("guide.easy_repair_note")],
+            aside: String::new(),
+            setup,
+            repair,
+        };
+    }
     if setup && !cfg.advanced && failure.cause != Cause::Driver {
         // The easy interface leaves the files and the commands to the guided setup.
         return Guide {
@@ -178,6 +214,7 @@ fn build(failure: &Failure, cfg: &Config, local: Local) -> Guide {
             steps: vec![text("guide.easy_setup_note")],
             aside: String::new(),
             setup,
+            repair,
         };
     }
     Guide {
@@ -185,6 +222,7 @@ fn build(failure: &Failure, cfg: &Config, local: Local) -> Guide {
         steps,
         aside,
         setup,
+        repair,
     }
 }
 
@@ -206,7 +244,10 @@ mod tests {
             installed,
             running,
             conf: "/etc/nut",
-            sleeps: true,
+            left: Left {
+                sleeps: true,
+                repairable: false,
+            },
         }
     }
 
@@ -256,7 +297,10 @@ mod tests {
     #[test]
     fn a_driver_that_does_not_sleep_with_the_computer_is_sent_to_the_guided_setup() {
         let awake = Local {
-            sleeps: false,
+            left: Left {
+                sleeps: false,
+                repairable: false,
+            },
             ..local(true, true)
         };
         let easy = build(&failure(Cause::Driver), &Config::default(), awake);
@@ -279,6 +323,46 @@ mod tests {
             ..Config::default()
         };
         assert!(!build(&failure(Cause::Driver), &nas, awake).setup);
+    }
+
+    #[test]
+    fn a_repair_is_offered_where_nut_of_this_computer_worked_once() {
+        let worked = Local {
+            left: Left {
+                sleeps: true,
+                repairable: true,
+            },
+            ..local(true, false)
+        };
+        let stopped = build(&failure(Cause::NoServer), &Config::default(), worked);
+        assert!(stopped.repair && stopped.setup);
+        // With a repair to offer, the easy interface does not say that nothing is set up.
+        assert_eq!(stopped.title, "NUT, which talks to the UPS, no longer works as it did");
+        assert_eq!(stopped.steps.len(), 1);
+        let advanced = Config {
+            advanced: true,
+            ..Config::default()
+        };
+        assert_eq!(
+            build(&failure(Cause::NoServer), &advanced, worked).title,
+            "upsd, the server of NUT, is not running"
+        );
+
+        let running = Local {
+            left: Left {
+                sleeps: true,
+                repairable: true,
+            },
+            ..local(true, true)
+        };
+        assert!(build(&failure(Cause::Driver), &Config::default(), running).repair);
+        assert!(!build(&failure(Cause::Denied), &Config::default(), running).repair);
+        assert!(!build(&failure(Cause::Driver), &Config::default(), local(true, true)).repair);
+        let nas = Config {
+            host: "nas".into(),
+            ..Config::default()
+        };
+        assert!(!build(&failure(Cause::Driver), &nas, running).repair);
     }
 
     #[test]

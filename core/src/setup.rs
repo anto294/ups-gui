@@ -31,6 +31,19 @@ const LANGUAGE: &str = "lang=";
 /// The port upsd listens on once it is set up.
 pub const UPSD_PORT: u16 = 3493;
 
+/// The option of ups-gui that puts NUT back as the guided setup last saw it work, as root.
+pub const REPAIR_OPTION: &str = "--repair-nut";
+
+/// Where the guided setup keeps the files of NUT as they were the last time the UPS answered, for
+/// root alone: upsd.users has passwords.
+pub const GOOD_COPY: &str = "/var/lib/ups-gui/nut-good";
+
+/// Where a repair keeps the files of NUT as they were before it.
+pub const BEFORE_REPAIR: &str = "/var/lib/ups-gui/nut-before-repair";
+
+/// The files of NUT the guided setup writes, which a repair puts back.
+pub const NUT_FILES: [&str; 5] = ["ups.conf", "nut.conf", "upsd.conf", "upsd.users", "upsmon.conf"];
+
 /// The service the guided setup writes so that the driver of the UPS lets go of it while the
 /// computer sleeps, and finds it again when it wakes up: many lose it otherwise.
 pub const SLEEP_UNIT: &str = "/etc/systemd/system/ups-gui-nut-sleep.service";
@@ -218,6 +231,7 @@ impl Plan {
             .into_iter()
             .chain([tf("setup.will_write", &[&conf]), t("setup.will_start").to_string()])
             .chain(self.when.lines(&self.device))
+            .chain([tf("setup.will_keep", &[&GOOD_COPY])])
             .collect()
     }
 }
@@ -295,6 +309,41 @@ pub fn run(plan: &Plan, step: impl FnMut(&str)) -> Outcome {
         .args(plan.words())
         .arg(format!("{LANGUAGE}{}", i18n::language()));
     carry_out(command, step, &plan.command()).unwrap_or_else(|_| failed(tf("setup.cannot_ask", &[&plan.command()])))
+}
+
+/// Whether a repair can put NUT back: the guided setup has seen it work here, and kept its files.
+pub fn can_repair() -> bool {
+    std::path::Path::new(GOOD_COPY).is_dir()
+}
+
+/// What a repair is going to do, in plain words, to be read before the password is given.
+pub fn repair_lines() -> Vec<String> {
+    vec![
+        tf("repair.will_put_back", &[&nut::conf_dir()]),
+        tf("repair.will_replace", &[&BEFORE_REPAIR]),
+    ]
+}
+
+/// Puts NUT back as the guided setup last saw it work: the system asks for the password, and each
+/// step is told as it starts.
+pub fn repair(step: impl FnMut(&str)) -> Outcome {
+    let by_hand = format!("sudo {} {REPAIR_OPTION}", launch::TRAY_PROGRAM);
+    let Some(program) = launch::tray_program() else {
+        return Outcome {
+            ups: String::new(),
+            problem: t("setup.no_program").to_string(),
+        };
+    };
+    let mut command = Command::new(ASKS_PASSWORD);
+    command
+        .arg("--disable-internal-agent")
+        .arg(program)
+        .arg(REPAIR_OPTION)
+        .arg(format!("{LANGUAGE}{}", i18n::language()));
+    carry_out(command, step, &by_hand).unwrap_or_else(|_| Outcome {
+        ups: String::new(),
+        problem: tf("setup.cannot_ask", &[&by_hand]),
+    })
 }
 
 /// Runs the command of a setup, and reads what it tells.
@@ -551,12 +600,13 @@ mod tests {
     #[test]
     fn what_will_be_done_is_said_first() {
         let lines = plan(Some(30)).lines_for(false, "/etc/nut");
-        assert_eq!(lines.len(), 4);
+        assert_eq!(lines.len(), 5);
         assert!(lines[0].starts_with("Install NUT"));
+        assert!(lines[4].contains("Repair NUT") && lines[4].contains(GOOD_COPY));
         assert!(lines[1].contains("/etc/nut") && lines[1].contains("copy"));
         assert!(lines[3].contains("30 %"));
         let lines = plan(None).lines_for(true, "/etc/ups");
-        assert_eq!(lines.len(), 3);
+        assert_eq!(lines.len(), 4);
         assert!(lines[2].contains("not shut"));
         let device = plan(None).device;
         let lines = When::Time(10, 30).lines(&device);

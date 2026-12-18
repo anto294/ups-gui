@@ -23,6 +23,8 @@ Uso: ups-gui [OPCIONES]
   --window     abrir solo la ventana (lo que ejecuta el icono)
   --setup-nut  configurar NUT para un SAI conectado por USB, como root; es lo que ejecuta la
                configuración guiada de la ventana: sudo ups-gui --setup-nut 0665:5161 charge=30
+  --repair-nut dejar NUT como la configuración guiada lo vio funcionar la última vez, como root;
+               la ventana lo ejecuta: sudo ups-gui --repair-nut
   --upsmon-setup  escribir un script que prepara upsmon, el servicio de NUT, para apagar este
                equipo aunque nadie tenga la sesión iniciada: ups-gui --upsmon-setup | sudo sh
   --report     escribir un informe para quien investigue un problema: ups-gui --report > informe.txt
@@ -85,6 +87,8 @@ upsd = "Error de upsd: {0}"
 [guide]
 easy_setup = "Todavía no hay ningún SAI configurado"
 easy_setup_note = "Conecta el SAI a este equipo con su cable USB: la configuración guiada se encarga del resto. También sirve para un SAI conectado a otro equipo o a un NAS."
+easy_repair = "NUT, el programa que habla con el SAI, ya no funciona como antes"
+easy_repair_note = "«Reparar» lo deja como estaba la última vez que funcionó."
 no_nut = "Parece que NUT no está instalado en este equipo"
 install = "Instala NUT: el paquete se llama nut, o nut-server y nut-client en Debian y Ubuntu."
 describe = "Describe tu SAI en {0}/ups.conf: la orden nut-scanner -U propone las líneas para uno conectado por USB."
@@ -155,6 +159,7 @@ will_shut_down_anyway = "Si nadie tiene la sesión iniciada, o si la batería ll
 will_shut_down_low = "En un apagón, este equipo se apagará cuando el SAI avise de que la batería está casi agotada (FSD), aunque nadie tenga la sesión iniciada."
 will_shut_down_net = "Si el SAI avisa tarde o nunca, ups-gui apagará este equipo al {0} %, mientras tengas la sesión iniciada."
 will_not_shut_down = "En un apagón, este equipo no se apagará: solo recibirás avisos."
+will_keep = "Se guardará una copia de los archivos de NUT cuando funcionen, en {0}, para «Reparar NUT»."
 password = "El sistema pedirá la contraseña de un administrador."
 by_hand = "Lo mismo desde una terminal"
 start = "Configurar"
@@ -436,3 +441,21 @@ bypass_note = "El SAI está en bypass: tus dispositivos reciben la corriente de 
 off_note = "La salida del SAI está apagada."
 charge = "Batería"
 runtime = "Autonomía con batería"
+
+[repair]
+title = "Reparar NUT"
+open_note = "Deja NUT como estaba la última vez que funcionó"
+question = "¿Dejar NUT como estaba la última vez que funcionó?"
+will_put_back = "Los archivos de NUT en {0} vuelven a los que la configuración guiada vio funcionar, y NUT se reinicia."
+will_replace = "Los cambios hechos a mano desde entonces se sustituyen. Los archivos tal como están ahora quedan copiados en {0}."
+button = "Reparar"
+working = "Reparando NUT…"
+done = "NUT vuelve a estar en orden: el SAI responde."
+step_keep = "Copiando los archivos de NUT tal como están ahora…"
+step_put_back = "Volviendo a poner los archivos que funcionaban…"
+no_copy = "No hay una copia de los archivos de NUT que funcionaban: vuelve a hacer la configuración guiada."
+not_kept = "No se pudieron copiar los archivos de NUT, así que no se cambió nada: {0}"
+not_put_back = "No se pudo volver a poner {0}: {1}"
+no_answer = "Los archivos están de vuelta y NUT se ha reiniciado, pero el SAI aún no responde: comprueba su cable. Los archivos como estaban antes están en {0}."
+usage = "--repair-nut no lleva más palabras: sudo ups-gui --repair-nut"
+close = "Cerrar"

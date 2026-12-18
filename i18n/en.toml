@@ -24,6 +24,8 @@ Usage: ups-gui [OPTIONS]
   --window     open the window only (what the tray icon runs)
   --setup-nut  set NUT up for a UPS plugged in by USB, as root; the guided setup of the window
                runs it: sudo ups-gui --setup-nut 0665:5161 charge=30
+  --repair-nut put NUT back as the guided setup last saw it work, as root; the window runs it:
+               sudo ups-gui --repair-nut
   --upsmon-setup  write a script that sets upsmon, the service of NUT, up to shut this computer
                down with no one logged in too: ups-gui --upsmon-setup | sudo sh
   --report     write a report for who looks into a problem: ups-gui --report > report.txt
@@ -86,6 +88,8 @@ upsd = "upsd error: {0}"
 [guide]
 easy_setup = "There is no UPS set up yet"
 easy_setup_note = "Plug the UPS into this computer with its USB cable: the guided setup does the rest. It also serves for a UPS plugged into another computer or a NAS."
+easy_repair = "NUT, which talks to the UPS, no longer works as it did"
+easy_repair_note = "Repair puts it back as it was the last time it worked."
 no_nut = "NUT does not seem to be installed on this computer"
 install = "Install NUT: its package is called nut, or nut-server and nut-client on Debian and Ubuntu."
 describe = "Describe your UPS in {0}/ups.conf: the command nut-scanner -U proposes the lines for one on USB."
@@ -156,6 +160,7 @@ will_shut_down_anyway = "With no one logged in, or if the battery gets there fir
 will_shut_down_low = "Have this computer shut down when, in a blackout, the UPS says its battery is almost empty (FSD), with no one logged in too."
 will_shut_down_net = "If the UPS says it late or never, have ups-gui shut this computer down at {0} %, while you are logged in."
 will_not_shut_down = "This computer is not shut down in a blackout: you will only be told."
+will_keep = "Keep a copy of the files of NUT once they work, in {0}, for Repair NUT."
 password = "The system will ask for the password of an administrator."
 by_hand = "The same from a terminal"
 start = "Set up"
@@ -437,3 +442,21 @@ bypass_note = "The UPS is in bypass: your devices take the mains power as it is,
 off_note = "The output of the UPS is off."
 charge = "Battery"
 runtime = "Time on battery"
+
+[repair]
+title = "Repair NUT"
+open_note = "Puts NUT back as it was the last time it worked"
+question = "Put NUT back as it was the last time it worked?"
+will_put_back = "The files of NUT in {0} go back to those the guided setup saw working, and NUT starts again."
+will_replace = "Changes made to them by hand since then are replaced. The files as they are now stay copied in {0}."
+button = "Repair"
+working = "Repairing NUT…"
+done = "NUT is in order again: the UPS answers."
+step_keep = "Copying the files of NUT as they are now…"
+step_put_back = "Putting back the files that worked…"
+no_copy = "There is no copy of the files of NUT that worked: run the guided setup again."
+not_kept = "The files of NUT as they are now could not be copied, so nothing was changed: {0}"
+not_put_back = "{0} could not be put back: {1}"
+no_answer = "The files are back and NUT has started again, but the UPS does not answer yet: check its cable. The files as they were before are in {0}."
+usage = "--repair-nut takes no other words: sudo ups-gui --repair-nut"
+close = "Close"
