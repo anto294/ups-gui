@@ -47,13 +47,17 @@ PlasmoidItem {
         // ups-gui reads the UPS every few seconds, and writes only what changes.
         interval: 2000
 
+        // What was read last: the same again changes nothing, and is not taken apart.
+        property string last: ""
+
         onNewData: (source, data) => {
-            if (data["exit code"] !== 0) {
+            if (data["exit code"] !== 0 || data.stdout === reader.last) {
                 return;
             }
             try {
                 const first = !root.known;
                 root.ups = JSON.parse(data.stdout);
+                reader.last = data.stdout;
                 if (first) {
                     // For who looks into a problem, with the debug messages of QML on.
                     console.debug("ups-gui: the state is read");
