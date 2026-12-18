@@ -1,3 +1,11 @@
+ups-gui (0.5.0-1) unstable; urgency=medium
+
+  * Repair NUT puts NUT back as the guided setup last saw it work.
+  * The icon waits with a few threads, not one for each core.
+  * The panel of Plasma takes the state apart only when it has changed.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Fri, 18 Dec 2026 21:33:54 +0100
+
 ups-gui (0.4.0-1) unstable; urgency=medium
 
   * A panel of Plasma's own, in the new package ups-gui-plasma.

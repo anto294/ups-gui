@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
+Who set NUT up with the guided setup should run it once more after the update: it then keeps the copy of the files of NUT that "Repair NUT" puts back.
+
 ### Added
 
 - "Repair NUT", for when NUT of this computer worked once and no longer does, as after its files were changed by hand: it puts NUT back as the guided setup last saw it work, after saying that changes made by hand are replaced and where the files of now are kept. The window offers it where a reading fails, and in the settings. `ups-gui --repair-nut` does the same from a terminal. The guided setup keeps the copy it puts back from now on: who set NUT up with it before runs it once more to have one.
