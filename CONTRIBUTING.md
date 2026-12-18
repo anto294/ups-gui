@@ -19,7 +19,7 @@ Changes come as pull requests against `main`. By sending one you agree that it i
 - **Easy and advanced.** The easy interface shows what everyone needs, in plain words; the rest goes in the advanced one.
 - **Tests with the code.** New behavior comes with tests of it, and a fixed bug with a test that failed before the fix. They need no UPS and no network: `core/src/fake.rs` is a fake `upsd`.
 - **Rust:** `cargo fmt --check` (max width 127) and `cargo clippy --all-targets -- -D warnings` (pedantic) clean, with Rust 1.85 too. No new `unsafe`.
-- **Texts:** in `i18n/en.toml`, the reference, and in `i18n/it.toml`; none in the code.
+- **Texts:** in `i18n/en.toml`, the reference, and in its translations beside it, a file for each language; none in the code. A new language is one more file there and one more line in `TRANSLATIONS`, in `core/src/i18n.rs`.
 - **Style:** a banner comment above each section and a doc comment on every item, saying what it is for. Plain words, short sentences.
 - **Commits:** one logical change each, its message in English: a first line that says what changed, then why.
 - **Docs in the same pull request:** `CHANGELOG.md` (under Unreleased) for anything a user would notice, `README.md` and the manual pages (`packaging/linux/`) where the behavior is described, `SECURITY.md` when a protection changes.
