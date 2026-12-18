@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - "Quit" is back, in the menu of the window, where it is not pressed by mistake: it asks first, then ends the icon and the window.
 - The interface speaks German, French, Spanish and Brazilian Portuguese too, written as by those who speak it.
+- On KDE Plasma a panel of the system tray, in the new package `ups-gui-plasma`, takes the place of the icon and of its menu, made like those of the battery and of the network: the desktop's battery icon, then a click for the state, a bar for the charge, the runtime and the other values, a button that opens the window and, during a countdown to the shutdown, one that stops it. "Configure UPS Monitor…" in its menu opens the settings.
+- `ups-gui --status`, which prints what that panel shows, and `ups-gui --stop`, which stops a countdown to the shutdown.
 
 ### Fixed
 

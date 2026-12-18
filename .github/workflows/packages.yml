@@ -1,7 +1,7 @@
 # The packages for Debian 13, Ubuntu 24.04 and 26.04, and Arch Linux, each built in a container of
 # its distribution, then installed in a clean one with only the dependencies it declares, where
-# every page of the window opens. On a tag they go to a draft release, with their checksums and a
-# signed provenance (gh attestation verify), to review by hand.
+# every page of the window opens and Plasma loads its panel. On a tag they go to a draft release,
+# with their checksums and a signed provenance (gh attestation verify), to review by hand.
 name: Packages
 
 on:
@@ -35,6 +35,7 @@ jobs:
             windows: kde gnome
             tray: dist/ups-gui_*.deb
             window: dist/ups-gui-WINDOW_*.deb
+            plasma: dist/ups-gui-plasma_*.deb
           - name: Debian 13 (arm64)
             id: debian13-arm64
             os: ubuntu-24.04-arm
@@ -43,6 +44,7 @@ jobs:
             windows: kde gnome
             tray: dist/ups-gui_*.deb
             window: dist/ups-gui-WINDOW_*.deb
+            plasma: dist/ups-gui-plasma_*.deb
           # Ubuntu 24.04 has no Kirigami for Qt 6: no window of KDE there.
           - name: Ubuntu 24.04 (amd64)
             id: ubuntu24.04-amd64
@@ -68,6 +70,7 @@ jobs:
             windows: kde gnome
             tray: dist/ups-gui_*.deb
             window: dist/ups-gui-WINDOW_*.deb
+            plasma: dist/ups-gui-plasma_*.deb
           - name: Ubuntu 26.04 (arm64)
             id: ubuntu26.04-arm64
             os: ubuntu-24.04-arm
@@ -76,6 +79,7 @@ jobs:
             windows: kde gnome
             tray: dist/ups-gui_*.deb
             window: dist/ups-gui-WINDOW_*.deb
+            plasma: dist/ups-gui-plasma_*.deb
           # Arch Linux publishes no arm64 container.
           - name: Arch Linux (x86_64)
             id: arch-x86_64
@@ -85,12 +89,14 @@ jobs:
             windows: kde gnome
             tray: dist/ups-gui-[0-9]*.pkg.tar.zst
             window: dist/ups-gui-WINDOW-[0-9]*.pkg.tar.zst
+            plasma: dist/ups-gui-plasma-[0-9]*.pkg.tar.zst
     env:
       IMAGE: ${{ matrix.image }}
       BUILD: ${{ matrix.build }}
       WINDOWS: ${{ matrix.windows }}
       TRAY: ${{ matrix.tray }}
       WINDOW: ${{ matrix.window }}
+      PLASMA: ${{ matrix.plasma }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,6 +111,9 @@ jobs:
             docker run --rm -v "$PWD:/src" -w /src "$IMAGE" \
               bash -c "ci/test-package.sh $window $TRAY ${WINDOW/WINDOW/$window}"
           done
+      - name: Load the panel in Plasma
+        if: matrix.plasma != ''
+        run: docker run --rm -v "$PWD:/src" -w /src "$IMAGE" bash -c "ci/test-plasma.sh $TRAY $PLASMA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-${{ matrix.id }}

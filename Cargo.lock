@@ -1437,6 +1437,7 @@ name = "ups-gui"
 version = "0.3.0"
 dependencies = [
  "ksni",
+ "serde_json",
  "ups-gui-core",
  "zbus",
 ]
