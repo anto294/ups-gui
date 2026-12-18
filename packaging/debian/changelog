@@ -1,3 +1,12 @@
+ups-gui (0.4.0-1) unstable; urgency=medium
+
+  * A panel of Plasma's own, in the new package ups-gui-plasma.
+  * The interface speaks German, French, Spanish and Brazilian Portuguese.
+  * The guided setup has the driver of the UPS sleep with the computer.
+  * Quit is back, in the menu of the window.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Fri, 18 Dec 2026 19:42:11 +0100
+
 ups-gui (0.3.0-1) unstable; urgency=medium
 
   * ups-gui is the net under the shutdown at the word of the UPS.

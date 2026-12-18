@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
+Who set NUT up with the guided setup should run it once more after the update: the driver of the UPS then sleeps with the computer, and the UPS is read again after a suspend.
+
 ### Added
 
 - "Quit" is back, in the menu of the window, where it is not pressed by mistake: it asks first, then ends the icon and the window.
