@@ -6,7 +6,7 @@
 
 pkgbase=ups-gui
 pkgname=('ups-gui' 'ups-gui-kde' 'ups-gui-gnome' 'ups-gui-plasma')
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
 arch=('x86_64' 'aarch64')
 url='https://github.com/anto294/ups-gui'
