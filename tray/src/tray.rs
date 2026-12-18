@@ -30,6 +30,9 @@ use crate::trial::Trial;
 /// The sizes the icon is drawn at; the desktop picks the one that fits its panel.
 const ICON_SIZES: [i32; 4] = [22, 32, 48, 64];
 
+/// The size of the coloured icon of the panel of Plasma, which scales it to its own.
+const PICTURE_SIZE: u32 = 64;
+
 // ---------------------------
 //   UpsTray
 // ---------------------------
@@ -67,6 +70,32 @@ impl UpsTray {
         }
     }
 
+    /// What the coloured icon draws: the state, the charge, and whether it charges.
+    fn drawn(&self) -> (Option<Level>, Option<u8>, bool) {
+        match &self.state {
+            Some(Ok(d)) => (Some(d.level()), d.charge_percent(), d.is_charging()),
+            // No reading yet, or none that came: the barred battery.
+            _ => (None, None, false),
+        }
+    }
+
+    /// The coloured icon, for the panel of Plasma: a name for its look, and the picture as PNG.
+    fn picture(&self) -> (String, impl FnOnce() -> Vec<u8>) {
+        let (level, charge, charging) = self.drawn();
+        let name = format!(
+            "{}-{}-{}-{:?}",
+            level.map_or_else(|| "none".into(), |level| format!("{level:?}")),
+            charge.map_or_else(|| "full".into(), |charge| charge.to_string()),
+            if charging { "charging" } else { "idle" },
+            self.look.style,
+        )
+        .to_lowercase();
+        let look = self.look;
+        (name, move || {
+            icon::png(PICTURE_SIZE, &icon::render(PICTURE_SIZE, level, charge, charging, look))
+        })
+    }
+
     /// The tooltip: a title and a line under it, in plain text.
     fn tip(&self) -> (String, String) {
         match &self.state {
@@ -79,11 +108,13 @@ impl UpsTray {
 
     /// What the panel of Plasma shows, as the JSON object it reads: the same as the icon and its
     /// menu, in the same words, with the name of its icon in the theme of the desktop.
-    fn status(&self) -> String {
+    /// `picture` is the file of the coloured icon, for the look that is not the minimal one.
+    fn status(&self, picture: Option<String>) -> String {
         let reading = self.state.as_ref().map(|state| state.as_ref().ok());
         // Breeze names its icons as most themes do: where it is not the theme, they are still found.
         let icons = self.named.unwrap_or(Icons::Breeze { leaf: false });
-        let icon = reading.map_or_else(|| "battery-missing".into(), |data| icons.name(data, self.saving));
+        let icon =
+            picture.unwrap_or_else(|| reading.map_or_else(|| "battery-missing".into(), |data| icons.name(data, self.saving)));
         // What the reading says: a title, the state, a sentence, the charge and the other values.
         let mut status = match &self.state {
             Some(Ok(d)) => {
@@ -181,11 +212,7 @@ impl ksni::Tray for UpsTray {
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let (level, charge, charging) = match &self.state {
-            Some(Ok(d)) => (Some(d.level()), d.charge_percent(), d.is_charging()),
-            // No reading yet, or none that came: the barred battery.
-            _ => (None, None, false),
-        };
+        let (level, charge, charging) = self.drawn();
         ICON_SIZES
             .into_iter()
             .map(|size| ksni::Icon {
@@ -477,7 +504,13 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 }
             }
             if let Some(applet) = &mut applet {
-                applet.show(&next.status());
+                let picture = if next.look.minimal {
+                    None
+                } else {
+                    let (name, draw) = next.picture();
+                    applet.picture(&name, draw)
+                };
+                applet.show(&next.status(picture));
             }
             shown = Some(next);
         }
