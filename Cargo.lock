@@ -1549,7 +1549,7 @@ checksum = "7dd6e30e90baa6f72411720665d41d89b9a3d039dc45b8faea1ddd07f617f6af"
 
 [[package]]
 name = "ups-gui"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ksni",
  "serde_json",
@@ -1559,7 +1559,7 @@ dependencies = [
 
 [[package]]
 name = "ups-gui-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "libc",
  "serde",
@@ -1568,7 +1568,7 @@ dependencies = [
 
 [[package]]
 name = "ups-gui-gnome"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -1579,7 +1579,7 @@ dependencies = [
 
 [[package]]
 name = "ups-gui-kde"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "cxx",
  "cxx-qt",
