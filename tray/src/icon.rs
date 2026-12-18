@@ -157,6 +157,70 @@ pub fn rgba_to_argb(mut data: Vec<u8>) -> Vec<u8> {
 }
 
 // ---------------------------
+//   png
+// ---------------------------
+/// Turns RGBA pixels, `size` by `size`, into a PNG file, for the panel of Plasma. Its data is kept
+/// as it is, not compressed: an icon is a few kilobytes, and no library is needed.
+pub fn png(size: u32, rgba: &[u8]) -> Vec<u8> {
+    let row = size as usize * 4;
+    // Each row of the picture after the number of its filter: none.
+    let mut raw = Vec::with_capacity((row + 1) * size as usize);
+    for line in rgba.chunks_exact(row) {
+        raw.push(0);
+        raw.extend_from_slice(line);
+    }
+    // A zlib stream of stored blocks of deflate, each of 65535 bytes at most.
+    let mut zlib = vec![0x78, 0x01];
+    let last = raw.len().div_ceil(0xffff) - 1;
+    for (i, block) in raw.chunks(0xffff).enumerate() {
+        let len = block.len() as u16;
+        zlib.push(u8::from(i == last));
+        zlib.extend_from_slice(&len.to_le_bytes());
+        zlib.extend_from_slice(&(!len).to_le_bytes());
+        zlib.extend_from_slice(block);
+    }
+    zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
+
+    let mut header = Vec::with_capacity(13);
+    header.extend_from_slice(&size.to_be_bytes());
+    header.extend_from_slice(&size.to_be_bytes());
+    // Eight bits a channel, RGBA, the only compression, filter and order there are.
+    header.extend_from_slice(&[8, 6, 0, 0, 0]);
+    let mut file = b"\x89PNG\r\n\x1a\n".to_vec();
+    for (kind, data) in [(b"IHDR", &header), (b"IDAT", &zlib), (b"IEND", &Vec::new())] {
+        file.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        let start = file.len();
+        file.extend_from_slice(kind);
+        file.extend_from_slice(data);
+        let crc = crc32(&file[start..]);
+        file.extend_from_slice(&crc.to_be_bytes());
+    }
+    file
+}
+
+/// The checksum of a zlib stream.
+fn adler32(data: &[u8]) -> u32 {
+    let (mut a, mut b) = (1u32, 0u32);
+    for &byte in data {
+        a = (a + u32::from(byte)) % 65521;
+        b = (b + a) % 65521;
+    }
+    (b << 16) | a
+}
+
+/// The checksum of a chunk of PNG.
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for &byte in data {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 };
+        }
+    }
+    !crc
+}
+
+// ---------------------------
 //   Canvas
 // ---------------------------
 /// The picture being drawn.
@@ -287,6 +351,22 @@ fn sd_polygon(p: (f32, f32), pts: &[(f32, f32)]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_png_is_whole() {
+        // The values the formats give as examples.
+        assert_eq!(crc32(b"IEND"), 0xae42_6082);
+        assert_eq!(adler32(b"Wikipedia"), 0x11e6_0398);
+        let look = Look {
+            style: Style::Contrast,
+            minimal: false,
+        };
+        // 128 rows of 513 bytes: two blocks of deflate.
+        let file = png(128, &render(128, Some(Level::Online), Some(80), true, look));
+        assert!(file.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x80\0\0\0\x80\x08\x06"));
+        assert!(file.ends_with(b"\0\0\0\0IEND\xae\x42\x60\x82"));
+        assert_eq!(file.len(), 8 + 25 + 12 + 2 + 128 * 513 + 2 * 5 + 4 + 12);
+    }
 
     /// A coloured look.
     fn coloured(style: Style) -> Look {
