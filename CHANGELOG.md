@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - "Quit" is back, in the menu of the window, where it is not pressed by mistake: it asks first, then ends the icon and the window.
 
+### Security
+
+- The icon and the window take requests only from programs of the same user, also where the session has no folder of its own and the temporary one stands in: there the socket was open to all for an instant.
+
 ## [0.3.0] - 2026-12-17
 
 Who had the guided setup leave the moment of the shutdown to the UPS (FSD), with 0.1.2 or 0.2.0, should run it once more after the update, for the net below.
