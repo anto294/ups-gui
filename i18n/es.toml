@@ -26,6 +26,8 @@ Uso: ups-gui [OPCIONES]
   --upsmon-setup  escribir un script que prepara upsmon, el servicio de NUT, para apagar este
                equipo aunque nadie tenga la sesión iniciada: ups-gui --upsmon-setup | sudo sh
   --report     escribir un informe para quien investigue un problema: ups-gui --report > informe.txt
+  --status     mostrar el estado tal como lo lee el panel de Plasma, en JSON
+  --stop       detener la cuenta atrás del apagado, o su prueba
   --page=PAGE  abrir la ventana en una página: overview, details, history, graphs, settings, setup, report o about
   -h, --help   mostrar esta ayuda
   -V, --version"""
@@ -203,6 +205,7 @@ not_saved = "No se ha podido guardar el informe: {0}"
 connecting = "Conectando…"
 unreachable = "SAI inaccesible"
 open = "Abrir UPS Monitor"
+configure = "Configurar UPS Monitor…"
 no_window = "La ventana no está instalada: instala ups-gui-kde o ups-gui-gnome."
 window_failed = "La ventana no se ha iniciado: {0}"
 

@@ -5,6 +5,7 @@
 //! The window is another program, one per family of desktops (ups-gui-kde, ups-gui-gnome), that
 //! the icon starts on request: none of the toolkits of a window is loaded here.
 
+mod applet;
 mod icon;
 mod named;
 mod notify;
@@ -23,9 +24,11 @@ use ups_gui_core::setup as guided;
 use ups_gui_core::{alerts, config, db, history, i18n, launch, nut, report, samples, shutdown, upsmon};
 
 /// The options of the command line.
-const OPTIONS: [&str; 9] = [
+const OPTIONS: [&str; 11] = [
     "--hidden",
     "--window",
+    "--status",
+    "--stop",
     upsmon::OPTION,
     guided::OPTION,
     report::OPTION,
@@ -64,6 +67,17 @@ fn main() -> ExitCode {
     }
     if has(upsmon::OPTION) {
         return upsmon_setup();
+    }
+    // For the panel of Plasma: what it shows, and its button that stops the shutdown.
+    if has("--status") {
+        return applet::print_status();
+    }
+    if has("--stop") {
+        return if launch::stop_icon() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if has(report::OPTION) {
         print!("{}", report::text());

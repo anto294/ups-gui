@@ -277,29 +277,39 @@ impl UpsData {
     /// The lines of the icon's panel, for the values the UPS gives: all of them in the advanced
     /// interface, the charge and the time on battery in the easy one.
     pub fn detail_lines(&self, advanced: bool) -> Vec<String> {
+        self.details(advanced)
+            .into_iter()
+            .map(|(label, text)| format!("{label}: {text}"))
+            .collect()
+    }
+
+    /// The values of [`Self::detail_lines`], each with its name apart: "Charge" and "87 %".
+    pub fn details(&self, advanced: bool) -> Vec<(String, String)> {
+        let named = |label: &'static str, text: Option<String>| text.map(|text| (t(label).to_string(), text));
         if !advanced {
             return [
-                self.charge_text().map(|text| format!("{}: {text}", t("easy.charge"))),
-                self.runtime_text().map(|text| format!("{}: {text}", t("easy.runtime"))),
+                named("easy.charge", self.charge_text()),
+                named("easy.runtime", self.runtime_text()),
             ]
             .into_iter()
             .flatten()
             .collect();
         }
-        let number = |key: &str, label: &'static str, unit: &str, digits: usize| {
-            self.number(key).map(|v| format!("{}: {v:.digits$} {unit}", t(label)))
-        };
+        let number = |key: &str, unit: &str| self.number(key).map(|v| format!("{v:.1} {unit}"));
         [
-            self.charge_text().map(|text| format!("{}: {text}", t("value.charge"))),
-            self.runtime_text().map(|text| format!("{}: {text}", t("value.runtime"))),
-            self.charge_time_text().map(|text| format!("{}: {text}", t("value.recharge"))),
-            self.number("ups.load").map(|v| match self.load_power_text() {
-                Some(power) => format!("{}: {v:.0} % ({power})", t("value.load")),
-                None => format!("{}: {v:.0} %", t("value.load")),
-            }),
-            number("input.voltage", "value.input", "V", 1),
-            number("output.voltage", "value.output", "V", 1),
-            number("battery.voltage", "value.battery", "V", 1),
+            named("value.charge", self.charge_text()),
+            named("value.runtime", self.runtime_text()),
+            named("value.recharge", self.charge_time_text()),
+            named(
+                "value.load",
+                self.number("ups.load").map(|v| match self.load_power_text() {
+                    Some(power) => format!("{v:.0} % ({power})"),
+                    None => format!("{v:.0} %"),
+                }),
+            ),
+            named("value.input", number("input.voltage", "V")),
+            named("value.output", number("output.voltage", "V")),
+            named("value.battery", number("battery.voltage", "V")),
         ]
         .into_iter()
         .flatten()

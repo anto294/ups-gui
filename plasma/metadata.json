@@ -1,0 +1,29 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "anto294"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "The charge and the state of the UPS, from ups-gui",
+        "Description[de]": "Ladung und Zustand der USV, von ups-gui",
+        "Description[es]": "La carga y el estado del SAI, de ups-gui",
+        "Description[fr]": "La charge et l'état de l'onduleur, par ups-gui",
+        "Description[it]": "La carica e lo stato dell'UPS, da ups-gui",
+        "Description[pt_BR]": "A carga e o estado do nobreak, pelo ups-gui",
+        "EnabledByDefault": true,
+        "FormFactors": [
+            "desktop"
+        ],
+        "Icon": "io.github.anto294.ups-gui",
+        "Id": "io.github.anto294.ups-gui",
+        "License": "GPL-3.0-or-later",
+        "Name": "UPS Monitor",
+        "Website": "https://github.com/anto294/ups-gui"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-DBusActivationService": "io.github.anto294.UpsGui",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

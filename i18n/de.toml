@@ -26,6 +26,8 @@ Aufruf: ups-gui [OPTIONEN]
   --upsmon-setup  ein Skript schreiben, das upsmon, den Dienst von NUT, so einrichtet, dass er
                diesen Computer auch herunterfährt, wenn niemand angemeldet ist: ups-gui --upsmon-setup | sudo sh
   --report     einen Bericht für die Fehlersuche schreiben: ups-gui --report > bericht.txt
+  --status     den Zustand so ausgeben, wie ihn das Plasma-Applet liest, als JSON
+  --stop       den Countdown zum Herunterfahren oder dessen Test stoppen
   --page=PAGE  das Fenster auf einer Seite öffnen: overview, details, history, graphs, settings, setup, report oder about
   -h, --help   diese Hilfe anzeigen
   -V, --version"""
@@ -203,6 +205,7 @@ not_saved = "Der Bericht konnte nicht gespeichert werden: {0}"
 connecting = "Verbindung wird hergestellt …"
 unreachable = "USV nicht erreichbar"
 open = "UPS Monitor öffnen"
+configure = "UPS Monitor einrichten …"
 no_window = "Das Fenster ist nicht installiert: Installieren Sie ups-gui-kde oder ups-gui-gnome."
 window_failed = "Das Fenster ist nicht gestartet: {0}"
 

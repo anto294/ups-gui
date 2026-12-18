@@ -67,6 +67,8 @@ Depends:
 Recommends:
  breeze-icon-theme,
  qt6-wayland,
+Suggests:
+ ups-gui-plasma,
 Description: monitor a UPS managed by NUT - window for KDE Plasma
  ups-gui watches a UPS managed by Network UPS Tools, from the system tray.
  .
@@ -88,3 +90,20 @@ Description: monitor a UPS managed by NUT - window for GNOME
  This package has its window for GNOME and the other GTK desktops, made
  with libadwaita: an overview, every variable of the UPS, the history of
  the blackouts, graphs and the settings.
+
+Package: ups-gui-plasma
+Architecture: all
+Build-Profiles: <!pkg.ups-gui.nokde>
+Depends:
+ ${misc:Depends},
+ ups-gui (>= ${source:Version}),
+ ups-gui (<< ${source:Version}.1~),
+ plasma-workspace (>= 4:6.0),
+ qml6-module-org-kde-plasma-plasma5support,
+Description: monitor a UPS managed by NUT - panel for KDE Plasma
+ ups-gui watches a UPS managed by Network UPS Tools, from the system tray.
+ .
+ This package has its panel in the system tray of KDE Plasma, beside those
+ of the battery and of the network: the charge, the state and the time on
+ battery, with the button that stops a shutdown. On Plasma it takes the
+ place of the icon.

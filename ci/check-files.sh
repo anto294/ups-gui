@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks what the compiler does not see, in a Debian 13 container: the scripts, the desktop entry,
-# the AppStream data, the icon, the polkit action and the manual pages.
+# the AppStream data, the icon, the polkit action, the panel of Plasma and the manual pages.
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
@@ -16,6 +16,8 @@ import ast, sys
 for path in sys.argv[1:]:
     ast.parse(open(path, encoding="utf-8").read(), path)
 PY
+# What Plasma reads of its panel.
+python3 -m json.tool plasma/metadata.json >/dev/null
 
 id=io.github.anto294.ups-gui
 desktop-file-validate "packaging/linux/$id.desktop"
