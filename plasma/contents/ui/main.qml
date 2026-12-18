@@ -209,9 +209,11 @@ PlasmoidItem {
             }
         }
 
+        // The button that opens the window is in the heading, where the system tray puts the
+        // actions of the menu: here only the one that stops a shutdown, while it counts down.
         footer: PlasmaExtras.PlasmoidHeading {
             position: PlasmaComponents3.ToolBar.Footer
-            visible: root.known
+            visible: root.ups.counting === true
 
             contentItem: RowLayout {
                 spacing: Kirigami.Units.smallSpacing
@@ -222,13 +224,7 @@ PlasmoidItem {
                 PlasmaComponents3.Button {
                     text: root.ups.stop ?? ""
                     icon.name: "dialog-cancel"
-                    visible: root.ups.counting === true
                     onClicked: runner.run("ups-gui --stop")
-                }
-                PlasmaComponents3.Button {
-                    text: root.ups.open ?? ""
-                    icon.name: "io.github.anto294.ups-gui"
-                    onClicked: root.open("")
                 }
             }
         }
