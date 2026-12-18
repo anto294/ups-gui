@@ -81,6 +81,20 @@ Once the UPS answers, the service
 stops its driver before the computer sleeps and starts it again when it wakes up.
 The guided setup of the window runs it, once the system has asked for the password. By hand:
 .B "sudo ups\-gui \-\-setup\-nut 0665:5161 charge=30"
+.IP
+When everything is done, it keeps a copy of the files of NUT that work in
+.IR /var/lib/ups\-gui/nut\-good ,
+for root alone, for
+.BR \-\-repair\-nut .
+.TP
+.B \-\-repair\-nut
+As root: put NUT back as the guided setup last saw it work.
+It keeps a copy of the files of NUT as they are now in
+.IR /var/lib/ups\-gui/nut\-before\-repair ,
+puts back those of
+.IR /var/lib/ups\-gui/nut\-good ,
+in the place of any change made by hand since, starts NUT again and waits for the UPS to answer.
+It takes no other word. "Repair NUT", in the window, runs it once the system has asked for the password.
 .TP
 .B \-\-upsmon\-setup
 Write to the standard output a shell script that sets
@@ -144,6 +158,14 @@ The readings of the last day, for the graphs.
 .TP
 .I $XDG_RUNTIME_DIR/ups-gui-status.json
 What the panel of Plasma shows, while the icon runs with it.
+.TP
+.I /var/lib/ups\-gui/nut\-good
+The files of NUT the guided setup last saw work, which
+.B \-\-repair\-nut
+puts back. For root alone.
+.TP
+.I /var/lib/ups\-gui/nut\-before\-repair
+The files of NUT as they were before the last repair. For root alone.
 .TP
 .I ~/.config/autostart/io.github.anto294.ups-gui.desktop
 There while ups-gui starts at login.

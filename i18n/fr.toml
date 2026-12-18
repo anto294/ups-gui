@@ -23,6 +23,8 @@ Usage : ups-gui [OPTIONS]
   --window     ouvrir seulement la fenêtre (ce que lance l'icône)
   --setup-nut  configurer NUT pour un onduleur branché en USB, en tant que root ; la configuration
                guidée de la fenêtre le lance : sudo ups-gui --setup-nut 0665:5161 charge=30
+  --repair-nut remettre NUT comme la configuration guidée l'a vu fonctionner la dernière fois,
+               en tant que root ; la fenêtre le lance : sudo ups-gui --repair-nut
   --upsmon-setup  écrire un script qui prépare upsmon, le service de NUT, à éteindre cet
                ordinateur même sans session ouverte : ups-gui --upsmon-setup | sudo sh
   --report     écrire un rapport pour qui cherche la cause d'un problème : ups-gui --report > rapport.txt
@@ -85,6 +87,8 @@ upsd = "Erreur d'upsd : {0}"
 [guide]
 easy_setup = "Aucun onduleur n'est encore configuré"
 easy_setup_note = "Branchez l'onduleur sur cet ordinateur avec son câble USB : la configuration guidée s'occupe du reste. Elle convient aussi à un onduleur branché sur un autre ordinateur ou sur un NAS."
+easy_repair = "NUT, le programme qui parle à l'onduleur, ne fonctionne plus comme avant"
+easy_repair_note = "« Réparer » le remet comme il était la dernière fois qu'il fonctionnait."
 no_nut = "NUT ne semble pas installé sur cet ordinateur"
 install = "Installez NUT : son paquet s'appelle nut, ou nut-server et nut-client sur Debian et Ubuntu."
 describe = "Décrivez votre onduleur dans {0}/ups.conf : la commande nut-scanner -U propose les lignes pour un onduleur en USB."
@@ -155,6 +159,7 @@ will_shut_down_anyway = "Sans session ouverte, ou si la batterie y arrive avant,
 will_shut_down_low = "En cas de coupure, cet ordinateur s'éteindra quand l'onduleur signalera la batterie presque vide (FSD), même sans session ouverte."
 will_shut_down_net = "Si l'onduleur le signale tard ou jamais, ups-gui éteindra cet ordinateur à {0} %, tant que votre session est ouverte."
 will_not_shut_down = "En cas de coupure, cet ordinateur ne sera pas éteint : vous serez seulement prévenu."
+will_keep = "Une copie des fichiers de NUT sera gardée une fois qu'ils fonctionnent, dans {0}, pour « Réparer NUT »."
 password = "Le système demandera le mot de passe d'un administrateur."
 by_hand = "La même chose dans un terminal"
 start = "Configurer"
@@ -436,3 +441,21 @@ bypass_note = "L'onduleur est en bypass : vos appareils reçoivent le courant d
 off_note = "La sortie de l'onduleur est coupée."
 charge = "Batterie"
 runtime = "Autonomie sur batterie"
+
+[repair]
+title = "Réparer NUT"
+open_note = "Remet NUT comme il était la dernière fois qu'il fonctionnait"
+question = "Remettre NUT comme il était la dernière fois qu'il fonctionnait ?"
+will_put_back = "Les fichiers de NUT dans {0} reviennent à ceux que la configuration guidée a vus fonctionner, et NUT redémarre."
+will_replace = "Les modifications faites à la main depuis sont remplacées. Les fichiers tels qu'ils sont maintenant restent copiés dans {0}."
+button = "Réparer"
+working = "Réparation de NUT…"
+done = "NUT est de nouveau en ordre : l'onduleur répond."
+step_keep = "Copie des fichiers de NUT tels qu'ils sont maintenant…"
+step_put_back = "Remise en place des fichiers qui fonctionnaient…"
+no_copy = "Il n'y a pas de copie des fichiers de NUT qui fonctionnaient : refaites la configuration guidée."
+not_kept = "Les fichiers de NUT n'ont pas pu être copiés, donc rien n'a été changé : {0}"
+not_put_back = "{0} n'a pas pu être remis en place : {1}"
+no_answer = "Les fichiers sont remis et NUT a redémarré, mais l'onduleur ne répond pas encore : vérifiez son câble. Les fichiers tels qu'ils étaient avant sont dans {0}."
+usage = "--repair-nut ne prend pas d'autres mots : sudo ups-gui --repair-nut"
+close = "Fermer"

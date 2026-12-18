@@ -63,7 +63,7 @@ impl Step {
 //   News
 // ---------------------------
 /// What the thread that does the work tells.
-enum News {
+pub enum News {
     /// It starts a step.
     Step(String),
     /// It is over.

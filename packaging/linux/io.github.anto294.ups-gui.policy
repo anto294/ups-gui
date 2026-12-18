@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
   "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- The guided setup of ups-gui runs /usr/bin/ups-gui as root, with the option named at the end:
+<!-- The guided setup of ups-gui, and its repair, run /usr/bin/ups-gui as root, with the option named at the end:
      this is what the system says when it asks for the password. Any other use of ups-gui through
      pkexec is not covered. -->
 <policyconfig>
@@ -28,5 +28,26 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/ups-gui</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">--setup-nut</annotate>
+  </action>
+  <action id="io.github.anto294.ups-gui.repair-nut">
+    <description>Put NUT back as it last worked</description>
+    <description xml:lang="it">Rimettere NUT com'era quando funzionava</description>
+    <description xml:lang="de">NUT so wiederherstellen, wie es zuletzt funktioniert hat</description>
+    <description xml:lang="fr">Remettre NUT comme il fonctionnait</description>
+    <description xml:lang="es">Dejar NUT como cuando funcionaba</description>
+    <description xml:lang="pt_BR">Deixar o NUT como quando funcionava</description>
+    <message>Authentication is required to repair NUT</message>
+    <message xml:lang="it">Serve l'autenticazione per riparare NUT</message>
+    <message xml:lang="de">Zum Reparieren von NUT ist eine Authentifizierung erforderlich</message>
+    <message xml:lang="fr">Une authentification est requise pour réparer NUT</message>
+    <message xml:lang="es">Se necesita autenticación para reparar NUT</message>
+    <message xml:lang="pt_BR">É necessária autenticação para reparar o NUT</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/ups-gui</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--repair-nut</annotate>
   </action>
 </policyconfig>

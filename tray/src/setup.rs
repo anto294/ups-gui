@@ -5,11 +5,12 @@
 //! text of the user who asks ever reaches a file or a command of root. It tells each step on the
 //! standard output, and the name it gave the UPS as `[name]`. When the UPS does not answer in the
 //! end, the files of NUT are put back as they were. Once it answers, a service of systemd stops its
-//! driver while the computer sleeps and starts it again when it wakes up.
+//! driver while the computer sleeps and starts it again when it wakes up. Once all is done, the files
+//! of NUT are kept as they are, for `--repair-nut` to put back.
 
 use std::fs;
 use std::io::{self, Write};
-use std::os::unix::fs::{chown, MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{chown, DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::thread;
@@ -17,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use ups_gui_core::config::{Config, ShutdownWhen, LOCAL_HOST};
 use ups_gui_core::i18n::{t, tf};
+use ups_gui_core::launch;
 use ups_gui_core::nut::{self, Level};
 use ups_gui_core::setup::{self, Plan, When};
 use ups_gui_core::upsmon;
@@ -85,14 +87,20 @@ fn say(step: &str) {
     let _ = writeln!(out, "{step}").and_then(|()| out.flush());
 }
 
-/// Every step, in order; the error is for the user.
-fn carry_out(plan: &Plan) -> Result<(), String> {
+/// Whether this runs as root on a system with systemd; the error says how to run that command.
+fn may_run(command: &str) -> Result<(), String> {
     if !fs::metadata("/proc/self").is_ok_and(|me| me.uid() == 0) {
-        return Err(tf("setup.root", &[&plan.command()]));
+        return Err(tf("setup.root", &[&command]));
     }
     if !Path::new("/run/systemd/system").is_dir() {
         return Err(t("setup.systemd").to_string());
     }
+    Ok(())
+}
+
+/// Every step, in order; the error is for the user.
+fn carry_out(plan: &Plan) -> Result<(), String> {
+    may_run(&plan.command())?;
     // With the name it gives itself, which is only shown.
     let device = usb::connected()
         .into_iter()
@@ -130,15 +138,131 @@ fn carry_out(plan: &Plan) -> Result<(), String> {
     let (shutdown, charge) = match plan.when {
         When::Charge(charge) | When::Time(_, charge) => (ShutdownWhen::Charge, charge),
         When::Low => (ShutdownWhen::Fsd, Config::default().shutdown_charge),
-        When::Never => return leave_on(&files.read("upsmon.conf").ok().flatten().unwrap_or_default()),
+        When::Never => (ShutdownWhen::Never, 0),
     };
-    say(t("setup.step_shutdown"));
-    have_nut_shut_down(&Config {
-        ups: name,
-        shutdown,
-        shutdown_charge: charge,
-        ..Config::default()
-    })
+    let done = if shutdown == ShutdownWhen::Never {
+        leave_on(&files.read("upsmon.conf").ok().flatten().unwrap_or_default())
+    } else {
+        say(t("setup.step_shutdown"));
+        have_nut_shut_down(&Config {
+            ups: name.clone(),
+            shutdown,
+            shutdown_charge: charge,
+            ..Config::default()
+        })
+    };
+    if done.is_ok() {
+        // What works now is what a repair puts back. Without the copy there is only no repair.
+        let _ = keep(&files.dir, Path::new(setup::GOOD_COPY), Some(&name));
+    }
+    done
+}
+
+// ---------------------------
+//   repair
+// ---------------------------
+/// Puts NUT back as the guided setup last saw it work. The words are the language alone.
+pub fn repair(words: &[String]) -> ExitCode {
+    if !setup::speak(words).is_empty() {
+        eprintln!("ups-gui: {}", t("repair.usage"));
+        return ExitCode::from(2);
+    }
+    match put_back() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(problem) => {
+            eprintln!("{problem}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Every step of a repair, in order; the error is for the user.
+fn put_back() -> Result<(), String> {
+    may_run(&format!("sudo {} {}", launch::TRAY_PROGRAM, setup::REPAIR_OPTION))?;
+    let good = Path::new(setup::GOOD_COPY);
+    let name = fs::read_to_string(good.join(UPS_NAME))
+        .ok()
+        .map(|name| name.trim().to_string())
+        .filter(|name| plain(name))
+        .ok_or_else(|| t("repair.no_copy").to_string())?;
+    let conf = Path::new(nut::conf_dir());
+
+    say(t("repair.step_keep"));
+    keep(conf, Path::new(setup::BEFORE_REPAIR), None).map_err(|e| tf("repair.not_kept", &[&e]))?;
+
+    say(t("repair.step_put_back"));
+    for file in setup::NUT_FILES {
+        let kept = good.join(file);
+        if kept.is_file() {
+            copy(&kept, &conf.join(file)).map_err(|e| tf("repair.not_put_back", &[&file, &e]))?;
+        }
+    }
+
+    say(t("setup.step_start"));
+    for unit in UNITS {
+        attempt("systemctl", &["enable", "--quiet", unit]);
+    }
+    // Every driver, the one that stopped answering among them.
+    if one_per_ups() {
+        attempt("systemctl", &["restart", "nut-driver-enumerator.service"]);
+        attempt("systemctl", &["restart", "--no-block", "nut-driver.target"]);
+        attempt("systemctl", &["restart", "--no-block", &format!("nut-driver@{name}.service")]);
+    } else {
+        attempt("systemctl", &["restart", "--no-block", "nut-driver.service"]);
+    }
+    attempt("systemctl", &["restart", "--no-block", "nut-server.service"]);
+    let upsmon_conf = fs::read_to_string(conf.join("upsmon.conf")).unwrap_or_default();
+    if watched_by_us(&upsmon_conf) == Some(true) {
+        attempt("systemctl", &["enable", "--quiet", "nut-monitor.service"]);
+        attempt("systemctl", &["restart", "--no-block", "nut-monitor.service"]);
+    }
+    let _ = through_sleep();
+
+    say(t("setup.step_answer"));
+    if !answers(&name) {
+        return Err(tf("repair.no_answer", &[&setup::BEFORE_REPAIR]));
+    }
+    say(&setup::name_line(&name));
+    Ok(())
+}
+
+/// The file of a kept copy with the name of the UPS in it.
+const UPS_NAME: &str = "ups-name";
+
+/// Whether a name of a UPS is plain enough for a command of root: letters, digits, dots, dashes and
+/// underscores.
+fn plain(name: &str) -> bool {
+    !name.is_empty() && !name.starts_with('-') && name.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+}
+
+/// Keeps a copy of the files of NUT of a folder in another, for root alone, in the place of the copy
+/// that was there; with the name of the UPS, when there is one.
+fn keep(conf: &Path, to: &Path, ups: Option<&str>) -> io::Result<()> {
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    // Made whole beside it, then put in its place: never half a copy.
+    let new = to.with_extension("new");
+    let _ = fs::remove_dir_all(&new);
+    fs::DirBuilder::new().mode(0o700).create(&new)?;
+    for file in setup::NUT_FILES {
+        let from = conf.join(file);
+        if from.is_file() {
+            copy(&from, &new.join(file))?;
+        }
+    }
+    if let Some(ups) = ups {
+        fs::write(new.join(UPS_NAME), format!("{ups}\n"))?;
+    }
+    let _ = fs::remove_dir_all(to);
+    fs::rename(&new, to)
+}
+
+/// Copies a file with its owner and its rights.
+fn copy(from: &Path, to: &Path) -> io::Result<()> {
+    fs::copy(from, to)?;
+    let owner = fs::metadata(from)?;
+    chown(to, Some(owner.uid()), Some(owner.gid()))
 }
 
 // ---------------------------
@@ -553,6 +677,8 @@ fn with_mode(nut_conf: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use super::*;
 
     /// The UPS of the trials: its driver takes its ids.
@@ -657,6 +783,43 @@ mod tests {
         assert_eq!(fs::read_to_string(dir.join("ups.conf")).unwrap(), "maxretry = 3\n");
         assert_eq!(fs::read_to_string(dir.join("nut.conf")).unwrap(), "MODE=none\n");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_copy_of_the_files_of_nut_is_kept_whole_and_for_root_alone() {
+        let dir = std::env::temp_dir().join(format!("ups-gui-keep-test-{}", std::process::id()));
+        let (conf, kept) = (dir.join("nut"), dir.join("lib").join("nut-good"));
+        fs::create_dir_all(&conf).unwrap();
+        fs::write(conf.join("ups.conf"), "[ups]\n").unwrap();
+        fs::set_permissions(conf.join("ups.conf"), fs::Permissions::from_mode(0o640)).unwrap();
+        fs::write(conf.join("upssched.conf"), "not ours\n").unwrap();
+        // A copy before it, with a file the new one does not have, is replaced whole.
+        fs::create_dir_all(&kept).unwrap();
+        fs::write(kept.join("upsmon.conf"), "old\n").unwrap();
+
+        keep(&conf, &kept, Some("ups")).unwrap();
+        let mut names: Vec<String> = fs::read_dir(&kept)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["ups-name", "ups.conf"]);
+        assert_eq!(fs::read_to_string(kept.join(UPS_NAME)).unwrap(), "ups\n");
+        assert_eq!(fs::metadata(&kept).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(
+            fs::metadata(kept.join("ups.conf")).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
+        assert!(!kept.with_extension("new").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn only_a_plain_name_of_a_ups_reaches_a_command() {
+        assert!(plain("ups") && plain("ups_2.office-a"));
+        for odd in ["", "-x", "ups;rm", "ups name", "ups\n", "../ups"] {
+            assert!(!plain(odd), "{odd}");
+        }
     }
 
     #[test]

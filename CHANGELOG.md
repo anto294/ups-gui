@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- "Repair NUT", for when NUT of this computer worked once and no longer does, as after its files were changed by hand: it puts NUT back as the guided setup last saw it work, after saying that changes made by hand are replaced and where the files of now are kept. The window offers it where a reading fails, and in the settings. `ups-gui --repair-nut` does the same from a terminal. The guided setup keeps the copy it puts back from now on: who set NUT up with it before runs it once more to have one.
+
 ### Changed
 
 - The icon waits with a few threads, where it had one for each core of the computer besides: 9 in place of 16 on one of twelve cores, and a little less memory.
