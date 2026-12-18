@@ -1130,6 +1130,39 @@ Kirigami.ApplicationWindow {
     // ---------------------------
     //   Guided setup
     // ---------------------------
+    // A checkbox whose text goes on a new line when the window is narrow: in some languages it is
+    // long, and a line that runs past the edge of the window cannot be read.
+    component Tick: QQC2.CheckBox {
+        id: tick
+
+        Layout.fillWidth: true
+        contentItem: Wrapped {
+            control: tick
+        }
+    }
+
+    // A radio button whose text goes on a new line when the window is narrow, as a Tick.
+    component Pick: QQC2.RadioButton {
+        id: pick
+
+        Layout.fillWidth: true
+        contentItem: Wrapped {
+            control: pick
+        }
+    }
+
+    // The text of a Tick or a Pick, beside the box or the circle of the control.
+    component Wrapped: QQC2.Label {
+        required property Item control
+
+        leftPadding: control.indicator && !control.mirrored ? control.indicator.width + control.spacing : 0
+        rightPadding: control.indicator && control.mirrored ? control.indicator.width + control.spacing : 0
+        text: control.text
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap
+        verticalAlignment: Text.AlignVCenter
+    }
+
     // A choice of the guided setup: a radio button, and under it what it means.
     component Choice: ColumnLayout {
         id: choice
@@ -1143,10 +1176,9 @@ Kirigami.ApplicationWindow {
         Layout.fillWidth: true
         spacing: 0
 
-        QQC2.RadioButton {
+        Pick {
             id: button
 
-            Layout.fillWidth: true
             autoExclusive: false
             Accessible.description: choice.note
             // Chosen by whoever holds the choice: it is the state that is shown, not the click, nor
@@ -1519,7 +1551,7 @@ Kirigami.ApplicationWindow {
                         text: monitor.t("setup.password")
                     }
 
-                    QQC2.CheckBox {
+                    Tick {
                         id: byHand
 
                         // Of a time on battery the command does a part only.
@@ -2203,7 +2235,7 @@ Kirigami.ApplicationWindow {
                         Component.onCompleted: currentIndex = Math.max(0, settings.iconStyles.indexOf(monitor.setting("icon")))
                     }
 
-                    QQC2.CheckBox {
+                    Tick {
                         id: notify
 
                         text: monitor.t("settings.notify")
@@ -2223,14 +2255,14 @@ Kirigami.ApplicationWindow {
                         valueFromText: text => parseInt(text) || 0
                     }
 
-                    QQC2.CheckBox {
+                    Tick {
                         id: savePower
 
                         text: monitor.t("settings.save_power")
                         checked: monitor.setting("save_power") === "true"
                     }
 
-                    QQC2.CheckBox {
+                    Tick {
                         id: autostart
 
                         text: monitor.t("settings.autostart")

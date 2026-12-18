@@ -9,6 +9,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - "Quit" is back, in the menu of the window, where it is not pressed by mistake: it asks first, then ends the icon and the window.
 - The interface speaks German, French, Spanish and Brazilian Portuguese too, written as by those who speak it.
 
+### Fixed
+
+- On KDE the long text of a checkbox or of a choice goes on a new line, where before it ran past the edge of a narrow window.
+
 ### Security
 
 - The icon and the window take requests only from programs of the same user, also where the session has no folder of its own and the temporary one stands in: there the socket was open to all for an instant.
