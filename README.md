@@ -160,7 +160,7 @@ It:
 
 1. installs NUT, where it is missing, with the program of the distribution;
 2. adds the UPS to `ups.conf`, unless it is there already, and sets the mode in `nut.conf`. Each file it changes is kept beside itself as it was before, named `*.before-ups-gui`;
-3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were;
+3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were. When it does, a service of systemd, `/etc/systemd/system/ups-gui-nut-sleep.service`, stops the driver of the UPS before the computer sleeps and starts it again when it wakes up: many drivers lose the UPS on the way otherwise, and only tell that their data are stale;
 4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in); with `low`, when the UPS says its battery is almost empty. With neither it stops `upsmon` where ups-gui had set it up, and leaves one set up by hand as it is.
 
 With a time on battery chosen in place of a charge, it is ups-gui that shuts the computer down after it, while its icon runs: NUT has no such limit. `upsmon` is set up all the same, at the charge shown, for when no one is logged in or the battery gets there first.

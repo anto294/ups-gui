@@ -4,7 +4,8 @@
 //! It takes the ids of a UPS NUT knows, a charge and a language, and nothing else: no path, no name and no
 //! text of the user who asks ever reaches a file or a command of root. It tells each step on the
 //! standard output, and the name it gave the UPS as `[name]`. When the UPS does not answer in the
-//! end, the files of NUT are put back as they were.
+//! end, the files of NUT are put back as they were. Once it answers, a service of systemd stops its
+//! driver while the computer sleeps and starts it again when it wakes up.
 
 use std::fs;
 use std::io::{self, Write};
@@ -123,6 +124,8 @@ fn carry_out(plan: &Plan) -> Result<(), String> {
         return Err(tf("setup.no_answer", &[&device.name]));
     }
     say(&setup::name_line(&name));
+    // The UPS answers without it, now: whatever keeps it from being written is not worth the rest.
+    let _ = through_sleep();
 
     let (shutdown, charge) = match plan.when {
         When::Charge(charge) | When::Time(_, charge) => (ShutdownWhen::Charge, charge),
@@ -202,13 +205,69 @@ fn start(device: &Device, name: &str) {
         attempt("systemctl", &["enable", "--quiet", unit]);
     }
     // Not waited for: a driver that does not find its UPS tries for a minute and a half.
-    if attempt("systemctl", &["cat", "nut-driver@.service"]) {
+    if one_per_ups() {
         attempt("systemctl", &["restart", "nut-driver-enumerator.service"]);
         attempt("systemctl", &["restart", "--no-block", &format!("nut-driver@{name}.service")]);
     } else {
         attempt("systemctl", &["restart", "--no-block", "nut-driver.service"]);
     }
     attempt("systemctl", &["restart", "--no-block", "nut-server.service"]);
+}
+
+/// Whether this NUT starts the driver of each UPS with a service of its own.
+fn one_per_ups() -> bool {
+    attempt("systemctl", &["cat", "nut-driver@.service"])
+}
+
+/// Has systemd stop the drivers of NUT before the computer sleeps, and start them again when it
+/// wakes up. Left running, many lose the UPS on the way and only tell that their data are stale.
+fn through_sleep() -> io::Result<()> {
+    let text = if one_per_ups() {
+        // The target stops at once, and its drivers after it: they are waited for by their names.
+        sleep_unit("nut-driver.target", "nut-driver.target nut-driver@*.service")
+    } else {
+        sleep_unit("nut-driver.service", "nut-driver.service")
+    };
+    let path = Path::new(setup::SLEEP_UNIT);
+    if fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o644)
+            .open(path)?;
+        file.write_all(text.as_bytes())?;
+        attempt("systemctl", &["daemon-reload"]);
+    }
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    if attempt("systemctl", &["enable", "--quiet", &name]) {
+        Ok(())
+    } else {
+        Err(io::Error::other("systemctl enable"))
+    }
+}
+
+/// The service that has the drivers of NUT sleep with the computer: the unit that starts them, and
+/// what is stopped, and waited for, before the computer sleeps. It is wanted by every way of
+/// sleeping, and stops when they are over: that is when the drivers start again, if they ran before.
+fn sleep_unit(drivers: &str, stopped: &str) -> String {
+    format!(
+        "# Written by ups-gui --setup-nut: the driver of the UPS lets go of it while the computer sleeps.\n\
+         [Unit]\n\
+         Description=Stop the driver of the UPS while the computer sleeps\n\
+         Before=sleep.target\n\
+         StopWhenUnneeded=yes\n\
+         \n\
+         [Service]\n\
+         Type=oneshot\n\
+         RemainAfterExit=yes\n\
+         ExecCondition=systemctl --quiet is-active {drivers}\n\
+         ExecStart=systemctl stop {stopped}\n\
+         ExecStop=systemctl --no-block start {drivers}\n\
+         \n\
+         [Install]\n\
+         WantedBy=sleep.target\n"
+    )
 }
 
 /// Has NUT go back to the files it had, without the driver of a UPS that did not answer: it would
@@ -598,6 +657,27 @@ mod tests {
         assert_eq!(fs::read_to_string(dir.join("ups.conf")).unwrap(), "maxretry = 3\n");
         assert_eq!(fs::read_to_string(dir.join("nut.conf")).unwrap(), "MODE=none\n");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_drivers_sleep_with_the_computer() {
+        let unit = sleep_unit("nut-driver.target", "nut-driver.target nut-driver@*.service");
+        assert!(unit.starts_with("# Written by ups-gui"));
+        let lines: Vec<&str> = unit.lines().collect();
+        for line in [
+            "[Unit]",
+            "Before=sleep.target",
+            "StopWhenUnneeded=yes",
+            "RemainAfterExit=yes",
+            "ExecCondition=systemctl --quiet is-active nut-driver.target",
+            "ExecStart=systemctl stop nut-driver.target nut-driver@*.service",
+            "ExecStop=systemctl --no-block start nut-driver.target",
+            "WantedBy=sleep.target",
+        ] {
+            assert!(lines.contains(&line), "{line}");
+        }
+        assert!(unit.ends_with("WantedBy=sleep.target\n"));
+        assert_eq!(Path::new(setup::SLEEP_UNIT).extension(), Some("service".as_ref()));
     }
 
     #[test]
