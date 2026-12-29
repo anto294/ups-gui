@@ -1309,8 +1309,8 @@ Kirigami.ApplicationWindow {
             readonly property bool ended: phase === "done" || phase === "partly"
             // Opened to change when to shut down.
             property bool changing: false
-            // The UPS is plugged into another computer.
-            property bool there: false
+            // The UPS is plugged into another computer: as the settings have it, until it is said here.
+            property bool there: monitor.setting("local") !== "true"
             // What to check before the trial: with another computer, what is between the two as well.
             readonly property string proofNote: monitor.t(there ? "setup.proof_note_there" : "setup.proof_note")
             // The place of the UPS among those found.
