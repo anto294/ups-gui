@@ -82,6 +82,8 @@ pub struct Alerts {
     lost_notified: bool,
     /// Whether this blackout was already said to leave little runtime.
     runtime_warned: bool,
+    /// Whether the computer has just woken up: see [`Self::woken`].
+    just_woken: bool,
 }
 
 // ---------------------------
@@ -95,7 +97,14 @@ impl Alerts {
             failures: 0,
             lost_notified: false,
             runtime_warned: false,
+            just_woken: false,
         }
+    }
+
+    /// Whether the computer has just woken up from a sleep. The driver of the UPS starts again then, or
+    /// the network does: what fails meanwhile is no loss, and the UPS is not lost at each sleep.
+    pub fn woken(&mut self, just_now: bool) {
+        self.just_woken = just_now;
     }
 
     /// Takes a reading and gives the notification it calls for, if any. On battery, a runtime
@@ -152,6 +161,7 @@ impl Alerts {
                 self.lost_notified = false;
                 out
             }
+            Err(_) if self.just_woken => None,
             Err(e) => {
                 self.failures += 1;
                 if self.failures == FAILURES_BEFORE_ALERT && !self.lost_notified {
@@ -195,6 +205,24 @@ mod tests {
         d.vars.insert("ups.status".into(), "OB DISCHRG".into());
         d.vars.insert("battery.runtime".into(), runtime.to_string());
         Ok(d)
+    }
+
+    #[test]
+    fn a_ups_that_comes_back_after_a_sleep_was_not_lost() {
+        let mut alerts = Alerts::new();
+        let lost: Result<UpsData, String> = Err("no answer".into());
+        assert_eq!(alerts.observe(&data("OL"), 0), None);
+        alerts.woken(true);
+        for _ in 0..10 {
+            assert_eq!(alerts.observe(&lost, 0), None);
+        }
+        assert_eq!(alerts.observe(&data("OL"), 0), None);
+        // One that does not come back is lost, once the time to do it is over.
+        alerts.woken(true);
+        assert_eq!(alerts.observe(&lost, 0), None);
+        alerts.woken(false);
+        let told: Vec<bool> = (0..5).map(|_| alerts.observe(&lost, 0).is_some()).collect();
+        assert_eq!(told, [false, false, true, false, false]);
     }
 
     #[test]

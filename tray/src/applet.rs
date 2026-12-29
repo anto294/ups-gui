@@ -272,7 +272,11 @@ mod tests {
     fn the_pictures_of_an_icon_that_was_killed_are_taken_away() {
         let dir = std::env::temp_dir().join(format!("ups-gui-sweep-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
-        for name in ["ups-gui-icon-online-90-idle-dark.png", "ups-gui-icon-none-full-idle-light.png", STATUS_FILE] {
+        for name in [
+            "ups-gui-icon-online-90-idle-dark.png",
+            "ups-gui-icon-none-full-idle-light.png",
+            STATUS_FILE,
+        ] {
             fs::write(dir.join(name), "x").unwrap();
         }
         sweep(&dir);
