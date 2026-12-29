@@ -191,8 +191,13 @@ fn put_back() -> Result<(), String> {
         .ok_or_else(|| t("repair.no_copy").to_string())?;
     let conf = Path::new(nut::conf_dir());
 
-    say(t("repair.step_keep"));
-    keep(conf, Path::new(setup::BEFORE_REPAIR), None).map_err(|e| tf("repair.not_kept", &[&e]))?;
+    // Asked again after a repair that found no UPS, the files are those put back already: the copy
+    // there is has what was there before, and this must not take its place.
+    let before = Path::new(setup::BEFORE_REPAIR);
+    if !before.is_dir() || !as_kept(conf, good) {
+        say(t("repair.step_keep"));
+        keep(conf, before, None).map_err(|e| tf("repair.not_kept", &[&e]))?;
+    }
 
     say(t("repair.step_put_back"));
     for file in setup::NUT_FILES {
@@ -284,6 +289,15 @@ fn keep(conf: &Path, to: &Path, of: Option<&Setup>) -> io::Result<()> {
     }
     let _ = fs::remove_dir_all(to);
     fs::rename(&new, to)
+}
+
+/// Whether the files of NUT of a folder are those of a kept copy: to put them back changes nothing.
+fn as_kept(conf: &Path, copy: &Path) -> bool {
+    let held = |dir: &Path, file: &str| fs::read(dir.join(file)).ok();
+    setup::NUT_FILES
+        .iter()
+        .filter_map(|file| Some((held(copy, file)?, held(conf, file))))
+        .all(|(kept, now)| now == Some(kept))
 }
 
 /// Copies a file with its owner and its rights.
@@ -831,6 +845,24 @@ mod tests {
         // The copy of a version that did not say it.
         fs::remove_file(kept.join(UPSMON)).unwrap();
         assert!(!had_shutdown(&kept));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn files_put_back_already_are_not_kept_as_those_of_before() {
+        let dir = std::env::temp_dir().join(format!("ups-gui-again-test-{}", std::process::id()));
+        let (conf, good) = (dir.join("nut"), dir.join("nut-good"));
+        fs::create_dir_all(&conf).unwrap();
+        fs::write(conf.join("ups.conf"), "[ups]\n").unwrap();
+        keep(&conf, &good, None).unwrap();
+        assert!(as_kept(&conf, &good));
+        // A file the copy has nothing of is not one a repair changes.
+        fs::write(conf.join("upsd.users"), "[me]\n").unwrap();
+        assert!(as_kept(&conf, &good));
+        fs::write(conf.join("ups.conf"), "[mine]\n").unwrap();
+        assert!(!as_kept(&conf, &good));
+        fs::remove_file(conf.join("ups.conf")).unwrap();
+        assert!(!as_kept(&conf, &good));
         fs::remove_dir_all(&dir).unwrap();
     }
 

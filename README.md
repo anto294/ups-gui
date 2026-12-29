@@ -179,7 +179,7 @@ At its end, once the UPS answers, the guided setup keeps a copy of the files of 
 sudo ups-gui --repair-nut
 ```
 
-It keeps a copy of the files of NUT as they are now in `/var/lib/ups-gui/nut-before-repair`, in the place of that of the repair before; puts back those of the copy that works, replacing what was changed since; starts NUT again, `upsmon` too where the guided setup had it shut the computer down, and the service for the suspend; and waits for the UPS to answer. It takes no other word, and does nothing without a copy that works: then the guided setup is the way.
+It keeps a copy of the files of NUT as they are now in `/var/lib/ups-gui/nut-before-repair`, in the place of that of the repair before, unless nothing changed since; puts back those of the copy that works, replacing what was changed since; starts NUT again, `upsmon` too where the guided setup had it shut the computer down, and the service for the suspend; and waits for the UPS to answer. It takes no other word, and does nothing without a copy that works: then the guided setup is the way.
 
 ### A UPS set up by hand
 
