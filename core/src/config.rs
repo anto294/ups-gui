@@ -318,6 +318,13 @@ impl Config {
         Self::read().unwrap_or_default()
     }
 
+    /// The settings on disk, or those given when they cannot be read. A window goes by these and not by
+    /// those it remembers: the panel of Plasma, a command or the other window may have changed one.
+    #[must_use]
+    pub fn current(remembered: &Self) -> Self {
+        Self::read().unwrap_or_else(|_| remembered.clone())
+    }
+
     /// Writes the settings, creating their folder when needed. The file is written beside
     /// itself and renamed: the tray icon, another process, reads it at every turn and must never
     /// find half of it, which would send it back to the defaults.

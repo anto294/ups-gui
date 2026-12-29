@@ -263,7 +263,7 @@ pub mod qobject {
         fn spoken(self: &Monitor, texts: &QStringList) -> QString;
 
         /// Saves the settings, given as the names `setting` knows and the value of each, as text;
-        /// one that is not named stays as it is. The answer is empty, or why saving failed.
+        /// one that is not named stays as it is on disk. The answer is empty, or why saving failed.
         #[qinvokable]
         fn save(self: Pin<&mut Monitor>, names: &QStringList, values: &QStringList) -> QString;
     }
@@ -480,7 +480,7 @@ impl qobject::Monitor {
 
     /// A saved setting as text, as it is on disk: the panel of Plasma may have changed one.
     fn setting(&self, name: &QString) -> QString {
-        let saved = &Config::read().unwrap_or_else(|_| self.rust().saved.clone());
+        let saved = &Config::current(&self.rust().saved);
         let text = match name.to_string().as_str() {
             "host" => saved.host.clone(),
             "port" => saved.port.to_string(),
@@ -598,21 +598,14 @@ impl qobject::Monitor {
     /// Saves the settings and hands them to the reading thread; the answer is empty, or why
     /// saving failed.
     fn save(mut self: Pin<&mut Self>, names: &QStringList, values: &QStringList) -> QString {
-        let saved = self.rust().saved.clone();
-        // On the settings as they are on disk, with only what the page changed: the panel of
-        // Plasma may have changed one since the page was filled in.
-        let mut cfg = Config::read().unwrap_or_else(|_| saved.clone());
+        let mut cfg = Config::current(&self.rust().saved);
         let mut autostart = config::autostart_enabled();
         for (name, value) in names.iter().zip(values.iter()) {
             let (name, value) = (name.to_string(), value.to_string());
             if name == "autostart" {
                 autostart = value == "true";
             } else {
-                let mut probe = saved.clone();
-                edit(&mut probe, &name, value.clone());
-                if probe != saved {
-                    edit(&mut cfg, &name, value);
-                }
+                edit(&mut cfg, &name, value);
             }
         }
         match self.as_mut().adopt(cfg.checked(), autostart) {
@@ -682,7 +675,7 @@ impl qobject::Monitor {
 
     /// When to offer to shut down: the choice, the charge and the time.
     fn offered(&self, at: i32, again: bool) -> QStringList {
-        let saved = &self.rust().saved;
+        let saved = &Config::current(&self.rust().saved);
         let (device, now) = (self.device(at), self.rust().by_nut);
         let when = When::offered(saved, device, now, again);
         let charge = When::offered_charge(saved, device, now);
@@ -732,7 +725,7 @@ impl qobject::Monitor {
                 let _ = qt_thread.queue(move |monitor| monitor.set_setup_step(QString::from(&step)));
             });
             let _ = qt_thread.queue(move |monitor| {
-                let cfg = setup::settings_here(&monitor.rust().saved, &plan, &outcome);
+                let cfg = setup::settings_here(&Config::current(&monitor.rust().saved), &plan, &outcome);
                 monitor.end_setup(cfg, plan.when, &outcome);
             });
         });
@@ -747,7 +740,8 @@ impl qobject::Monitor {
         thread::spawn(move || {
             let problem = setup::look(&host, setup::UPSD_PORT);
             let _ = qt_thread.queue(move |monitor| {
-                let cfg = setup::settings_there(&monitor.rust().saved, &host, setup::UPSD_PORT, when);
+                let saved = Config::current(&monitor.rust().saved);
+                let cfg = setup::settings_there(&saved, &host, setup::UPSD_PORT, when);
                 let ups = if problem.is_empty() { host } else { String::new() };
                 monitor.end_setup(cfg, when, &Outcome { ups, problem });
             });

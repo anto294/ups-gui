@@ -1848,8 +1848,12 @@ Kirigami.ApplicationWindow {
                 return names;
             }
 
-            function save() {
-                const chosen = {
+            // What the page showed when it was opened: only what was changed since is saved, for the panel of
+            // Plasma may have changed the rest meanwhile.
+            property var opened: ({})
+
+            function chosen() {
+                return {
                     "host": remote ? host.text : "localhost",
                     "port": port.value,
                     "ups": chosenUps,
@@ -1867,13 +1871,20 @@ Kirigami.ApplicationWindow {
                     "model": chosenModel,
                     "advanced": advanced
                 };
-                failure = monitor.save(Object.keys(chosen), Object.values(chosen).map(String));
+            }
+
+            function save() {
+                const now = chosen();
+                const changed = Object.keys(now).filter(name => String(now[name]) !== String(opened[name]));
+                failure = monitor.save(changed, changed.map(name => String(now[name])));
                 if (failure === "") {
                     root.pageStack.layers.pop();
                 }
             }
 
             title: monitor.t("window.settings")
+            // Once every part of the page has its value: some take it as they are completed.
+            Component.onCompleted: Qt.callLater(() => opened = chosen())
 
             footer: QQC2.DialogButtonBox {
                 QQC2.Button {
