@@ -9,6 +9,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A computer put to sleep in a blackout, with `upsmon` set up by ups-gui, could shut down as it woke up, with NUT 2.8.1, that of Debian 13 and of Ubuntu 24.04. `upsmon` now sleeps with the computer, as the driver of the UPS does. Who has the service for the suspend already gets the new one from "Repair NUT", or from the guided setup.
 - The computer goes to sleep at once again. Since 0.4.0 it waited for the driver of the UPS to end, which takes some of them six seconds.
 - A setting switched in the panel of Plasma, or by a command, with the window open, and then switched back in the settings of the window, was not saved. The guided setup too keeps what was switched there meanwhile.
+- After a suspend the communication with the UPS is not said to be lost, and then back, while its driver starts again.
 - A switch of the panel of Plasma goes back where it was when the setting cannot be saved.
 - `ups-gui --status` fails when the icon does not run, also where the icon was killed: it went on printing its last state.
 - "Repair NUT" that finds no UPS says what to do with a new one: the guided setup.

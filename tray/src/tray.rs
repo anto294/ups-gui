@@ -30,6 +30,10 @@ use crate::trial::Trial;
 /// The sizes the icon is drawn at; the desktop picks the one that fits its panel.
 const ICON_SIZES: [i32; 4] = [22, 32, 48, 64];
 
+/// How long the UPS has to be there again after a sleep of the computer, before it is said to be lost:
+/// its driver, or the network, starts again meanwhile.
+const BACK_AFTER_SLEEP: Duration = Duration::from_secs(60);
+
 /// The size of the coloured icon of the panel of Plasma, which scales it to its own.
 const PICTURE_SIZE: u32 = 64;
 
@@ -412,6 +416,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         });
     }
     let mut wakes = Wakes::new();
+    let mut woken: Option<Instant> = None;
     let started = Instant::now();
     let scheme = Scheme::new();
     let named = Icons::of_desktop();
@@ -455,7 +460,9 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         let slept = wakes.slept();
         if slept {
             blackouts.sleep();
+            woken = Some(Instant::now());
         }
+        alerts.woken(woken.is_some_and(|since| since.elapsed() < BACK_AFTER_SLEEP));
         if let Some(worse) = blackouts.observe(&result, now) {
             if cfg.notify {
                 notify::device(&worse.text(), worse.is_worn());
@@ -473,11 +480,11 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             }
         }
         // After the notification of this turn: the notice of the shutdown takes its place.
-        let woken = if slept { keeper.wake() } else { None };
+        let gone_by = if slept { keeper.wake() } else { None };
         match keeper.observe(&result, &cfg, started.elapsed().as_secs()) {
             // The notice left on screen by the sleep is gone by: this takes its place.
             Step::Idle => {
-                if let Some(text) = woken {
+                if let Some(text) = gone_by {
                     notify::alert(text, false, false);
                 }
             }
