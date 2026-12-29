@@ -62,7 +62,7 @@ Early: the first releases are out. It is developed and tried on KDE Plasma (Wayl
 ## Requirements
 
 - NUT, with the UPS configured, on this computer or on another. The guided setup installs and configures it for a UPS plugged in by USB, on a system with systemd; installing it takes `apt`, `pacman` or `dnf`, and the password is asked by `pkexec`, of polkit. Any other UPS, such as one with a serial cable, is [set up by hand](#a-ups-set-up-by-hand).
-- To build: Rust 1.85 or later. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers; on Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`. The window of GNOME needs the development files of GTK 4 and libadwaita; on Debian 13: `apt install libgtk-4-dev libadwaita-1-dev`.
+- To build: Rust 1.87 or later, which Debian 13 has as `cargo-web`. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers; on Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`. The window of GNOME needs the development files of GTK 4 and libadwaita; on Debian 13: `apt install libgtk-4-dev libadwaita-1-dev`.
 - To run `ups-gui`, the tray icon and the notifications: D-Bus only. To save power in a blackout, `power-profiles-daemon` or `tuned-ppd`; most desktops come with one.
 - To run `ups-gui-kde`: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`.
 - To run `ups-gui-gnome`: GTK 4.14 and libadwaita 1.5, or later; GNOME 46 and later have them.
@@ -276,7 +276,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The same checks run on GitHub (`.github/workflows`) in a Debian 13 container, with Rust 1.85 too, the policy on the dependencies (`deny.toml`), the scripts and packaging files (`ci/check-files.sh`), a minute of fuzzing of the reader of what `upsd` answers (`ci/fuzz.sh`, which needs a nightly compiler and `cargo-fuzz`) and the packages themselves. The actions are pinned to a commit, and Dependabot keeps them and the crates current. A tag `v<version>` leaves the packages in a draft release, with their checksums and a signed build provenance.
+The same checks run on GitHub (`.github/workflows`) in a Debian 13 container, with Rust 1.87 too, the policy on the dependencies (`deny.toml`), the scripts and packaging files (`ci/check-files.sh`), a minute of fuzzing of the reader of what `upsd` answers (`ci/fuzz.sh`, which needs a nightly compiler and `cargo-fuzz`) and the packages themselves. The actions are pinned to a commit, and Dependabot keeps them and the crates current. A tag `v<version>` leaves the packages in a draft release, with their checksums and a signed build provenance.
 
 The texts are in `i18n/en.toml`, the reference, and `i18n/it.toml`; a test fails when a text the code asks for is missing or a translation has other keys.
 

@@ -286,7 +286,7 @@ impl Recorder {
         if let Some(dir) = self.path.parent() {
             fs::create_dir_all(dir)?;
         }
-        if self.added % TRIM_EVERY == 0 {
+        if self.added.is_multiple_of(TRIM_EVERY) {
             self.trim(now)?;
         }
         self.added = self.added.wrapping_add(1);

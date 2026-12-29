@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Security
+
+- The library ups-gui talks to the desktop with (zbus) is the one without a flaw that let a program of the same bus cut the icon off it with one odd message (RUSTSEC-2026-0724). To build ups-gui takes Rust 1.87 now.
+
 ## [0.5.0] - 2026-12-18
 
 Who set NUT up with the guided setup should run it once more after the update: it then keeps the copy of the files of NUT that "Repair NUT" puts back.
