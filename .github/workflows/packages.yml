@@ -1,7 +1,8 @@
 # The packages for Debian 13, Ubuntu 24.04 and 26.04, and Arch Linux, each built in a container of
 # its distribution, then installed in a clean one with only the dependencies it declares, where
-# every page of the window opens and Plasma loads its panel. On a tag they go to a draft release,
-# with their checksums and a signed provenance (gh attestation verify), to review by hand.
+# every page of the window opens and Plasma loads its panel. In one more the guided setup sets the
+# NUT of the distribution up from nothing. On a tag they go to a draft release, with their checksums
+# and a signed provenance (gh attestation verify), to review by hand.
 name: Packages
 
 on:
@@ -114,6 +115,9 @@ jobs:
       - name: Load the panel in Plasma
         if: matrix.plasma != ''
         run: docker run --rm -v "$PWD:/src" -w /src "$IMAGE" bash -c "ci/test-plasma.sh $TRAY $PLASMA"
+      - name: Set NUT up from nothing
+        # Unquoted, for the shell to find the package.
+        run: ci/test-setup.sh "$IMAGE" $TRAY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-${{ matrix.id }}

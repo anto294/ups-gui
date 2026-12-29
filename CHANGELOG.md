@@ -9,6 +9,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The service that has NUT sleep with the computer comes with the packages, turned off, and the guided setup turns it on. An update brings a new one by itself: before, "Repair NUT" had to be pressed for it. Who set NUT up by hand can turn it on too, with `sudo systemctl enable ups-gui-nut-sleep.service`. Removing the packages takes it away.
 - The update to this version deletes the service that the guided setup wrote in `/etc/systemd/system`, which would hide the one of the packages; it stays on if it was. One changed by hand is left there.
 
+### Fixed
+
+- The guided setup failed on Ubuntu 26.04 where NUT was not installed yet: "Installing NUT…" took more than three minutes, and at the last step NUT was left off, with an error of systemd. The packages of NUT start its services before they have any settings, and there they get in the way of each other. They are now held back until the settings are written.
+- The guided setup and "Repair NUT" failed when they came right after NUT had failed to start a few times in a row, since systemd then refuses to start it for ten seconds.
+
 ## [0.5.1] - 2026-12-29
 
 Who set NUT up with the guided setup should press "Repair NUT" in the settings once after the update or, where that button is not there, run the guided setup again: the computer then goes to sleep at once again, and NUT does not shut it down by mistake as it wakes up in a blackout.

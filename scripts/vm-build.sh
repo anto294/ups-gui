@@ -87,7 +87,8 @@ deb | ubuntu24.04 | ubuntu26.04 | arch)
     rsync -a --delete --delete-excluded -e "${SSH[*]}" --exclude target --exclude /dist "$HERE/" "$VM:$PACKAGES_DIR/"
     "${SSH[@]}" "$VM" "set -e; cd $PACKAGES_DIR; run='podman run --rm -v .:/src -w /src docker.io/library/$image'; \
         \$run $build; for w in $windows; do \$run ci/test-package.sh \$w dist/ups-gui$end dist/ups-gui-\${w}$end; done; \
-        case '$windows' in *kde*) \$run ci/test-plasma.sh dist/ups-gui$end dist/ups-gui-plasma$end ;; esac"
+        case '$windows' in *kde*) \$run ci/test-plasma.sh dist/ups-gui$end dist/ups-gui-plasma$end ;; esac; \
+        ENGINE=podman ci/test-setup.sh docker.io/library/$image dist/ups-gui$end"
     mkdir -p "$HERE/dist"
     rsync -a -e "${SSH[*]}" "$VM:$PACKAGES_DIR/dist/" "$HERE/dist/"
     echo "Packages in dist/"

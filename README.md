@@ -108,7 +108,7 @@ tar xf ups-gui-*-aur.tar.gz && cd ups-gui && makepkg -s
 sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst ups-gui-plasma-[0-9]*.pkg.tar.zst
 ```
 
-The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, sees that the service for the sleep takes the place of those that older versions wrote (`ci/sleep-service/`), and opens every page of the window there; `ci/test-plasma.sh` has Plasma load the panel the same way. `scripts/vm-build.sh` with `deb`, `ubuntu24.04`, `ubuntu26.04` or `arch` does it all in the development VM and leaves the packages in `dist/`.
+The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, sees that the service for the sleep takes the place of those that older versions wrote (`ci/sleep-service/`), and opens every page of the window there; `ci/test-plasma.sh` has Plasma load the panel the same way; `ci/test-setup.sh` runs the guided setup from nothing, where systemd runs and NUT is not there yet, for a made-up UPS on USB. `scripts/vm-build.sh` with `deb`, `ubuntu24.04`, `ubuntu26.04` or `arch` does it all in the development VM and leaves the packages in `dist/`.
 
 ## Use
 
@@ -161,7 +161,7 @@ sudo ups-gui --setup-nut 0665:5161 low          # the same, at the word of the U
 
 It:
 
-1. installs NUT, where it is missing, with the program of the distribution;
+1. installs NUT, where it is missing, with the program of the distribution, and has its services wait for their settings;
 2. adds the UPS to `ups.conf`, unless it is there already, and sets the mode in `nut.conf`. Each file it changes is kept beside itself as it was before, named `*.before-ups-gui`;
 3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were. When it does, a service of systemd that comes with the packages, `ups-gui-nut-sleep.service`, is turned on: it stops the driver of the UPS and `upsmon` before the computer sleeps, and starts again when it wakes up those that ran. Many drivers lose the UPS on the way otherwise, and only tell that their data are stale; and `upsmon`, where the computer went to sleep in a blackout, may take the silence for an empty battery and shut it down as it wakes up;
 4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in); with `low`, when the UPS says its battery is almost empty. With neither it stops `upsmon` where ups-gui had set it up, and leaves one set up by hand as it is.

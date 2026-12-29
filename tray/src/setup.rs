@@ -49,6 +49,12 @@ const UNITS: [&str; 5] = [
     "nut.target",
 ];
 
+/// The services of NUT that fail, again and again, where they start with nothing to go by yet.
+const NEED_SETTINGS: [&str; 2] = ["nut-server.service", "nut-monitor.service"];
+
+/// Where systemd has what is to last up to the next start of the computer, and no longer.
+const UP_TO_RESTART: &str = "/run/systemd/system";
+
 /// The service that has NUT sleep with the computer, as the packages install it.
 const SLEEP_SERVICE: &str = include_str!("../../packaging/linux/ups-gui-nut-sleep.service");
 
@@ -99,7 +105,7 @@ fn may_run(command: &str) -> Result<(), String> {
     if !fs::metadata("/proc/self").is_ok_and(|me| me.uid() == 0) {
         return Err(tf("setup.root", &[&command]));
     }
-    if !Path::new("/run/systemd/system").is_dir() {
+    if !Path::new(UP_TO_RESTART).is_dir() {
         return Err(t("setup.systemd").to_string());
     }
     Ok(())
@@ -212,6 +218,7 @@ fn put_back() -> Result<(), String> {
     }
 
     say(t("setup.step_start"));
+    forget_failures();
     for unit in UNITS {
         attempt("systemctl", &["enable", "--quiet", unit]);
     }
@@ -354,12 +361,48 @@ fn install() -> Result<(), String> {
         return Err(t("setup.no_installer").to_string());
     };
     let run = |args: &[&str]| outcome(program(name, args).env("DEBIAN_FRONTEND", "noninteractive"));
+    if *name == "apt-get" {
+        hold_back();
+    }
     let mut done = run(install);
     if done.is_err() && !update.is_empty() {
         // Lists never read, or too old.
         done = run(update).and_then(|()| run(install));
     }
+    let_go();
     done.map_err(|e| tf("setup.not_installed", &[&e]))
+}
+
+/// Keeps the server of NUT and upsmon from starting while they are installed. The packages of Debian and
+/// Ubuntu start them at once, with no settings yet: they fail until systemd refuses to start them, and
+/// with the NUT of Ubuntu 26.04 the installation hangs for three minutes, since what looks after the
+/// drivers waits for a server that waits for it. One that is there already, as upsmon where this
+/// computer is the client of another, goes on as it is.
+fn hold_back() {
+    let new = NEED_SETTINGS.into_iter().filter(|unit| !attempt("systemctl", &["cat", unit]));
+    attempt(
+        "systemctl",
+        &["mask", "--runtime", "--quiet"].into_iter().chain(new).collect::<Vec<_>>(),
+    );
+}
+
+/// Lets go of what was held back, by this installation or by one that was cut short: they are on or
+/// off again as their packages have them, and may start.
+fn let_go() {
+    let held = NEED_SETTINGS
+        .into_iter()
+        .filter(|unit| Path::new(UP_TO_RESTART).join(unit).is_symlink());
+    let held: Vec<&str> = held.collect();
+    if !held.is_empty() {
+        attempt("systemctl", &[&["unmask", "--runtime", "--quiet"], &held[..]].concat());
+        attempt("systemctl", &[&["preset", "--quiet"], &held[..]].concat());
+    }
+}
+
+/// Has systemd forget that they failed, as they do where NUT is installed and was never set up: it
+/// refuses to start one that failed five times in ten seconds.
+fn forget_failures() {
+    attempt("systemctl", &[&["reset-failed"], &NEED_SETTINGS[..]].concat());
 }
 
 /// Starts NUT, now and with the computer, for a UPS of that name.
@@ -379,6 +422,8 @@ fn start(device: &Device, name: &str) {
         );
         attempt("udevadm", &["settle", "--timeout=10"]);
     }
+    let_go();
+    forget_failures();
     for unit in UNITS {
         attempt("systemctl", &["enable", "--quiet", unit]);
     }
