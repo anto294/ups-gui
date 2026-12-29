@@ -153,7 +153,8 @@ fn carry_out(plan: &Plan) -> Result<(), String> {
     };
     if done.is_ok() {
         // What works now is what a repair puts back. Without the copy there is only no repair.
-        let _ = keep(&files.dir, Path::new(setup::GOOD_COPY), Some(&name));
+        let upsmon = shutdown != ShutdownWhen::Never;
+        let _ = keep(&files.dir, Path::new(setup::GOOD_COPY), Some(&Setup { ups: &name, upsmon }));
     }
     done
 }
@@ -212,9 +213,15 @@ fn put_back() -> Result<(), String> {
     }
     attempt("systemctl", &["restart", "--no-block", "nut-server.service"]);
     let upsmon_conf = fs::read_to_string(conf.join("upsmon.conf")).unwrap_or_default();
-    if watched_by_us(&upsmon_conf) == Some(true) {
-        attempt("systemctl", &["enable", "--quiet", "nut-monitor.service"]);
-        attempt("systemctl", &["restart", "--no-block", "nut-monitor.service"]);
+    if watched_by_us(&upsmon_conf).is_some() {
+        // Its files are there also where the user chose to leave the computer on, with upsmon turned
+        // off: a repair turns on no shutdown that was not asked for. One at work reads them again.
+        if had_shutdown(good) {
+            attempt("systemctl", &["enable", "--quiet", "nut-monitor.service"]);
+        }
+        if attempt("systemctl", &["is-enabled", "--quiet", "nut-monitor.service"]) {
+            attempt("systemctl", &["restart", "--no-block", "nut-monitor.service"]);
+        }
     }
     let _ = through_sleep();
 
@@ -229,6 +236,23 @@ fn put_back() -> Result<(), String> {
 /// The file of a kept copy with the name of the UPS in it.
 const UPS_NAME: &str = "ups-name";
 
+/// The file of a kept copy that says whether upsmon was to shut this computer down: "on" or "off".
+const UPSMON: &str = "upsmon";
+
+/// What a kept copy says of the setup it is of, beside the files of NUT.
+struct Setup<'a> {
+    /// The name of the UPS.
+    ups: &'a str,
+    /// Whether upsmon was to shut this computer down.
+    upsmon: bool,
+}
+
+/// Whether upsmon was to shut this computer down when a copy was kept. One of ups-gui 0.5.0 does not
+/// say, and is taken as if it was not.
+fn had_shutdown(copy: &Path) -> bool {
+    fs::read_to_string(copy.join(UPSMON)).is_ok_and(|kept| kept.trim() == "on")
+}
+
 /// Whether a name of a UPS is plain enough for a command of root: letters, digits, dots, dashes and
 /// underscores.
 fn plain(name: &str) -> bool {
@@ -236,8 +260,8 @@ fn plain(name: &str) -> bool {
 }
 
 /// Keeps a copy of the files of NUT of a folder in another, for root alone, in the place of the copy
-/// that was there; with the name of the UPS, when there is one.
-fn keep(conf: &Path, to: &Path, ups: Option<&str>) -> io::Result<()> {
+/// that was there; with what there is to say of the setup, when it is of one.
+fn keep(conf: &Path, to: &Path, of: Option<&Setup>) -> io::Result<()> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -251,8 +275,9 @@ fn keep(conf: &Path, to: &Path, ups: Option<&str>) -> io::Result<()> {
             copy(&from, &new.join(file))?;
         }
     }
-    if let Some(ups) = ups {
-        fs::write(new.join(UPS_NAME), format!("{ups}\n"))?;
+    if let Some(setup) = of {
+        fs::write(new.join(UPS_NAME), format!("{}\n", setup.ups))?;
+        fs::write(new.join(UPSMON), if setup.upsmon { "on\n" } else { "off\n" })?;
     }
     let _ = fs::remove_dir_all(to);
     fs::rename(&new, to)
@@ -797,13 +822,17 @@ mod tests {
         fs::create_dir_all(&kept).unwrap();
         fs::write(kept.join("upsmon.conf"), "old\n").unwrap();
 
-        keep(&conf, &kept, Some("ups")).unwrap();
+        let setup = Setup {
+            ups: "ups",
+            upsmon: true,
+        };
+        keep(&conf, &kept, Some(&setup)).unwrap();
         let mut names: Vec<String> = fs::read_dir(&kept)
             .unwrap()
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect();
         names.sort();
-        assert_eq!(names, ["ups-name", "ups.conf"]);
+        assert_eq!(names, ["ups-name", "ups.conf", "upsmon"]);
         assert_eq!(fs::read_to_string(kept.join(UPS_NAME)).unwrap(), "ups\n");
         assert_eq!(fs::metadata(&kept).unwrap().permissions().mode() & 0o777, 0o700);
         assert_eq!(
@@ -811,6 +840,23 @@ mod tests {
             0o640
         );
         assert!(!kept.with_extension("new").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_repair_turns_on_only_a_shutdown_that_was_chosen() {
+        let dir = std::env::temp_dir().join(format!("ups-gui-upsmon-test-{}", std::process::id()));
+        let (conf, kept) = (dir.join("nut"), dir.join("nut-good"));
+        fs::create_dir_all(&conf).unwrap();
+        // The line of ups-gui stays there also after "leave it on", which only turns the service off.
+        fs::write(conf.join("upsmon.conf"), "MONITOR ups@localhost 1 ups-gui x primary\n").unwrap();
+        for upsmon in [true, false] {
+            keep(&conf, &kept, Some(&Setup { ups: "ups", upsmon })).unwrap();
+            assert_eq!(had_shutdown(&kept), upsmon);
+        }
+        // The copy of a version that did not say it.
+        fs::remove_file(kept.join(UPSMON)).unwrap();
+        assert!(!had_shutdown(&kept));
         fs::remove_dir_all(&dir).unwrap();
     }
 

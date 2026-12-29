@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- "Repair NUT" turned the shutdown back on for who had told the guided setup to leave the computer on. It turns on only one that was asked for.
+
 ### Security
 
 - The library ups-gui talks to the desktop with (zbus) is the one without a flaw that let a program of the same bus cut the icon off it with one odd message (RUSTSEC-2026-0724). To build ups-gui takes Rust 1.87 now.
