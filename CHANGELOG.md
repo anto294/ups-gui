@@ -10,6 +10,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- "Do not shut down", pressed while ups-gui waited for an answer of a NUT server gone silent, came too late when the countdown ended meanwhile: the computer shut down all the same, and a notification said that it stayed on. What was asked during a reading now comes first.
 - A computer put to sleep in a blackout, with `upsmon` set up by ups-gui, could shut down as it woke up, with NUT 2.8.1, that of Debian 13 and of Ubuntu 24.04. `upsmon` now sleeps with the computer, as the driver of the UPS does. Who has the service for the suspend already gets the new one from "Repair NUT", or from the guided setup.
 - The computer goes to sleep at once again. Since 0.4.0 it waited for the driver of the UPS to end, which takes some of them six seconds.
 - A setting switched in the panel of Plasma, or by a command, with the window open, and then switched back in the settings of the window, was not saved. The guided setup too keeps what was switched there meanwhile.

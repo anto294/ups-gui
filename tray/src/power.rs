@@ -62,6 +62,11 @@ impl Words {
         Self(receiver)
     }
 
+    /// What the user asked and was not taken yet, the first of it; it does not wait.
+    pub fn heard(&self) -> Option<Word> {
+        self.0.try_recv().ok()
+    }
+
     /// Waits that long, or until the user asks something: what they ask.
     pub fn wait(&self, pause: Duration) -> Option<Word> {
         match self.0.recv_timeout(pause) {
@@ -210,8 +215,12 @@ mod tests {
     fn the_word_of_the_user_cuts_the_wait_short() {
         let words = Words::new();
         assert_eq!(words.wait(Duration::from_millis(1)), None);
+        assert_eq!(words.heard(), None);
+        tell(Word::Reload);
         tell(Word::Stop);
         tell(Word::Try(ShutdownAction::Hibernate));
+        // Asked while no one waited, it is not lost.
+        assert_eq!(words.heard(), Some(Word::Reload));
         assert_eq!(words.wait(Duration::from_secs(60)), Some(Word::Stop));
         assert_eq!(
             words.wait(Duration::from_secs(60)),
