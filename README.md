@@ -165,7 +165,7 @@ It:
 3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were. When it does, a service of systemd, `/etc/systemd/system/ups-gui-nut-sleep.service`, stops the driver of the UPS and `upsmon` before the computer sleeps, and starts again when it wakes up those that ran. Many drivers lose the UPS on the way otherwise, and only tell that their data are stale; and `upsmon`, where the computer went to sleep in a blackout, may take the silence for an empty battery and shut it down as it wakes up;
 4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in); with `low`, when the UPS says its battery is almost empty. With neither it stops `upsmon` where ups-gui had set it up, and leaves one set up by hand as it is.
 
-To take away what it did, put back the files named `*.before-ups-gui`, and end the service for the sleep: `sudo systemctl disable ups-gui-nut-sleep.service`, then `sudo rm /etc/systemd/system/ups-gui-nut-sleep.service`. Removing the packages of ups-gui leaves both as they are.
+To take away what it did, put back the files named `*.before-ups-gui`, and end the service for the sleep: `sudo systemctl disable ups-gui-nut-sleep.service`, then `sudo rm /etc/systemd/system/ups-gui-nut-sleep.service`. The copies for the repair are in `/var/lib/ups-gui`, which can be deleted too. Removing the packages of ups-gui leaves all of it as it is.
 
 With a time on battery chosen in place of a charge, it is ups-gui that shuts the computer down after it, while its icon runs: NUT has no such limit. `upsmon` is set up all the same, at the charge shown, for when no one is logged in or the battery gets there first.
 
@@ -280,7 +280,7 @@ cargo test
 
 The same checks run on GitHub (`.github/workflows`) in a Debian 13 container, with Rust 1.87 too, the policy on the dependencies (`deny.toml`), the scripts and packaging files (`ci/check-files.sh`), a minute of fuzzing of the reader of what `upsd` answers (`ci/fuzz.sh`, which needs a nightly compiler and `cargo-fuzz`) and the packages themselves. The actions are pinned to a commit, and Dependabot keeps them and the crates current. A tag `v<version>` leaves the packages in a draft release, with their checksums and a signed build provenance.
 
-The texts are in `i18n/en.toml`, the reference, and `i18n/it.toml`; a test fails when a text the code asks for is missing or a translation has other keys.
+The texts are in `i18n/`, a file for each language, of which `en.toml` is the reference; a test fails when a text the code asks for is missing, when nothing asks for one that is there, or when a translation has other keys.
 
 The tests need no UPS: `core/src/fake.rs` is a fake `upsd` they start on a port of the computer, and a blackout, a battery that runs out, a driver that goes silent and a server that is gone are tried through the real client. To see the same in the windows and in the notifications, `scripts/fake-upsd.py` is a fake `upsd` to run by hand:
 
