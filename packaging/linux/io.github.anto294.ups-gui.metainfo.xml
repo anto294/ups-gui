@@ -128,6 +128,15 @@
       <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/kde-overview.png</image>
     </screenshot>
     <screenshot>
+      <caption>The panel in the system tray of KDE Plasma</caption>
+      <caption xml:lang="it">Il pannello nell'area di notifica di KDE Plasma</caption>
+      <caption xml:lang="de">Die Ansicht im Systemabschnitt von KDE Plasma</caption>
+      <caption xml:lang="fr">Le panneau de la zone de notification de KDE Plasma</caption>
+      <caption xml:lang="es">El panel del área de notificación de KDE Plasma</caption>
+      <caption xml:lang="pt_BR">O painel da área de notificação do KDE Plasma</caption>
+      <image>https://raw.githubusercontent.com/anto294/ups-gui/main/img/screenshots/plasma-panel.png</image>
+    </screenshot>
+    <screenshot>
       <caption>The easy interface, in plain words</caption>
       <caption xml:lang="it">L'interfaccia semplice, in parole chiare</caption>
       <caption xml:lang="de">Die einfache Oberfläche, in klaren Worten</caption>
