@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-29
+
+There is nothing to press after this update, also for who did not press "Repair NUT" after the one to 0.5.1: the service that has NUT sleep with the computer now comes with the packages.
+
 ### Changed
 
 - The service that has NUT sleep with the computer comes with the packages, turned off, and the guided setup turns it on. An update brings a new one by itself: before, "Repair NUT" had to be pressed for it. Who set NUT up by hand can turn it on too, with `sudo systemctl enable ups-gui-nut-sleep.service`. Removing the packages takes it away.
