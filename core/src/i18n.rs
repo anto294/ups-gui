@@ -283,7 +283,7 @@ mod tests {
         assert!(translation("en:it").is_none());
         // A value is put in once, whatever it holds.
         assert_eq!(tf("error.closed", &[&"{0}{1}"]), "{0}{1} closed the connection");
-        assert_eq!(tf("error.resolve", &[&"{1}", &"x"]), "Cannot resolve {1}: x");
+        assert_eq!(tf("error.no_answer", &[&"{1}", &"x"]), "No valid answer from {1}: x");
         assert!(translation("en_US.UTF-8").is_none());
         assert!(translation("").is_none());
         assert_eq!(t("window.settings"), "Settings");
