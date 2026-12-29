@@ -10,8 +10,9 @@ use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
-use crate::config::Config;
+use crate::config::{self, Config};
 use crate::i18n::tf;
 use crate::launch;
 use zbus::blocking::{connection, Connection};
@@ -25,6 +26,12 @@ pub const BUS_NAME: &str = "io.github.anto294.UpsGui";
 
 /// The file of the session that has what the applet shows.
 const STATUS_FILE: &str = "ups-gui-status.json";
+
+/// What the name of the file of a coloured icon starts with; its look follows.
+const PICTURE: &str = "ups-gui-icon-";
+
+/// How long the bus has to answer: the readings, and a shutdown with them, wait for it.
+const ANSWER: Duration = Duration::from_secs(2);
 
 /// Where the data of applications is looked for when the environment does not say.
 const DATA_DIRS: &str = "/usr/local/share:/usr/share";
@@ -57,7 +64,9 @@ impl Applet {
             return None;
         }
         let path = status_path()?;
-        let bus = connection::Builder::session().ok()?.build().ok()?;
+        let bus = connection::Builder::session().ok()?.method_timeout(ANSWER).build().ok()?;
+        // Those of an icon that was killed, or that became a new version of itself.
+        sweep(path.parent()?);
         Some(Self {
             path,
             bus,
@@ -100,7 +109,7 @@ impl Applet {
     /// look has a file of its own, since Plasma does not read a file again under the same name;
     /// the one before goes. None when it cannot be written.
     pub fn picture(&mut self, name: &str, draw: impl FnOnce() -> Vec<u8>) -> Option<String> {
-        let path = self.path.with_file_name(format!("ups-gui-icon-{name}.png"));
+        let path = self.path.with_file_name(format!("{PICTURE}{name}.png"));
         if self.picture.as_ref() != Some(&path) {
             if let Err(e) = write(&path, &draw()) {
                 eprintln!("ups-gui: {}: {e}", path.display());
@@ -167,9 +176,10 @@ pub fn switch(option: &str, on: bool) -> ExitCode {
 //   print_status
 // ---------------------------
 /// What `ups-gui --status` does: prints what the applet shows, for it to read. With no readings
-/// running, nothing, and it fails.
+/// running, nothing, and it fails: an icon that was killed leaves its file, which is of no use.
 pub fn print_status() -> ExitCode {
-    match status_path().map(fs::read_to_string) {
+    let path = status_path().filter(|_| config::lock_held(config::TRAY_LOCK));
+    match path.map(fs::read_to_string) {
         Some(Ok(status)) => {
             print!("{status}");
             ExitCode::SUCCESS
@@ -183,6 +193,15 @@ fn status_path() -> Option<PathBuf> {
     std::env::var_os("XDG_RUNTIME_DIR")
         .filter(|dir| !dir.is_empty())
         .map(|dir| PathBuf::from(dir).join(STATUS_FILE))
+}
+
+/// Takes away the coloured icons left in a folder.
+fn sweep(dir: &Path) {
+    for file in fs::read_dir(dir).into_iter().flatten().flatten() {
+        if file.file_name().to_string_lossy().starts_with(PICTURE) {
+            let _ = fs::remove_file(file.path());
+        }
+    }
 }
 
 /// Writes a file whole: beside it first, then in its place.
@@ -247,6 +266,19 @@ mod tests {
         assert_eq!(switch_of("--notify=yes"), None);
         assert_eq!(switch_of("--notify"), None);
         assert_eq!(switch_of("--shutdown=on"), None);
+    }
+
+    #[test]
+    fn the_pictures_of_an_icon_that_was_killed_are_taken_away() {
+        let dir = std::env::temp_dir().join(format!("ups-gui-sweep-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        for name in ["ups-gui-icon-online-90-idle-dark.png", "ups-gui-icon-none-full-idle-light.png", STATUS_FILE] {
+            fs::write(dir.join(name), "x").unwrap();
+        }
+        sweep(&dir);
+        let left: Vec<_> = fs::read_dir(&dir).unwrap().map(|file| file.unwrap().file_name()).collect();
+        assert_eq!(left, [STATUS_FILE]);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
