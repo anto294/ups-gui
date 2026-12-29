@@ -18,7 +18,7 @@ Changes come as pull requests against `main`. By sending one you agree that it i
 - **Native on each desktop.** The core and the tray icon carry no toolkit. What a window shows is made in `core/src/view.rs`; a change of it comes to both windows, KDE's and GNOME's, each in the manner of its desktop.
 - **Easy and advanced.** The easy interface shows what everyone needs, in plain words; the rest goes in the advanced one.
 - **Tests with the code.** New behavior comes with tests of it, and a fixed bug with a test that failed before the fix. They need no UPS and no network: `core/src/fake.rs` is a fake `upsd`.
-- **Rust:** `cargo fmt --check` (max width 127) and `cargo clippy --all-targets -- -D warnings` (pedantic) clean, with Rust 1.85 too. No new `unsafe`.
+- **Rust:** `cargo fmt --check` (max width 127) and `cargo clippy --all-targets -- -D warnings` (pedantic) clean, with Rust 1.87 too. No new `unsafe`.
 - **Texts:** in `i18n/en.toml`, the reference, and in its translations beside it, a file for each language; none in the code. A new language is one more file there and one more line in `TRANSLATIONS`, in `core/src/i18n.rs`.
 - **Style:** a banner comment above each section and a doc comment on every item, saying what it is for. Plain words, short sentences.
 - **Commits:** one logical change each, its message in English: a first line that says what changed, then why.

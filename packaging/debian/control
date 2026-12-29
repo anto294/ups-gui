@@ -4,8 +4,8 @@ Priority: optional
 Maintainer: anto294 <10341813+anto294@users.noreply.github.com>
 Build-Depends:
  debhelper-compat (= 13),
- cargo (>= 1.85) | cargo-1.85,
- rustc (>= 1.85) | rustc-1.85,
+ cargo (>= 1.87) | cargo-1.89,
+ rustc (>= 1.87) | rustc-1.89,
  lld,
  pkgconf,
  qt6-base-dev <!pkg.ups-gui.nokde>,

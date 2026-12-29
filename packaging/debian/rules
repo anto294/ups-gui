@@ -4,7 +4,7 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 # The crates of Cargo.lock are downloaded here, not in the home of who builds.
 export CARGO_HOME = $(CURDIR)/debian/cargo-home
 # Ubuntu 24.04 has an older Rust, and the one that builds this in a place of its own.
-export PATH := /usr/lib/rust-1.85/bin:$(PATH)
+export PATH := /usr/lib/rust-1.89/bin:$(PATH)
 
 # Ubuntu 24.04 has no Kirigami for Qt 6: the profile pkg.ups-gui.nokde leaves that window out.
 ifneq (,$(filter pkg.ups-gui.nokde,$(DEB_BUILD_PROFILES)))
