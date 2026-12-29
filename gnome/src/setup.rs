@@ -609,7 +609,7 @@ impl Wizard {
         let Some(plan) = self.plan() else {
             return self.show(Step::Place);
         };
-        let (before, when) = (self.ui.saved(), plan.when);
+        let (ui, when) = (Rc::clone(&self.ui), plan.when);
         let done = plan.clone();
         self.work(
             t("setup.password"),
@@ -618,14 +618,14 @@ impl Wizard {
                     let _ = tell.unbounded_send(News::Step(step.to_string()));
                 })
             },
-            move |outcome| setup::settings_here(&before, &done, outcome),
+            move |outcome| setup::settings_here(&ui.saved(), &done, outcome),
             when,
         );
     }
 
     /// Looks for the UPS of another computer.
     fn join(self: &Rc<Self>) {
-        let (before, when) = (self.ui.saved(), self.when());
+        let (ui, when) = (Rc::clone(&self.ui), self.when());
         let host = self.server.text().trim().to_string();
         let there = host.clone();
         self.work(
@@ -635,7 +635,7 @@ impl Wizard {
                 let ups = if problem.is_empty() { host } else { String::new() };
                 Outcome { ups, problem }
             },
-            move |_| setup::settings_there(&before, &there, setup::UPSD_PORT, when),
+            move |_| setup::settings_there(&ui.saved(), &there, setup::UPSD_PORT, when),
             when,
         );
     }

@@ -1403,11 +1403,11 @@ impl Ui {
     /// Changes the settings, saves them and hands them to the reading thread, which reads again
     /// at once. A failure is told in the dialog the change came from.
     fn change(&self, dialog: &adw::PreferencesDialog, edit: impl FnOnce(&mut Config)) {
-        // On the settings as they are on disk: the panel of Plasma may have changed one since.
-        let mut cfg = Config::read().unwrap_or_else(|_| self.saved());
+        let before = self.saved();
+        let mut cfg = before.clone();
         edit(&mut cfg);
         let cfg = cfg.checked();
-        if cfg == *self.saved.borrow() {
+        if cfg == before {
             return;
         }
         if let Err(e) = self.adopt(cfg) {
@@ -1417,7 +1417,7 @@ impl Ui {
 
     /// The settings on disk.
     pub fn saved(&self) -> Config {
-        self.saved.borrow().clone()
+        Config::current(&self.saved.borrow())
     }
 
     /// Writes settings to the disk and hands them to the reading thread.
@@ -1440,8 +1440,7 @@ impl Ui {
 /// The preferences. Each takes effect as it is changed, as the preferences of GNOME do; the
 /// easy interface shows the few that matter, the advanced one all of them.
 fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
-    // As they are on disk: the panel of Plasma may have changed one.
-    let saved = Config::read().unwrap_or_else(|_| ui.saved());
+    let saved = ui.saved();
     let dialog = adw::PreferencesDialog::builder().title(t("window.settings")).build();
     let page = adw::PreferencesPage::new();
     dialog.add(&page);
