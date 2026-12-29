@@ -4,7 +4,7 @@ Thank you for helping. ups-gui tells people whether their computer survives a bl
 
 ## Before you start
 
-- **A bug:** open an issue with the bug form (version, distribution and desktop, what happened, and what `upsc` says of the UPS). Leave the serial number of the UPS out.
+- **A bug:** open an issue with the bug form: what happened, and the file that "Report a problem", in the menu of the window, saves. It has the rest, with names, serial numbers and addresses left out.
 - **A vulnerability:** never in a public issue: see [SECURITY.md](SECURITY.md).
 - **A feature:** open an issue with the feature form first, so we agree on the way before you write the code.
 

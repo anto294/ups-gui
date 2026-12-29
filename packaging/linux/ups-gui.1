@@ -1,6 +1,6 @@
 .\" Manual page of ups-gui, and of its two windows. Every option and every page must be here:
 .\" a test of tray/src/main.rs fails otherwise.
-.TH UPS-GUI 1 "2026-12-15" "ups-gui" "User Commands"
+.TH UPS-GUI 1 "2026-12-29" "ups-gui" "User Commands"
 .SH NAME
 ups-gui, ups-gui-kde, ups-gui-gnome \- monitor a UPS managed by NUT from the system tray
 .SH SYNOPSIS
@@ -58,7 +58,7 @@ Start the tray icon only, without opening the window. This is what the start at 
 .B \-\-window
 Open the window only.
 .TP
-.BI \-\-setup\-nut " ids " [charge= percent ]
+.BR \-\-setup\-nut " \fIids\fP [" charge= "\fIpercent\fP | " low ]
 Set NUT up, as root, for a UPS plugged into this computer by USB:
 .I ids
 are those of its maker and of its product, as
@@ -144,7 +144,8 @@ The windows take
 Done.
 .TP
 .B 1
-The window could not open, or none is installed; or NUT, or upsmon, could not be set up.
+The window could not open, or none is installed; NUT, or upsmon, could not be set up, or NUT not
+repaired; or the icon does not run, for what is asked of it.
 .TP
 .B 2
 An option is not known, or what follows it is not what it takes.

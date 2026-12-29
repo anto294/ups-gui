@@ -43,8 +43,8 @@ Description: monitor a UPS managed by NUT from the system tray
  configures NUT for a UPS plugged in by USB.
  .
  It never commands the UPS. Where upsmon does not do it, it can shut the
- computer down in a blackout, at a charge of the battery or when NUT orders
- it, if the settings ask for it.
+ computer down in a blackout, if the settings ask for it: at a charge of the
+ battery, at a runtime left, after a time on battery or when NUT orders it.
  .
  This package has the tray icon and the notifications. The window is in
  ups-gui-kde, for KDE Plasma and LXQt, or ups-gui-gnome, for GNOME and the
