@@ -63,6 +63,8 @@ pub enum Level {
     OnBattery,
     /// On battery and almost empty, or shutting down.
     LowBattery,
+    /// On battery on purpose, with the power there: the UPS calibrates itself.
+    Testing,
 }
 
 // ---------------------------
@@ -149,6 +151,9 @@ impl UpsData {
 
     /// What the power is doing.
     pub fn level(&self) -> Level {
+        if self.has_flag("OB") && self.has_flag("CAL") && !self.has_flag("FSD") {
+            return Level::Testing;
+        }
         // With the power back both may stand for long: the battery is below its limit until it is
         // charged again, and upsd keeps the order until it is started again.
         if (self.has_flag("LB") || self.has_flag("FSD")) && !self.has_flag("OL") {
@@ -268,6 +273,7 @@ impl UpsData {
             Level::Online => (t("easy.online"), t("easy.online_note")),
             Level::OnBattery => (t("easy.battery"), t("easy.battery_note")),
             Level::LowBattery => (t("easy.low"), t("easy.low_note")),
+            Level::Testing => (t("easy.testing"), t("easy.testing_note")),
             Level::Unprotected if self.has_flag("BYPASS") => (t("easy.unprotected"), t("easy.bypass_note")),
             Level::Unprotected => (t("easy.unprotected"), t("easy.off_note")),
             Level::Unknown => return (t("easy.unknown").to_string(), self.status_text()),
@@ -780,6 +786,12 @@ mod tests {
         d.vars.insert("ups.status".into(), "OB LB".into());
         assert_eq!(d.level(), Level::LowBattery);
         assert_eq!(d.model(), "u");
+        // A calibration runs the battery down with the power there; an order to shut down is one all the same.
+        d.vars.insert("ups.status".into(), "OB CAL LB".into());
+        assert_eq!(d.level(), Level::Testing);
+        assert_eq!(d.plain_state().0, "The UPS is testing its battery");
+        d.vars.insert("ups.status".into(), "FSD OB CAL LB".into());
+        assert_eq!(d.level(), Level::LowBattery);
     }
 
     #[test]

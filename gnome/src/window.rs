@@ -1272,7 +1272,7 @@ impl Ui {
         self.status.set_label(&view.status);
         let class = match view.level {
             Level::Online => LEVEL_CLASSES[0],
-            Level::OnBattery | Level::Unprotected => LEVEL_CLASSES[1],
+            Level::OnBattery | Level::Testing | Level::Unprotected => LEVEL_CLASSES[1],
             Level::LowBattery => LEVEL_CLASSES[2],
             Level::Unknown => LEVEL_CLASSES[3],
         };
