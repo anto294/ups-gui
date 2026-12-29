@@ -1,7 +1,7 @@
 //! A read-only client for upsd (Network UPS Tools): its text protocol over TCP.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
@@ -466,7 +466,7 @@ impl Failure {
 pub fn fetch(host: &str, port: u16, ups: &str) -> Result<Reading, Failure> {
     let host = if host.trim().is_empty() { "localhost" } else { host.trim() };
     let stream = connect(host, port).map_err(|text| Failure::new(Cause::NoServer, text))?;
-    let io_err = |e: std::io::Error| Failure::new(Cause::Other, tf("error.io", &[&host, &port, &e]));
+    let io_err = |e: io::Error| Failure::new(Cause::Other, tf("error.io", &[&host, &port, &e]));
     stream.set_read_timeout(Some(IO_TIMEOUT)).map_err(io_err)?;
     stream.set_write_timeout(Some(IO_TIMEOUT)).map_err(io_err)?;
     let mut writer = stream.try_clone().map_err(io_err)?;
@@ -523,17 +523,29 @@ pub fn query(reader: &mut impl BufRead, writer: &mut impl Write, host: &str, ups
 // ---------------------------
 /// Opens the connection, trying each address the name resolves to.
 fn connect(host: &str, port: u16) -> Result<TcpStream, String> {
-    let addrs = (host, port)
-        .to_socket_addrs()
-        .map_err(|e| tf("error.resolve", &[&host, &e]))?;
+    let addrs = (host, port).to_socket_addrs().map_err(|_| tf("error.resolve", &[&host]))?;
     let mut last = t("error.no_address").to_string();
     for addr in addrs {
         match TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT) {
             Ok(s) => return Ok(s),
-            Err(e) => last = e.to_string(),
+            Err(e) => last = network_text(&e),
         }
     }
     Err(tf("error.connect", &[&host, &port, &last]))
+}
+
+/// Why the network failed, in words for the user: those of the system, "Connection refused (os error
+/// 111)", say nothing to most, and stay only for what seldom happens.
+fn network_text(error: &io::Error) -> String {
+    let key = match error.kind() {
+        ErrorKind::ConnectionRefused => "error.refused",
+        // A read that waits for its time to be up ends as one that would have to wait.
+        ErrorKind::TimedOut | ErrorKind::WouldBlock => "error.slow",
+        ErrorKind::HostUnreachable | ErrorKind::NetworkUnreachable | ErrorKind::NetworkDown => "error.unreachable",
+        ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe => "error.cut",
+        _ => return error.to_string(),
+    };
+    t(key).to_string()
 }
 
 // ---------------------------
@@ -542,7 +554,7 @@ fn connect(host: &str, port: u16) -> Result<TcpStream, String> {
 /// Why a LIST command gave no rows.
 enum ListError {
     /// The connection failed.
-    Io(std::io::Error),
+    Io(io::Error),
     /// upsd closed the connection before the end of the list.
     Closed,
     /// upsd answered ERR with this code.
@@ -567,7 +579,7 @@ fn list(
     let mut rows = Vec::new();
     loop {
         if Instant::now() > deadline {
-            return Err(ListError::Io(std::io::ErrorKind::TimedOut.into()));
+            return Err(ListError::Io(ErrorKind::TimedOut.into()));
         }
         let mut raw = Vec::new();
         let read = reader
@@ -598,7 +610,7 @@ fn list(
 /// A failed LIST as a failure of the reading: its cause, and words for the user.
 fn describe(err: &ListError, host: &str, ups: &str) -> Failure {
     let (cause, text) = match err {
-        ListError::Io(e) => (Cause::Other, tf("error.no_answer", &[&host, e])),
+        ListError::Io(e) => (Cause::Other, tf("error.no_answer", &[&host, &network_text(e)])),
         ListError::Closed => (Cause::Other, tf("error.closed", &[&host])),
         ListError::TooLong => (Cause::Other, tf("error.too_long", &[&host])),
         ListError::Upsd(code) => match code.as_str() {
@@ -679,6 +691,24 @@ mod tests {
             data.vars.insert("battery.charge".into(), text.into());
             assert_eq!(data.charge_percent(), charge, "{text}");
         }
+    }
+
+    #[test]
+    fn a_failure_of_the_network_is_told_in_plain_words() {
+        // Nothing listens on a port that was just let go.
+        let free = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|listener| listener.local_addr())
+            .unwrap();
+        let refused = fetch("127.0.0.1", free.port(), "").unwrap_err();
+        assert_eq!(refused.cause, Cause::NoServer);
+        assert!(refused.text.ends_with("no NUT server answers there"), "{}", refused.text);
+        let unknown = fetch("no such computer", 3493, "").unwrap_err();
+        assert_eq!(unknown.text, "The network knows no computer named no such computer");
+        // What the system says when the time to wait for an answer is up.
+        assert_eq!(network_text(&io::Error::from_raw_os_error(11)), t("error.slow"));
+        assert_eq!(network_text(&io::Error::from_raw_os_error(113)), t("error.unreachable"));
+        assert_eq!(network_text(&io::Error::from_raw_os_error(104)), t("error.cut"));
+        assert!(network_text(&io::Error::from_raw_os_error(24)).contains("open files"));
     }
 
     #[test]

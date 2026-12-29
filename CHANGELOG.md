@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - The report for a problem says whether NUT sleeps with the computer and whether there is a copy for "Repair NUT", with the messages of the service that has it sleep.
 
+### Changed
+
+- Why a NUT server cannot be reached is told in plain words, in the language of the session: "no NUT server answers there" in place of "Connection refused (os error 111)".
+
 ### Fixed
 
 - "Do not shut down", pressed while ups-gui waited for an answer of a NUT server gone silent, came too late when the countdown ended meanwhile: the computer shut down all the same, and a notification said that it stayed on. What was asked during a reading now comes first.
