@@ -329,6 +329,7 @@ unreadable_now = "Não é mais possível ler as configurações: {0}. O ups-gui 
 [details]
 database = "Modelo no banco de dados do NUT: {0}"
 estimated = "≈ não informado pelo nobreak: do banco de dados do NUT, ou calculado"
+old = "O nobreak não responde: estes são os últimos valores que ele informou."
 
 [about]
 description = "Monitora um nobreak gerenciado pelo Network UPS Tools: um ícone na área de notificação, notificações e esta janela."

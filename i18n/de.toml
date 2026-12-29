@@ -329,6 +329,7 @@ unreadable_now = "Die Einstellungen lassen sich nicht mehr lesen: {0}. ups-gui a
 [details]
 database = "Modell in der NUT-Datenbank: {0}"
 estimated = "≈ nicht von der USV gemeldet: aus der NUT-Datenbank oder berechnet"
+old = "Die USV antwortet nicht: Das sind die letzten Werte, die sie gemeldet hat."
 
 [about]
 description = "Überwacht eine von Network UPS Tools verwaltete USV: ein Symbol im Systemabschnitt, Benachrichtigungen und dieses Fenster."

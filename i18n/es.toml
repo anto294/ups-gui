@@ -329,6 +329,7 @@ unreadable_now = "Ya no se pueden leer los ajustes: {0}. ups-gui sigue con los �
 [details]
 database = "Modelo en la base de datos de NUT: {0}"
 estimated = "≈ el SAI no lo indica: de la base de datos de NUT, o calculado"
+old = "El SAI no responde: estos son los últimos valores que dio."
 
 [about]
 description = "Vigila un SAI gestionado por Network UPS Tools: un icono en el área de notificación, notificaciones y esta ventana."
