@@ -14,7 +14,8 @@ A monitor for a UPS managed by [Network UPS Tools](https://networkupstools.org) 
 ups-gui never commands the UPS. Shutting the computer down when the battery runs out is the work of NUT's own `upsmon`; where that is not set up, ups-gui can do it, at a limit you choose or on NUT's order: see [Shutdown in a blackout](#shutdown-in-a-blackout).
 
 <p align="center">
-  <img src="img/screenshots/kde-overview.png" alt="The overview on KDE Plasma, in the advanced interface: the UPS is on line and charging, at 96 %, with its load, runtime and voltages, and shuts the computer down at 30 % of charge">
+  <img src="img/screenshots/plasma-panel.png" width="44%" alt="The panel in the system tray of KDE Plasma: everything is fine, the battery is at 96 % and would last 25 minutes, the power the devices use, and switches for the power saver in a blackout and for the notifications">
+  <img src="img/screenshots/kde-overview.png" width="48%" alt="The overview on KDE Plasma, in the advanced interface: the UPS is on line and charging, at 96 %, with its load, runtime and voltages, and shuts the computer down at 30 % of charge">
 </p>
 
 <table>
@@ -24,7 +25,7 @@ ups-gui never commands the UPS. Shutting the computer down when the battery runs
   </tr>
   <tr>
     <td><img src="img/screenshots/kde-graphs.png" alt="The graphs of the charge, the load and the input voltage over the last hour, with a blackout in it"><br><sub><b>The graphs</b> of the charge, the load and the input voltage.</sub></td>
-    <td><img src="img/screenshots/kde-settings.png" alt="The settings: the interface, the mode, and the shutdown of the computer at a charge of the battery"><br><sub><b>The settings</b>, with the shutdown in a blackout.</sub></td>
+    <td><img src="img/screenshots/kde-settings.png" alt="The settings of the easy interface: the guided setup and the repair of NUT, the interface, the mode, when the computer shuts down, the icon, the notifications, the power saver and the start at login"><br><sub><b>The settings</b>, with the guided setup, the repair of NUT and the shutdown in a blackout.</sub></td>
   </tr>
   <tr>
     <td><img src="img/screenshots/gnome-overview.png" alt="The same overview in the window for GNOME, with the dark style"><br><sub><b>The window for GNOME</b>, the same values in the style of its desktop.</sub></td>
