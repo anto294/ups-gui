@@ -454,6 +454,16 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 data
             })
             .map_err(|failure| failure.text);
+        // What was asked while the reading was on its way comes before what the reading calls for: a
+        // server that is slow to answer does not have a shutdown done that was stopped in time.
+        let mut read_again = false;
+        while let Some(word) = words.heard() {
+            // The settings of this turn were read before it was asked.
+            read_again |= word == Word::Reload;
+            if heed(word, &mut keeper, &mut trial) {
+                return Ok(());
+            }
+        }
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
@@ -545,30 +555,48 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             }
             shown = Some(next);
         }
-        let pause = if trial.is_some() { 1 } else { keeper.pause(&cfg) };
-        match words.wait(Duration::from_secs(pause)) {
-            // What runs ends with a word before the icon does: no notice stays on screen to say the
-            // computer turns off, with a button that no one hears any more.
-            Some(Word::Quit) => {
-                if trial.take().is_some() {
-                    notify::alert(t("trial.quit"), false, false);
-                } else if keeper.stop() {
-                    notify::alert(t("shutdown.quit"), false, false);
-                } else {
-                    notify::close_lasting();
-                }
+        let pause = match trial {
+            _ if read_again => 0,
+            Some(_) => 1,
+            None => keeper.pause(&cfg),
+        };
+        if let Some(word) = words.wait(Duration::from_secs(pause)) {
+            if heed(word, &mut keeper, &mut trial) {
                 return Ok(());
             }
-            Some(Word::Stop) if trial.take().is_some() => notify::alert(t("trial.stopped"), false, false),
-            Some(Word::Stop) if keeper.stop() => notify::alert(t("shutdown.stopped"), false, false),
-            Some(Word::Try(action)) if !keeper.counting() => {
-                let (started, notice) = Trial::start(action);
-                trial = Some(started);
-                notify::shutdown(&notice);
-            }
-            _ => {}
         }
     }
+}
+
+// ---------------------------
+//   heed
+// ---------------------------
+/// Does what the user asks; true when it is for the icon to end.
+fn heed(word: Word, keeper: &mut Keeper, trial: &mut Option<Trial>) -> bool {
+    match word {
+        // What runs ends with a word before the icon does: no notice stays on screen to say the
+        // computer turns off, with a button that no one hears any more.
+        Word::Quit => {
+            if trial.take().is_some() {
+                notify::alert(t("trial.quit"), false, false);
+            } else if keeper.stop() {
+                notify::alert(t("shutdown.quit"), false, false);
+            } else {
+                notify::close_lasting();
+            }
+            return true;
+        }
+        Word::Stop if trial.take().is_some() => notify::alert(t("trial.stopped"), false, false),
+        Word::Stop if keeper.stop() => notify::alert(t("shutdown.stopped"), false, false),
+        Word::Try(action) if !keeper.counting() => {
+            let (started, notice) = Trial::start(action);
+            *trial = Some(started);
+            notify::shutdown(&notice);
+        }
+        // To read the settings again takes no more than the next turn.
+        Word::Stop | Word::Try(_) | Word::Reload => {}
+    }
+    false
 }
 
 #[cfg(test)]
