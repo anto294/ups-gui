@@ -766,7 +766,7 @@ impl Ui {
             blackouts_shown: RefCell::default(),
             graphs: Measure::ALL.into_iter().map(Graph::new).collect(),
             no_graphs: adw::StatusPage::builder()
-                .icon_name("view-history-symbolic")
+                .icon_name("power-profile-performance-symbolic")
                 .title(t("graph.none"))
                 .description(t("graph.none_note"))
                 .css_classes(["compact"])
