@@ -107,6 +107,8 @@ if ! grep -Esq '^[[:space:]]*MODE=["'\'']?(standalone|netserver|manual)' "$conf/
     put "$conf/nut.conf"
 fi
 
+# systemd refuses to start what failed five times in ten seconds, as these two do with no settings.
+systemctl reset-failed nut-server.service nut-monitor.service 2>/dev/null || true
 # The driver reads its limit, upsd its users, upsmon its UPS; upsmon from now on at each start.
 if systemctl cat nut-driver@.service >/dev/null 2>&1; then
     systemctl restart nut-driver-enumerator.service 2>/dev/null || true
