@@ -1311,6 +1311,8 @@ Kirigami.ApplicationWindow {
             property bool changing: false
             // The UPS is plugged into another computer.
             property bool there: false
+            // What to check before the trial: with another computer, what is between the two as well.
+            readonly property string proofNote: monitor.t(there ? "setup.proof_note_there" : "setup.proof_note")
             // The place of the UPS among those found.
             property int chosen: 0
             // When to shut down: "charge", "time", "low" or "never".
@@ -1395,7 +1397,7 @@ Kirigami.ApplicationWindow {
                         return;
                     }
                     const starts = monitor.proof === "charging" || monitor.proof === "ready";
-                    root.say(setup, starts ? [reading.text, monitor.t("setup.proof"), monitor.t("setup.proof_note"), monitor.proofText] : [monitor.proofText]);
+                    root.say(setup, starts ? [reading.text, monitor.t("setup.proof"), setup.proofNote, monitor.proofText] : [monitor.proofText]);
                 }
             }
 
@@ -1720,13 +1722,13 @@ Kirigami.ApplicationWindow {
 
                     Paragraph {
                         visible: setup.ended && monitor.proof !== "done"
-                        text: monitor.t("setup.proof_note")
+                        text: setup.proofNote
                     }
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        visible: setup.ended && monitor.phase === "ok"
-                        type: monitor.proof === "done" ? Kirigami.MessageType.Positive : monitor.proof === "out" ? Kirigami.MessageType.Warning : Kirigami.MessageType.Information
+                        visible: setup.ended && (monitor.phase === "ok" || monitor.proof === "deaf")
+                        type: monitor.proof === "done" ? Kirigami.MessageType.Positive : monitor.proof === "out" || monitor.proof === "deaf" ? Kirigami.MessageType.Warning : Kirigami.MessageType.Information
                         text: monitor.proofText
                     }
                 }

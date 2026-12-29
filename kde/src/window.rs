@@ -433,6 +433,9 @@ impl qobject::Monitor {
             self.as_mut().set_setup_offered(view.guide.setup);
             self.as_mut().set_repair_offered(view.guide.repair);
             self.as_mut().set_phase(QString::from("error"));
+            let (proof, limit) = self.rust().trial;
+            let there = !self.rust().saved.is_local();
+            self.as_mut().show_proof(proof.unheard(there), limit);
             return;
         }
         self.as_mut().set_status(QString::from(&view.status));

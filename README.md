@@ -172,7 +172,7 @@ With a time on battery chosen in place of a charge, it is ups-gui that shuts the
 
 "When the UPS says the battery is almost empty" is the `LB` flag of the UPS, at which `upsmon` gives its order (`FSD`) and shuts down. It does not depend on a charge that may be a guess, but how long is left then is up to the UPS, and some raise it late or never. So ups-gui is a net under it: while its icon runs it shuts down at 15 %, or at 25 % where the charge is a guess, should the word not have come. With no one logged in there is no net: let the battery run down once, with the work saved, before trusting the flag.
 
-For a UPS plugged into another computer, or into a NAS such as those of Synology and QNAP, it asks only for the address, changes nothing there, and has ups-gui do the shutdown: `upsmon` would need a password of that server.
+For a UPS plugged into another computer, or into a NAS such as those of Synology and QNAP, it asks only for the address, changes nothing there, and has ups-gui do the shutdown: `upsmon` would need a password of that server. The router or the switch between the two has to get its power from the UPS too: without it this computer hears nothing in a blackout, and does not shut down. The trial at the end shows it. A NAS that turns itself off first is no longer heard either: choose a limit this computer gets to before it.
 
 ### Repair
 
