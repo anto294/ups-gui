@@ -164,7 +164,6 @@ will_keep = "Keep a copy of the files of NUT once they work, in {0}, for Repair 
 password = "The system will ask for the password of an administrator."
 by_hand = "The same from a terminal"
 start = "Set up"
-working = "Setting up…"
 working_note = "It can take a few minutes. Leave this window open."
 retry = "Try again"
 failed = "The setup did not work"
@@ -255,7 +254,6 @@ about = "About {0}"
 updated_now = "{0}@{1} · updated now"
 updated_ago = "{0}@{1} · updated {2} s ago"
 check = "Check that upsd is running, and the connection settings."
-no_data = "No data available."
 
 [settings]
 interface = "Interface"

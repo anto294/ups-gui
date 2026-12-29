@@ -163,7 +163,6 @@ will_keep = "Eine Kopie der Dateien von NUT wird aufbewahrt, sobald sie funktion
 password = "Das System fragt nach dem Passwort eines Administrators."
 by_hand = "Dasselbe im Terminal"
 start = "Einrichten"
-working = "Wird eingerichtet …"
 working_note = "Das kann einige Minuten dauern. Lassen Sie dieses Fenster offen."
 retry = "Erneut versuchen"
 failed = "Die Einrichtung hat nicht funktioniert"
@@ -254,7 +253,6 @@ about = "Über {0}"
 updated_now = "{0}@{1} · gerade aktualisiert"
 updated_ago = "{0}@{1} · vor {2} s aktualisiert"
 check = "Prüfen Sie, ob upsd läuft, und die Verbindungseinstellungen."
-no_data = "Keine Daten verfügbar."
 
 [settings]
 interface = "Oberfläche"

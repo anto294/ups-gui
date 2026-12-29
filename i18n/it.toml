@@ -163,7 +163,6 @@ will_keep = "Tengo una copia dei file di NUT quando funzionano, in {0}, per Ripa
 password = "Il sistema chiederà la password di un amministratore."
 by_hand = "La stessa cosa da un terminale"
 start = "Configura"
-working = "Configurazione in corso…"
 working_note = "Può richiedere qualche minuto. Lascia aperta questa finestra."
 retry = "Riprova"
 failed = "La configurazione non è riuscita"
@@ -254,7 +253,6 @@ about = "Informazioni su {0}"
 updated_now = "{0}@{1} · aggiornato ora"
 updated_ago = "{0}@{1} · aggiornato {2} s fa"
 check = "Controlla che upsd sia attivo e le impostazioni di connessione."
-no_data = "Nessun dato disponibile."
 
 [settings]
 interface = "Interfaccia"

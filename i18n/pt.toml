@@ -163,7 +163,6 @@ will_keep = "Uma cópia dos arquivos do NUT será guardada quando estiverem func
 password = "O sistema vai pedir a senha de um administrador."
 by_hand = "O mesmo pelo terminal"
 start = "Configurar"
-working = "Configurando…"
 working_note = "Pode levar alguns minutos. Deixe esta janela aberta."
 retry = "Tentar de novo"
 failed = "A configuração não deu certo"
@@ -254,7 +253,6 @@ about = "Sobre o {0}"
 updated_now = "{0}@{1} · atualizado agora"
 updated_ago = "{0}@{1} · atualizado há {2} s"
 check = "Verifique se o upsd está em execução, e as configurações de conexão."
-no_data = "Nenhum dado disponível."
 
 [settings]
 interface = "Interface"
