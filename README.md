@@ -288,7 +288,7 @@ The tests need no UPS: `core/src/fake.rs` is a fake `upsd` they start on a port 
 scripts/fake-upsd.py --port 3500    # then, in the settings of ups-gui: standalone, port 3500
 ```
 
-It takes commands as it runs: `ob` for a blackout, `lb` for a battery almost empty, `fsd` for the order of NUT to shut down, `ol` for the power back, `stale` for a driver that lost its UPS, `none` for a server with no UPS, `play` for a whole blackout by itself. The top of the file has them all.
+It takes commands as it runs: `ob` for a blackout, `lb` for a battery almost empty, `fsd` for the order of NUT to shut down, `ol` for the power back, `stale` for a driver that lost its UPS, `mute` for a server that answers nothing, `none` for one with no UPS, `play` for a whole blackout by itself. The top of the file has them all.
 
 `scripts/update-db.py` writes the models table, `data/models.tsv`, again from NUT's two lists, and `scripts/update-usb.py` the table of the USB ids, `data/usb.tsv`, from the udev rules an installed NUT has.
 
