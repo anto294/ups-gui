@@ -1,3 +1,11 @@
+ups-gui (0.5.2-1) unstable; urgency=medium
+
+  * The service that has NUT sleep with the computer comes with the package.
+  * The copy of it that the guided setup wrote in /etc is taken away.
+  * The guided setup works where NUT is not installed, on Ubuntu 26.04 too.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Tue, 29 Dec 2026 23:04:16 +0100
+
 ups-gui (0.5.1-1) unstable; urgency=medium
 
   * "Do not shut down" is heard also while a NUT server does not answer.
