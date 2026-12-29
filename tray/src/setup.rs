@@ -10,7 +10,7 @@
 
 use std::fs;
 use std::io::{self, Write};
-use std::os::unix::fs::{chown, DirBuilderExt, MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{chown, DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::thread;
@@ -271,7 +271,9 @@ fn plain(name: &str) -> bool {
 /// that was there; with what there is to say of the setup, when it is of one.
 fn keep(conf: &Path, to: &Path, of: Option<&Setup>) -> io::Result<()> {
     if let Some(parent) = to.parent() {
+        // The windows look whether the copy is there; what is in it is for root alone.
         fs::create_dir_all(parent)?;
+        rights(parent, 0o755)?;
     }
     // Made whole beside it, then put in its place: never half a copy.
     let new = to.with_extension("new");
@@ -289,6 +291,12 @@ fn keep(conf: &Path, to: &Path, of: Option<&Setup>) -> io::Result<()> {
     }
     let _ = fs::remove_dir_all(to);
     fs::rename(&new, to)
+}
+
+/// Gives a file or a folder its rights, whatever those a new one is given by who asks: pkexec and sudo
+/// go on with their mask, and with a strict one NUT could not read its own files.
+fn rights(path: &Path, mode: u32) -> io::Result<()> {
+    fs::set_permissions(path, fs::Permissions::from_mode(mode))
 }
 
 /// Whether the files of NUT of a folder are those of a kept copy: to put them back changes nothing.
@@ -397,6 +405,7 @@ fn through_sleep() -> io::Result<()> {
             .mode(0o644)
             .open(path)?;
         file.write_all(SLEEP_SERVICE.as_bytes())?;
+        rights(path, 0o644)?;
         attempt("systemctl", &["daemon-reload"]);
     }
     let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -540,6 +549,7 @@ impl Files {
             .open(&path)?;
         if new {
             chown(&path, None, Some(self.group()?))?;
+            rights(&path, 0o640)?;
         }
         file.write_all(text.as_bytes())
     }
@@ -690,8 +700,6 @@ fn with_mode(nut_conf: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
     use super::*;
 
     /// The UPS of the trials: its driver takes its ids.
