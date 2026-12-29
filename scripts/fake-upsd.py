@@ -7,12 +7,14 @@ ups-gui at it in the settings (standalone, the port given here), then type a com
 
   ol | ob | lb          on mains power, on battery, on battery and almost empty
   fsd                   NUT orders every computer of the UPS to shut down
+  cal                   the UPS calibrates itself: on its battery, with the power there
   bypass | off          the UPS protects nothing
   rb | over             on mains power, with the battery to replace or too much load
   charge N              the charge of the battery, in percent
   runtime N             the runtime left, in seconds
   set NAME VALUE        any variable: set input.voltage 0
   stale | driver        every reading fails: stale data, driver not connected
+  mute                  the server takes every connection and answers nothing
   fresh                 the readings come again
   none                  upsd has no UPS
   back                  upsd has its UPS again
@@ -34,6 +36,7 @@ STATE = {
     "name": "fake",
     "listed": True,
     "error": None,
+    "mute": False,
     "vars": {
         "device.mfr": "ups-gui",
         "device.model": "Fake UPS 1000",
@@ -65,6 +68,10 @@ class Upsd(socketserver.StreamRequestHandler):
             with STATE["lock"]:
                 name, listed, error = STATE["name"], STATE["listed"], STATE["error"]
                 variables = dict(STATE["vars"])
+                mute = STATE["mute"]
+            if mute:
+                # The client gives up first; what it asks afterwards is asked on another connection.
+                continue
             if words == ["LIST", "UPS"]:
                 rows = f'UPS {name} "A fake UPS"\n' if listed else ""
                 answer = f"BEGIN LIST UPS\n{rows}END LIST UPS\n"
@@ -107,10 +114,11 @@ def play():
 def command(words):
     """Runs a command typed by the user; False to quit."""
     states = {"ol": "OL", "ob": "OB DISCHRG", "lb": "OB DISCHRG LB", "fsd": "FSD OB DISCHRG LB",
-              "bypass": "OL BYPASS", "off": "OFF", "rb": "OL RB", "over": "OL OVER"}
+              "cal": "OB CAL DISCHRG", "bypass": "OL BYPASS", "off": "OFF", "rb": "OL RB", "over": "OL OVER"}
+    powered = ("ol", "cal", "bypass", "rb", "over")
     match words:
         case [state] if state in states:
-            put(ups_status=states[state], input_voltage="230.0" if state in ("ol", "bypass", "rb", "over") else "0.0")
+            put(ups_status=states[state], input_voltage="230.0" if state in powered else "0.0")
         case ["charge", value]:
             put(battery_charge=value)
         case ["runtime", value]:
@@ -121,9 +129,12 @@ def command(words):
         case ["stale"] | ["driver"]:
             with STATE["lock"]:
                 STATE["error"] = "DATA-STALE" if words == ["stale"] else "DRIVER-NOT-CONNECTED"
+        case ["mute"]:
+            with STATE["lock"]:
+                STATE["mute"] = True
         case ["fresh"]:
             with STATE["lock"]:
-                STATE["error"] = None
+                STATE["error"], STATE["mute"] = None, False
         case ["none"] | ["back"]:
             with STATE["lock"]:
                 STATE["listed"] = words == ["back"]
@@ -150,8 +161,8 @@ def main():
     STATE["name"] = args.name
     with Server(("127.0.0.1", args.port), Upsd) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        print(f"fake upsd on localhost:{args.port}, UPS \"{args.name}\". Commands: ol ob lb fsd bypass off rb over,")
-        print("charge N, runtime N, set NAME VALUE, stale, driver, fresh, none, back, play, show, quit.")
+        print(f"fake upsd on localhost:{args.port}, UPS \"{args.name}\". Commands: ol ob lb fsd cal bypass off rb")
+        print("over, charge N, runtime N, set NAME VALUE, stale, driver, mute, fresh, none, back, play, show, quit.")
         for line in sys.stdin:
             if not command(line.split()):
                 break
