@@ -520,11 +520,12 @@ impl qobject::Monitor {
         list(&view::search(&words.to_string()))
     }
 
-    /// Asks the tray icon to try the shutdown.
+    /// Ends the tray icon.
     fn quit_icon(&self) {
         launch::quit_icon();
     }
 
+    /// Asks the tray icon to try the shutdown.
     fn try_shutdown(&self, action: &QString) -> QString {
         QString::from(launch::try_shutdown(ShutdownAction::from_name(&action.to_string())))
     }
@@ -804,6 +805,11 @@ impl qobject::Monitor {
                 let phase = if outcome.problem.is_empty() { "done" } else { "failed" };
                 monitor.as_mut().set_repair_problem(QString::from(&outcome.problem));
                 monitor.as_mut().set_repair_phase(QString::from(phase));
+                // What is behind the dialog is read again now, and not at its next turn.
+                let rust = monitor.rust();
+                if let Some(apply) = &rust.apply {
+                    let _ = apply.send(Config::current(&rust.saved));
+                }
             });
         });
     }
