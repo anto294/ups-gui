@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-29
+
+Who set NUT up with the guided setup should press "Repair NUT" in the settings once after the update or, where that button is not there, run the guided setup again: the computer then goes to sleep at once again, and NUT does not shut it down by mistake as it wakes up in a blackout.
+
 ### Added
 
 - The report for a problem says whether NUT sleeps with the computer and whether there is a copy for "Repair NUT", with the messages of the service that has it sleep.
