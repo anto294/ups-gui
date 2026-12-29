@@ -454,7 +454,9 @@ impl qobject::Monitor {
         self.as_mut().set_source(QString::from(&view.source));
         self.as_mut().set_updated(now_ms());
         if let Some(available) = &view.available {
-            self.as_mut().set_available(list(available));
+            // A name with a tag in it is none NUT gives, and a list of Qt would read it as markup.
+            self.as_mut()
+                .set_available(list(available.iter().filter(|name| !name.contains('<'))));
         }
         self.as_mut().set_candidates(list(&view.candidates));
         self.as_mut().set_auto_model(QString::from(&view.auto_model));
@@ -874,5 +876,28 @@ pub fn run(page: &str, requests: Option<Requests>) -> Result<(), String> {
         Ok(())
     } else {
         Err("the window did not open: it needs Qt 6 with Qt Quick Controls and KDE's Kirigami".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The window.
+    const WINDOW: &str = include_str!("../qml/Main.qml");
+
+    #[test]
+    fn no_text_of_the_window_is_read_as_markup() {
+        // What the server sends is among them. Each of these takes a tag for markup unless it is told
+        // not to: only the components that tell it are made of them.
+        for made_of in ["QQC2.Label {", "Kirigami.Heading {", "Kirigami.SelectableLabel {"] {
+            let mut found = 0;
+            for (at, _) in WINDOW.match_indices(made_of) {
+                let line = WINDOW[..at].rsplit('\n').next().unwrap_or_default();
+                assert!(line.trim_start().starts_with("component "), "{line}{made_of}");
+                let body = WINDOW[at..].split("\n    }").next().unwrap_or_default();
+                assert!(body.contains(".PlainText"), "{line}{made_of}");
+                found += 1;
+            }
+            assert_eq!(found, 1, "{made_of}");
+        }
     }
 }

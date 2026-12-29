@@ -250,10 +250,21 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // The texts of the window are shown as they are. Some come from the server or from the UPS, and Qt
+    // would read a tag in them as markup: a picture in it is fetched, from whatever address it has.
+    component Words: QQC2.Label {
+        textFormat: Text.PlainText
+    }
+
+    component Title: Kirigami.Heading {
+        textFormat: Text.PlainText
+    }
+
     // A text that can be selected and copied, with the keyboard too.
     component Copyable: Kirigami.SelectableLabel {
         id: copyable
 
+        textFormat: TextEdit.PlainText
         leftInset: -Kirigami.Units.smallSpacing
         rightInset: leftInset
         topInset: leftInset
@@ -362,7 +373,7 @@ Kirigami.ApplicationWindow {
                 visible: monitor.advanced && monitor.phase === "ok"
                 position: QQC2.ToolBar.Footer
 
-                contentItem: QQC2.Label {
+                contentItem: Words {
                     readonly property int age: Math.max(0, Math.round((clock.now - monitor.updated) / 1000))
 
                     leftPadding: Kirigami.Units.largeSpacing
@@ -401,7 +412,7 @@ Kirigami.ApplicationWindow {
                         source: "network-disconnect"
                     }
 
-                    Kirigami.Heading {
+                    Title {
                         Layout.fillWidth: true
                         level: 2
                         horizontalAlignment: Text.AlignHCenter
@@ -419,7 +430,7 @@ Kirigami.ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
 
-                            QQC2.Label {
+                            Words {
                                 Layout.alignment: Qt.AlignTop
                                 visible: monitor.steps.length > 1
                                 text: (index + 1) + "."
@@ -432,14 +443,14 @@ Kirigami.ApplicationWindow {
                         }
                     }
 
-                    QQC2.Label {
+                    Words {
                         Layout.fillWidth: true
                         visible: monitor.aside !== ""
                         wrapMode: Text.WordWrap
                         text: monitor.aside
                     }
 
-                    QQC2.Label {
+                    Words {
                         Layout.fillWidth: true
                         visible: monitor.error !== ""
                         wrapMode: Text.WordWrap
@@ -504,7 +515,7 @@ Kirigami.ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 0
 
-                        Kirigami.Heading {
+                        Title {
                             Layout.fillWidth: true
                             level: 1
                             text: monitor.status
@@ -512,7 +523,7 @@ Kirigami.ApplicationWindow {
                             wrapMode: Text.WordWrap
                         }
 
-                        QQC2.Label {
+                        Words {
                             Layout.fillWidth: true
                             text: monitor.note
                             opacity: 0.7
@@ -539,7 +550,7 @@ Kirigami.ApplicationWindow {
                             Accessible.ignored: true
                         }
 
-                        QQC2.Label {
+                        Words {
                             text: monitor.chargeText
                             Accessible.name: monitor.t(monitor.advanced ? "value.charge" : "easy.charge") + ": " + text
                         }
@@ -554,7 +565,7 @@ Kirigami.ApplicationWindow {
                             Accessible.ignored: true
                         }
 
-                        QQC2.Label {
+                        Words {
                             text: monitor.loadText
                             Accessible.name: monitor.t("value.load") + ": " + text
                         }
@@ -563,7 +574,7 @@ Kirigami.ApplicationWindow {
                     Repeater {
                         model: monitor.labels
 
-                        QQC2.Label {
+                        Words {
                             required property int index
                             required property string modelData
 
@@ -611,7 +622,7 @@ Kirigami.ApplicationWindow {
                         placeholderText: monitor.t("window.search")
                     }
 
-                    QQC2.Label {
+                    Words {
                         Layout.fillWidth: true
                         Layout.leftMargin: Kirigami.Units.largeSpacing
                         Layout.rightMargin: Kirigami.Units.largeSpacing
@@ -620,7 +631,7 @@ Kirigami.ApplicationWindow {
                         wrapMode: Text.WordWrap
                     }
 
-                    QQC2.Label {
+                    Words {
                         Layout.fillWidth: true
                         Layout.leftMargin: Kirigami.Units.largeSpacing
                         Layout.rightMargin: Kirigami.Units.largeSpacing
@@ -653,7 +664,7 @@ Kirigami.ApplicationWindow {
                         anchors.rightMargin: Kirigami.Units.largeSpacing
                         spacing: Kirigami.Units.largeSpacing
 
-                        QQC2.Label {
+                        Words {
                             id: name
 
                             Accessible.ignored: true
@@ -663,7 +674,7 @@ Kirigami.ApplicationWindow {
                             elide: Text.ElideRight
                         }
 
-                        QQC2.Label {
+                        Words {
                             id: value
 
                             Accessible.ignored: true
@@ -702,7 +713,7 @@ Kirigami.ApplicationWindow {
                 }
 
                 // What they tell of the battery, above them.
-                header: QQC2.Label {
+                header: Words {
                     width: ListView.view.width
                     visible: text !== ""
                     padding: Kirigami.Units.largeSpacing
@@ -727,7 +738,7 @@ Kirigami.ApplicationWindow {
                         spacing: 0
 
                         // The date as the session writes dates.
-                        QQC2.Label {
+                        Words {
                             id: date
 
                             Accessible.ignored: true
@@ -736,7 +747,7 @@ Kirigami.ApplicationWindow {
                             elide: Text.ElideRight
                         }
 
-                        QQC2.Label {
+                        Words {
                             id: what
 
                             Accessible.ignored: true
@@ -838,13 +849,13 @@ Kirigami.ApplicationWindow {
         RowLayout {
             Layout.fillWidth: true
 
-            Kirigami.Heading {
+            Title {
                 Layout.fillWidth: true
                 level: 4
                 text: graph.title
             }
 
-            QQC2.Label {
+            Words {
                 text: graph.readout
             }
         }
@@ -860,7 +871,7 @@ Kirigami.ApplicationWindow {
 
                 Layout.fillHeight: true
 
-                QQC2.Label {
+                Words {
                     Layout.alignment: Qt.AlignRight
                     Accessible.ignored: true
                     opacity: 0.7
@@ -872,7 +883,7 @@ Kirigami.ApplicationWindow {
                     Layout.fillHeight: true
                 }
 
-                QQC2.Label {
+                Words {
                     Layout.alignment: Qt.AlignRight
                     Accessible.ignored: true
                     opacity: 0.7
@@ -1017,7 +1028,7 @@ Kirigami.ApplicationWindow {
 
                 model: monitor.timeLabels(graph.minutes)
 
-                QQC2.Label {
+                Words {
                     required property int index
                     required property string modelData
 
@@ -1199,13 +1210,12 @@ Kirigami.ApplicationWindow {
     }
 
     // The text of a Tick or a Pick, beside the box or the circle of the control.
-    component Wrapped: QQC2.Label {
+    component Wrapped: Words {
         required property Item control
 
         leftPadding: control.indicator && !control.mirrored ? control.indicator.width + control.spacing : 0
         rightPadding: control.indicator && control.mirrored ? control.indicator.width + control.spacing : 0
         text: control.text
-        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         verticalAlignment: Text.AlignVCenter
     }
@@ -1241,22 +1251,20 @@ Kirigami.ApplicationWindow {
             }
         }
 
-        QQC2.Label {
+        Words {
             Layout.fillWidth: true
             leftPadding: button.indicator.width + button.spacing
             visible: choice.note !== ""
             text: choice.note
-            textFormat: Text.PlainText
             font: Kirigami.Theme.smallFont
             opacity: 0.7
             wrapMode: Text.WordWrap
         }
     }
 
-    component Paragraph: QQC2.Label {
+    component Paragraph: Words {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        textFormat: Text.PlainText
     }
 
     Component {
@@ -1408,7 +1416,7 @@ Kirigami.ApplicationWindow {
                     visible: setup.phase === "" && setup.step === "where"
                     spacing: Kirigami.Units.largeSpacing
 
-                    Kirigami.Heading {
+                    Title {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: monitor.t("setup.where")
@@ -1478,7 +1486,7 @@ Kirigami.ApplicationWindow {
                     visible: setup.phase === "" && setup.step === "shutdown"
                     spacing: Kirigami.Units.largeSpacing
 
-                    Kirigami.Heading {
+                    Title {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: monitor.t("setup.shutdown")
@@ -1554,7 +1562,7 @@ Kirigami.ApplicationWindow {
                     visible: setup.phase === "" && setup.step === "review"
                     spacing: Kirigami.Units.largeSpacing
 
-                    Kirigami.Heading {
+                    Title {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: monitor.t("setup.review")
@@ -1580,7 +1588,7 @@ Kirigami.ApplicationWindow {
                             }
 
                             contentItem: RowLayout {
-                                QQC2.Label {
+                                Words {
                                     Layout.alignment: Qt.AlignTop
                                     text: (will.index + 1) + "."
                                     Accessible.ignored: true
@@ -1648,7 +1656,7 @@ Kirigami.ApplicationWindow {
                         source: setup.phase === "done" ? "emblem-success" : setup.phase === "partly" ? "dialog-warning" : "dialog-error"
                     }
 
-                    Kirigami.Heading {
+                    Title {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -1658,7 +1666,6 @@ Kirigami.ApplicationWindow {
                     Copyable {
                         Layout.fillWidth: true
                         visible: monitor.setupProblem !== ""
-                        textFormat: Text.PlainText
                         text: monitor.setupProblem
                     }
 
@@ -1675,7 +1682,7 @@ Kirigami.ApplicationWindow {
                         visible: setup.ended
                     }
 
-                    Kirigami.Heading {
+                    Title {
                         Layout.fillWidth: true
                         level: 2
                         visible: setup.ended
@@ -1937,7 +1944,7 @@ Kirigami.ApplicationWindow {
                             onToggled: settings.advanced = !checked
                         }
 
-                        QQC2.Label {
+                        Words {
                             Layout.fillWidth: true
                             leftPadding: easy.indicator.width + easy.spacing
                             text: monitor.t("settings.easy_note")
@@ -1955,7 +1962,7 @@ Kirigami.ApplicationWindow {
                             onToggled: settings.advanced = checked
                         }
 
-                        QQC2.Label {
+                        Words {
                             Layout.fillWidth: true
                             leftPadding: advancedChoice.indicator.width + advancedChoice.spacing
                             text: monitor.t("settings.advanced_note")
@@ -1984,7 +1991,7 @@ Kirigami.ApplicationWindow {
                             onToggled: settings.remote = !checked
                         }
 
-                        QQC2.Label {
+                        Words {
                             Layout.fillWidth: true
                             leftPadding: standalone.indicator.width + standalone.spacing
                             text: monitor.t("settings.standalone_note")
@@ -2002,7 +2009,7 @@ Kirigami.ApplicationWindow {
                             onToggled: settings.remote = checked
                         }
 
-                        QQC2.Label {
+                        Words {
                             Layout.fillWidth: true
                             leftPadding: client.indicator.width + client.spacing
                             text: monitor.t("settings.client_note")
@@ -2084,7 +2091,7 @@ Kirigami.ApplicationWindow {
                         Layout.fillWidth: true
                         visible: settings.asks
 
-                        QQC2.Label {
+                        Words {
                             Layout.fillWidth: true
                             text: monitor.shutdown
                             wrapMode: Text.WordWrap
@@ -2118,7 +2125,7 @@ Kirigami.ApplicationWindow {
                             visible: settings.byNut && settings.canAsk && settings.shutdownChoice === "never"
                         }
 
-                        QQC2.Label {
+                        Words {
                             Layout.fillWidth: true
                             visible: settings.byNut && settings.shutdownChoice !== "never"
                             text: monitor.setting("nut_too")
@@ -2126,7 +2133,7 @@ Kirigami.ApplicationWindow {
                             wrapMode: Text.WordWrap
                         }
 
-                        QQC2.Label {
+                        Words {
                             Layout.fillWidth: true
                             visible: settings.shutdownChoice !== "never" || settings.byNut
                             text: settings.shutdownChoice === "never" ? monitor.t("settings.shutdown_by_nut") : settings.shutdownChoice === "fsd" ? monitor.t("settings.shutdown_fsd_note") : monitor.t("settings.shutdown_limit_note")
@@ -2190,7 +2197,7 @@ Kirigami.ApplicationWindow {
                             Component.onCompleted: currentIndex = Math.max(0, settings.shutdownActions.indexOf(monitor.setting("shutdown_action")))
                         }
 
-                        QQC2.Label {
+                        Words {
                             Layout.fillWidth: true
                             visible: settings.shutdownActions[shutdownAction.currentIndex] === "hibernate"
                             text: monitor.t("settings.shutdown_hibernate_note")
@@ -2205,7 +2212,7 @@ Kirigami.ApplicationWindow {
                             onClicked: trial.text = monitor.tryShutdown(settings.shutdownActions[shutdownAction.currentIndex])
                         }
 
-                        QQC2.Label {
+                        Words {
                             id: trial
 
                             Layout.fillWidth: true
@@ -2255,7 +2262,7 @@ Kirigami.ApplicationWindow {
                             }
                         }
 
-                        QQC2.Label {
+                        Words {
                             id: upsmonNote
 
                             Layout.fillWidth: true

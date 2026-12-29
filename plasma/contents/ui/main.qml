@@ -32,6 +32,7 @@ PlasmoidItem {
     Plasmoid.status: root.ups.urgent ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
     toolTipMainText: root.ups.tooltip ?? Plasmoid.title
     toolTipSubText: root.ups.tooltipSub ?? ""
+    toolTipTextFormat: Text.PlainText
 
     switchWidth: Kirigami.Units.gridUnit * 10
     switchHeight: Kirigami.Units.gridUnit * 10
