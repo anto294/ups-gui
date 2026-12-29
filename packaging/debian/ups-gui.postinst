@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+	# systemd goes by the new one from now on. debhelper does it only for a service it starts.
+	if [ -d /run/systemd/system ]; then systemctl --system daemon-reload || true; fi
+fi
+
+#DEBHELPER#

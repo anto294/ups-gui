@@ -4,9 +4,9 @@
 //! It takes the ids of a UPS NUT knows, a charge and a language, and nothing else: no path, no name and no
 //! text of the user who asks ever reaches a file or a command of root. It tells each step on the
 //! standard output, and the name it gave the UPS as `[name]`. When the UPS does not answer in the
-//! end, the files of NUT are put back as they were. Once it answers, a service of systemd stops its
-//! driver and upsmon while the computer sleeps, and starts them again when it wakes up. Once all is
-//! done, the files of NUT are kept as they are, for `--repair-nut` to put back.
+//! end, the files of NUT are put back as they were. Once it answers, the service of the package that
+//! stops its driver and upsmon while the computer sleeps, and starts them again when it wakes up, is
+//! turned on. Once all is done, the files of NUT are kept as they are, for `--repair-nut` to put back.
 
 use std::fs;
 use std::io::{self, Write};
@@ -49,8 +49,12 @@ const UNITS: [&str; 5] = [
     "nut.target",
 ];
 
-/// The service that has NUT sleep with the computer.
-const SLEEP_SERVICE: &str = include_str!("ups-gui-nut-sleep.service");
+/// The service that has NUT sleep with the computer, as the packages install it.
+const SLEEP_SERVICE: &str = include_str!("../../packaging/linux/ups-gui-nut-sleep.service");
+
+/// What that service starts with where ups-gui itself wrote it. One in the same place that starts
+/// with anything else is of who looks after this computer.
+const WRITTEN_BY_US: &str = "# Written by ups-gui";
 
 /// How each distribution installs NUT: its program, what brings its lists up to date where that
 /// can be done by itself, and what installs.
@@ -394,26 +398,47 @@ fn one_per_ups() -> bool {
 }
 
 /// Has systemd stop the driver of the UPS and upsmon before the computer sleeps, and start them again
-/// when it wakes up. A service an older ups-gui wrote is replaced.
+/// when it wakes up.
 fn through_sleep() -> io::Result<()> {
-    let path = Path::new(setup::SLEEP_UNIT);
-    if fs::read_to_string(path).ok().as_deref() != Some(SLEEP_SERVICE) {
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o644)
-            .open(path)?;
-        file.write_all(SLEEP_SERVICE.as_bytes())?;
-        rights(path, 0o644)?;
+    let written = Path::new(setup::SLEEP_WRITTEN);
+    if settle_sleep_service(Path::new(setup::SLEEP_PACKAGED), written)? {
         attempt("systemctl", &["daemon-reload"]);
     }
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    if attempt("systemctl", &["enable", "--quiet", &name]) {
+    let name = written.file_name().unwrap_or_default().to_string_lossy();
+    // Turned off and on again, so that what turns it on leads to the file that is there now.
+    if attempt("systemctl", &["reenable", "--quiet", &name]) {
         Ok(())
     } else {
-        Err(io::Error::other("systemctl enable"))
+        Err(io::Error::other("systemctl reenable"))
     }
+}
+
+/// Sees to the file of that service, and returns whether it changed anything.
+///
+/// It is the one of the package, which an update replaces: one that ups-gui wrote in /etc, as it always
+/// did up to 0.5.1, would hide it, and goes. Where no package has brought it, as for who built ups-gui by
+/// hand, it is written there. One of someone else stays as it is.
+fn settle_sleep_service(packaged: &Path, written: &Path) -> io::Result<bool> {
+    let there = fs::read_to_string(written).ok();
+    if there.as_ref().is_some_and(|text| !text.starts_with(WRITTEN_BY_US)) {
+        return Ok(false);
+    }
+    if packaged.exists() {
+        return there.map_or(Ok(false), |_| fs::remove_file(written).map(|()| true));
+    }
+    let text = format!("{WRITTEN_BY_US}, since no package had brought it.\n{SLEEP_SERVICE}");
+    if there.as_ref() == Some(&text) {
+        return Ok(false);
+    }
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o644)
+        .open(written)?;
+    file.write_all(text.as_bytes())?;
+    rights(written, 0o644)?;
+    Ok(true)
 }
 
 /// Has NUT go back to the files it had, without the driver of a UPS that did not answer: it would
@@ -905,10 +930,41 @@ mod tests {
         assert!(starts[1].contains("nut-monitor.service") && !starts[1].contains("--no-block"));
         assert!(starts[2].contains("--no-block stop $$(cat ran)"));
         assert!(stops.len() == 1 && stops[0].contains("--no-block start $$(cat ran)"));
-        assert_eq!(
-            Path::new(setup::SLEEP_UNIT).file_name(),
-            Some("ups-gui-nut-sleep.service".as_ref())
-        );
+        for path in [setup::SLEEP_PACKAGED, setup::SLEEP_WRITTEN] {
+            assert_eq!(Path::new(path).file_name(), Some("ups-gui-nut-sleep.service".as_ref()));
+        }
+        // An edited copy of the one of the package is not taken for one ups-gui wrote.
+        assert!(!SLEEP_SERVICE.starts_with(WRITTEN_BY_US));
+    }
+
+    #[test]
+    fn the_service_of_the_package_is_hidden_by_none_that_ups_gui_wrote() {
+        let dir = std::env::temp_dir().join(format!("ups-gui-sleep-service-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (packaged, written) = (dir.join("packaged"), dir.join("written"));
+        let settle = || settle_sleep_service(&packaged, &written).unwrap();
+
+        // No package: it is written, once, in the place of an older one too.
+        assert!(settle() && !settle());
+        let text = fs::read_to_string(&written).unwrap();
+        assert!(text.starts_with(WRITTEN_BY_US) && text.ends_with(SLEEP_SERVICE));
+        assert_eq!(fs::metadata(&written).unwrap().mode() & 0o777, 0o644);
+        fs::write(&written, "# Written by ups-gui --setup-nut and --repair-nut.\n[Unit]\n").unwrap();
+        assert!(settle());
+        assert_eq!(fs::read_to_string(&written).unwrap(), text);
+
+        // With the package it goes, and is not written again.
+        fs::write(&packaged, SLEEP_SERVICE).unwrap();
+        assert!(settle() && !settle());
+        assert!(!written.exists());
+
+        // One of someone else stays, with the package and without.
+        fs::write(&written, "[Unit]\n").unwrap();
+        assert!(!settle());
+        fs::remove_file(&packaged).unwrap();
+        assert!(!settle());
+        assert_eq!(fs::read_to_string(&written).unwrap(), "[Unit]\n");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

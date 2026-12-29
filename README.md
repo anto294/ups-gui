@@ -163,10 +163,12 @@ It:
 
 1. installs NUT, where it is missing, with the program of the distribution;
 2. adds the UPS to `ups.conf`, unless it is there already, and sets the mode in `nut.conf`. Each file it changes is kept beside itself as it was before, named `*.before-ups-gui`;
-3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were. When it does, a service of systemd, `/etc/systemd/system/ups-gui-nut-sleep.service`, stops the driver of the UPS and `upsmon` before the computer sleeps, and starts again when it wakes up those that ran. Many drivers lose the UPS on the way otherwise, and only tell that their data are stale; and `upsmon`, where the computer went to sleep in a blackout, may take the silence for an empty battery and shut it down as it wakes up;
+3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were. When it does, a service of systemd that comes with the packages, `ups-gui-nut-sleep.service`, is turned on: it stops the driver of the UPS and `upsmon` before the computer sleeps, and starts again when it wakes up those that ran. Many drivers lose the UPS on the way otherwise, and only tell that their data are stale; and `upsmon`, where the computer went to sleep in a blackout, may take the silence for an empty battery and shut it down as it wakes up;
 4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in); with `low`, when the UPS says its battery is almost empty. With neither it stops `upsmon` where ups-gui had set it up, and leaves one set up by hand as it is.
 
-To take away what it did, put back the files named `*.before-ups-gui`, and end the service for the sleep: `sudo systemctl disable ups-gui-nut-sleep.service`, then `sudo rm /etc/systemd/system/ups-gui-nut-sleep.service`. The copies for the repair are in `/var/lib/ups-gui`, which can be deleted too. Removing the packages of ups-gui leaves all of it as it is.
+To take away what it did, put back the files named `*.before-ups-gui`, and turn the service for the sleep off: `sudo systemctl disable ups-gui-nut-sleep.service`. The copies for the repair are in `/var/lib/ups-gui`, which can be deleted too. Removing the packages of ups-gui leaves NUT as it is set up, but takes that service away: from then on NUT may lose the UPS when the computer sleeps.
+
+Where ups-gui was built by hand, and no package has brought the service, the setup writes it in `/etc/systemd/system`: delete it there once it is off.
 
 With a time on battery chosen in place of a charge, it is ups-gui that shuts the computer down after it, while its icon runs: NUT has no such limit. `upsmon` is set up all the same, at the charge shown, for when no one is logged in or the battery gets there first.
 
@@ -198,7 +200,8 @@ A UPS with a serial cable, or one only seen over the network, has to be describe
    ```
 
 3. put `MODE=standalone` in `/etc/nut/nut.conf`;
-4. start NUT, now and with the computer: `sudo systemctl enable --now nut-driver-enumerator.service nut-server.service`.
+4. start NUT, now and with the computer: `sudo systemctl enable --now nut-driver-enumerator.service nut-server.service`;
+5. have NUT sleep with the computer, so that it does not lose the UPS on the way, with the service that comes with the packages of ups-gui: `sudo systemctl enable ups-gui-nut-sleep.service`.
 
 ups-gui then finds it by itself, and [`--upsmon-setup`](#shutdown-with-no-one-logged-in) sets the shutdown up. [The manual of NUT](https://networkupstools.org/docs/user-manual.chunked/index.html) has the rest.
 

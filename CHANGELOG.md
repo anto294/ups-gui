@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- The service that has NUT sleep with the computer comes with the packages, turned off, and the guided setup turns it on. An update brings a new one by itself: before, "Repair NUT" had to be pressed for it. Who set NUT up by hand can turn it on too, with `sudo systemctl enable ups-gui-nut-sleep.service`. Removing the packages takes it away.
+
 ## [0.5.1] - 2026-12-29
 
 Who set NUT up with the guided setup should press "Repair NUT" in the settings once after the update or, where that button is not there, run the guided setup again: the computer then goes to sleep at once again, and NUT does not shut it down by mistake as it wakes up in a blackout.

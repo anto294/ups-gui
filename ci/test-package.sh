@@ -32,6 +32,12 @@ test -f "/usr/share/icons/hicolor/scalable/apps/$id.svg"
 "${list[@]}" ups-gui | grep -q 'man1/ups-gui\.1'
 "${list[@]}" "ups-gui-$window" | grep -q "man1/ups-gui-$window\.1"
 
+# The service that has NUT sleep with the computer comes turned off: the guided setup turns it on.
+unit=ups-gui-nut-sleep.service
+test -f "/usr/lib/systemd/system/$unit"
+test ! -e "/etc/systemd/system/$unit"
+test ! -L "/etc/systemd/system/sleep.target.wants/$unit"
+
 for program in ups-gui "ups-gui-$window"; do
   "$program" --version
   "$program" --help >/dev/null

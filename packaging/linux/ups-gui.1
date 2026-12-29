@@ -76,9 +76,9 @@ shut this computer down in a blackout at that charge, and with
 when the UPS says its battery is almost empty.
 A copy of each file it changes is kept beside it, named
 .IR *.before\-ups\-gui .
-Once the UPS answers, the service
-.I /etc/systemd/system/ups\-gui\-nut\-sleep.service
-stops its driver and
+Once the UPS answers, it turns on the service
+.BR ups\-gui\-nut\-sleep.service ,
+which stops its driver and
 .BR upsmon (8)
 before the computer sleeps, and starts again when it wakes up those that ran.
 The guided setup of the window runs it, once the system has asked for the password. By hand:
@@ -170,6 +170,18 @@ puts back. For root alone.
 .TP
 .I /var/lib/ups\-gui/nut\-before\-repair
 The files of NUT as they were before the last repair. For root alone.
+.TP
+.I /usr/lib/systemd/system/ups\-gui\-nut\-sleep.service
+The service that has NUT sleep with the computer. It comes turned off:
+.B \-\-setup\-nut
+turns it on, and so does
+.BR "systemctl enable" ,
+for who set NUT up by hand.
+Where no package has brought it,
+.B \-\-setup\-nut
+writes it in
+.IR /etc/systemd/system ,
+and that is the one systemd goes by.
 .TP
 .I ~/.config/autostart/io.github.anto294.ups-gui.desktop
 There while ups-gui starts at login.

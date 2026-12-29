@@ -204,7 +204,7 @@ fn nut_here() -> String {
         nut::upsd_running(),
         nut::upsmon_running(),
         nut::conf_dir(),
-        Path::new(setup::SLEEP_UNIT).exists(),
+        setup::sleep_service().map_or_else(|| "false".to_string(), |file| format!("true, by {file}")),
         setup::can_repair(),
         output(
             "systemctl",
