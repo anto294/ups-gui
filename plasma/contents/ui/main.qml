@@ -26,6 +26,9 @@ PlasmoidItem {
     property var ups: ({})
     readonly property bool known: root.ups.heading !== undefined
 
+    // A command of ups-gui failed: a switch that was pressed did nothing.
+    signal refused
+
     Plasmoid.title: root.ups.title ?? "UPS Monitor"
     Plasmoid.icon: root.ups.icon ?? "battery-missing"
     // Always in sight, as the icon was: in front of the others while there is something to see to.
@@ -73,7 +76,12 @@ PlasmoidItem {
         id: runner
 
         engine: "executable"
-        onNewData: source => disconnectSource(source)
+        onNewData: (source, data) => {
+            disconnectSource(source);
+            if (data["exit code"] !== 0) {
+                root.refused();
+            }
+        }
 
         // Runs a command of ups-gui. The window stays with the command that opened it: a number
         // after it, a comment to the shell, makes each command a new one, so that the button
@@ -285,9 +293,20 @@ PlasmoidItem {
                         wrapMode: Text.WordWrap
                     }
                     PlasmaComponents3.Switch {
+                        id: toggle
+
                         checked: row.modelData.on
                         Accessible.name: row.modelData.label
                         onToggled: runner.run(`ups-gui ${row.modelData.option}=${checked ? "on" : "off"}`)
+
+                        // Back to what the setting is: that did not change, and would not move it by itself.
+                        Connections {
+                            target: root
+
+                            function onRefused() {
+                                toggle.checked = Qt.binding(() => row.modelData.on);
+                            }
+                        }
                     }
                 }
             }
