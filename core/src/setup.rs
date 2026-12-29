@@ -493,6 +493,9 @@ pub enum Proof {
     Charging,
     /// The plug is to be pulled.
     Ready,
+    /// The UPS is of another computer, and that one went silent when the plug was to be pulled: what
+    /// is between the two went off.
+    Deaf,
     /// The power is out: the plug is to be put back.
     Out,
     /// The power is back: everything works.
@@ -513,7 +516,7 @@ impl Proof {
             Self::Out if level == Level::Online => Self::Done,
             Self::Out => Self::Out,
             // A trial must not end in a true shutdown.
-            Self::Charging | Self::Ready => {
+            Self::Charging | Self::Ready | Self::Deaf => {
                 let least = limit.unwrap_or(USUAL_CHARGE).saturating_add(TRIAL_MARGIN).min(95);
                 if charge.is_none_or(|charge| charge >= least) {
                     Self::Ready
@@ -524,11 +527,27 @@ impl Proof {
         }
     }
 
+    /// Where the trial is after a reading that did not come; `there` is whether the UPS is of another
+    /// computer.
+    #[must_use]
+    pub fn unheard(self, there: bool) -> Self {
+        match self {
+            Self::Ready if there => Self::Deaf,
+            proof => proof,
+        }
+    }
+
+    /// What to check before the trial.
+    pub fn note(there: bool) -> &'static str {
+        t(if there { "setup.proof_note_there" } else { "setup.proof_note" })
+    }
+
     /// The name the windows know it by.
     pub fn name(self) -> &'static str {
         match self {
             Self::Charging => "charging",
             Self::Ready => "ready",
+            Self::Deaf => "deaf",
             Self::Out => "out",
             Self::Done => "done",
         }
@@ -539,6 +558,7 @@ impl Proof {
         match self {
             Self::Charging => t("setup.proof_charging"),
             Self::Ready => t("setup.proof_ready"),
+            Self::Deaf => t("setup.proof_deaf"),
             Self::Out => t("setup.proof_out"),
             Self::Done => t("setup.proof_done"),
         }
@@ -787,6 +807,14 @@ mod tests {
             assert_eq!(proof, then);
         }
         assert_eq!(Proof::default().next(Level::Online, None, None), Proof::Ready);
+        // The router between the two computers went off with the plug; then it is back.
+        assert_eq!(Proof::Ready.unheard(true), Proof::Deaf);
+        assert_eq!(Proof::Deaf.next(Level::Online, None, None), Proof::Ready);
+        assert_eq!(Proof::Deaf.next(Level::OnBattery, None, None), Proof::Out);
+        assert_eq!(Proof::Ready.unheard(false), Proof::Ready);
+        for proof in [Proof::Charging, Proof::Out, Proof::Done] {
+            assert_eq!(proof.unheard(true), proof);
+        }
         assert_eq!(Proof::default().next(Level::Online, Some(100), Some(95)), Proof::Ready);
     }
 }

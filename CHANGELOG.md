@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added
 
 - The report for a problem says whether NUT sleeps with the computer and whether there is a copy for "Repair NUT", with the messages of the service that has it sleep.
+- For a UPS plugged into another computer or a NAS, the guided setup says that the router or the switch between the two needs its power from the UPS too, and its trial tells when that is what is missing. Without it a computer that is set up right hears nothing of a blackout, and does not shut down.
 
 ### Changed
 

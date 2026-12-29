@@ -271,7 +271,7 @@ impl Wizard {
         let problem = paragraph("");
         problem.set_selectable(true);
         let state = gtk::Label::builder().wrap(true).css_classes(["dim-label"]).build();
-        let first = paragraph(t("setup.proof_note"));
+        let first = paragraph("");
         let now = gtk::Label::builder()
             .wrap(true)
             .xalign(0.0)
@@ -705,6 +705,7 @@ impl Wizard {
         what.set_visible(!problem.is_empty());
         self.state.set_visible(false);
         self.trial.0.set_visible(false);
+        self.trial.1.set_label(Proof::note(self.there.is_active()));
         self.proof.set((Proof::default(), limit));
         self.show(if works { Step::Ready } else { Step::Failed });
     }
@@ -724,7 +725,35 @@ impl Wizard {
         };
         self.state.set_label(&state);
         self.state.set_visible(true);
-        let (trial, first, now) = &self.trial;
+        self.show_proof(proof);
+        let (trial, first, _) = &self.trial;
+        if !trial.is_visible() {
+            trial.set_visible(true);
+            self.voice
+                .say(&self.page, &[&state, t("setup.proof"), &first.label(), proof.text()]);
+        } else if proof != before {
+            self.voice.say(&self.page, &[proof.text()]);
+        }
+    }
+
+    /// Takes a reading that did not come into the trial.
+    pub fn unheard(&self) {
+        if self.step.get() != Step::Ready {
+            return;
+        }
+        let (before, limit) = self.proof.get();
+        let proof = before.unheard(self.there.is_active());
+        if proof != before {
+            self.proof.set((proof, limit));
+            self.state.set_visible(false);
+            self.show_proof(proof);
+            self.voice.say(&self.page, &[proof.text()]);
+        }
+    }
+
+    /// Shows where the trial is: what to check first, and what to do now.
+    fn show_proof(&self, proof: Proof) {
+        let (_, first, now) = &self.trial;
         first.set_visible(proof != Proof::Done);
         now.set_label(proof.text());
         for class in ["success", "warning"] {
@@ -732,15 +761,8 @@ impl Wizard {
         }
         match proof {
             Proof::Done => now.add_css_class("success"),
-            Proof::Out => now.add_css_class("warning"),
+            Proof::Out | Proof::Deaf => now.add_css_class("warning"),
             Proof::Charging | Proof::Ready => {}
-        }
-        if !trial.is_visible() {
-            trial.set_visible(true);
-            self.voice
-                .say(&self.page, &[&state, t("setup.proof"), t("setup.proof_note"), proof.text()]);
-        } else if proof != before {
-            self.voice.say(&self.page, &[proof.text()]);
         }
     }
 }

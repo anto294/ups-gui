@@ -1263,6 +1263,9 @@ impl Ui {
                 self.to_setup.add_css_class("suggested-action");
             }
             self.phases.set_visible_child_name("error");
+            if let Some(wizard) = self.wizard.borrow().as_ref() {
+                wizard.unheard();
+            }
             return;
         }
 
