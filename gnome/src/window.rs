@@ -1121,18 +1121,23 @@ impl Ui {
             });
             let _ = tell.unbounded_send(News::End(outcome));
         });
+        // The keyboard is on no button while it is at work: a screen reader is told how it goes.
+        let (ui, voice) = (Rc::clone(self), Voice::default());
         glib::spawn_future_local(async move {
             while let Some(news) = told.next().await {
                 match news {
-                    News::Step(step) => dialog.set_body(&step),
+                    News::Step(step) => {
+                        dialog.set_body(&step);
+                        voice.say_afresh(&dialog, &[&step]);
+                    }
                     News::End(outcome) => {
-                        let (heading, body) = if outcome.problem.is_empty() {
-                            (t("repair.title"), t("repair.done").to_string())
-                        } else {
-                            (t("repair.title"), outcome.problem)
-                        };
+                        let (heading, body) = (t("repair.title"), outcome.problem);
+                        let body = if body.is_empty() { t("repair.done").to_string() } else { body };
                         dialog.set_heading(Some(heading));
                         dialog.set_body(&body);
+                        voice.say_afresh(&dialog, &[heading, &body]);
+                        // What is behind the dialog is read again now, and not at its next turn.
+                        let _ = ui.apply.send(ui.saved());
                         dialog.set_can_close(true);
                         dialog.set_response_enabled("close", true);
                         return;

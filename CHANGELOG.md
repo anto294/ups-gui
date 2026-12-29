@@ -17,6 +17,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A switch of the panel of Plasma goes back where it was when the setting cannot be saved.
 - `ups-gui --status` fails when the icon does not run, also where the icon was killed: it went on printing its last state.
 - The guided setup works also for who gives new files stricter rights than usual (a umask of 077): NUT could not read those written for it.
+- A screen reader says how "Repair NUT" goes and how it ended. Its dialog on KDE stays until the end, and the window shows at once a UPS that is back.
 - "Repair NUT" that finds no UPS says what to do with a new one: the guided setup.
 - "Repair NUT" pressed twice lost the files of NUT as they were before the first time. The copy of them stays now, until they change again.
 - "Repair NUT" turned the shutdown back on for who had told the guided setup to leave the computer on. It turns on only one that was asked for.

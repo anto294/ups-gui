@@ -154,7 +154,27 @@ Kirigami.ApplicationWindow {
                 : monitor.repairProblem
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: phase === "" ? [go, cancel] : phase === "working" ? [] : [done]
+        // It stays while it is at work: how it went is said here, and nowhere else.
+        closePolicy: phase === "working" ? QQC2.Popup.NoAutoClose : QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
+        onPhaseChanged: Qt.callLater(tell)
         onClosed: monitor.resetRepair()
+
+        // Has a screen reader say how it goes: the keyboard is on no button meanwhile.
+        function tell() {
+            if (phase !== "") {
+                root.say(contentItem, [title, subtitle], true);
+            }
+        }
+    }
+
+    Connections {
+        target: monitor
+
+        function onRepairStepChanged() {
+            if (repairPrompt.phase === "working") {
+                root.say(repairPrompt.contentItem, [monitor.repairStep], true);
+            }
+        }
     }
 
     function askRepair() {
