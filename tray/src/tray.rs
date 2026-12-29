@@ -238,7 +238,7 @@ impl ksni::Tray for UpsTray {
     fn tool_tip(&self) -> ksni::ToolTip {
         let (title, description) = self.tip();
         ksni::ToolTip {
-            title,
+            title: untagged(&title),
             description: plain(&description),
             ..Default::default()
         }
@@ -315,6 +315,12 @@ impl ksni::Tray for UpsTray {
 /// sends (a state, a name, an error) must stay text: a link or a picture in it is not shown as one.
 pub fn plain(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// A text for the title of a tooltip, which is plain by the rules, and which KDE Plasma reads as markup
+/// all the same when there is a tag in it: there is none.
+fn untagged(text: &str) -> String {
+    text.replace('<', "‹").replace('>', "›")
 }
 
 /// A text for a line of the menu, where one underscore marks the next letter as the access key:
@@ -568,6 +574,7 @@ mod tests {
             plain("<a href=\"x\">OL</a> & more"),
             "&lt;a href=\"x\"&gt;OL&lt;/a&gt; &amp; more"
         );
+        assert_eq!(untagged("<img src=\"x\"> R&D"), "‹img src=\"x\"› R&D");
         assert_eq!(menu_label("my_ups"), "my__ups");
     }
 }

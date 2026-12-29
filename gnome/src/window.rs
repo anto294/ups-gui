@@ -565,6 +565,11 @@ pub fn unspoken(widget: &impl IsA<gtk::Accessible>) {
     widget.set_accessible_role(gtk::AccessibleRole::Presentation);
 }
 
+/// A message that comes and goes, as it is: an error may have a sign in it that markup does not take.
+fn toast(text: &str) -> adw::Toast {
+    adw::Toast::builder().title(text).use_markup(false).build()
+}
+
 /// A line of small print: it wraps, and starts where the text does.
 pub fn small_print() -> gtk::Label {
     gtk::Label::builder()
@@ -726,7 +731,7 @@ impl Ui {
                 .build(),
             wizard: RefCell::default(),
             greeted: Cell::default(),
-            warning: adw::Banner::new(""),
+            warning: adw::Banner::builder().use_markup(false).build(),
             icon: gtk::Image::builder().pixel_size(64).build(),
             status: gtk::Label::builder()
                 .xalign(0.0)
@@ -1406,7 +1411,7 @@ impl Ui {
             return;
         }
         if let Err(e) = self.adopt(cfg) {
-            dialog.add_toast(adw::Toast::new(&e));
+            dialog.add_toast(toast(&e));
         }
     }
 
@@ -1856,7 +1861,7 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
     let toasts = dialog.clone();
     autostart.connect_active_notify(move |row| {
         if let Err(e) = config::set_autostart(row.is_active()) {
-            toasts.add_toast(adw::Toast::new(&tf("settings.save_failed", &[&e])));
+            toasts.add_toast(toast(&tf("settings.save_failed", &[&e])));
         }
     });
     dialog

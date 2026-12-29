@@ -129,7 +129,12 @@ fn name(maker: &str, product: &str) -> Option<String> {
     } else {
         format!("{maker} {product}")
     };
-    let name: String = name.chars().filter(|c| !c.is_control()).take(MAX_NAME).collect();
+    // It is shown among other words, and some places read a tag as markup.
+    let name: String = name
+        .chars()
+        .filter(|c| !c.is_control() && !"<>".contains(*c))
+        .take(MAX_NAME)
+        .collect();
     let name = name.trim();
     (!name.is_empty()).then(|| name.to_string())
 }
