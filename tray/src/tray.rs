@@ -460,7 +460,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         while let Some(word) = words.heard() {
             // The settings of this turn were read before it was asked.
             read_again |= word == Word::Reload;
-            if heed(word, &mut keeper, &mut trial) {
+            if heed(word, &mut keeper, &mut trial, cfg.notify) {
                 return Ok(());
             }
         }
@@ -561,7 +561,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             None => keeper.pause(&cfg),
         };
         if let Some(word) = words.wait(Duration::from_secs(pause)) {
-            if heed(word, &mut keeper, &mut trial) {
+            if heed(word, &mut keeper, &mut trial, cfg.notify) {
                 return Ok(());
             }
         }
@@ -571,15 +571,16 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
 // ---------------------------
 //   heed
 // ---------------------------
-/// Does what the user asks; true when it is for the icon to end.
-fn heed(word: Word, keeper: &mut Keeper, trial: &mut Option<Trial>) -> bool {
+/// Does what the user asks; true when it is for the icon to end. `notify` is whether the settings
+/// want the notices of a blackout.
+fn heed(word: Word, keeper: &mut Keeper, trial: &mut Option<Trial>, notify: bool) -> bool {
     match word {
         // What runs ends with a word before the icon does: no notice stays on screen to say the
         // computer turns off, with a button that no one hears any more.
         Word::Quit => {
             if trial.take().is_some() {
                 notify::alert(t("trial.quit"), false, false);
-            } else if keeper.stop() {
+            } else if keeper.stop().is_some() {
                 notify::alert(t("shutdown.quit"), false, false);
             } else {
                 notify::close_lasting();
@@ -587,14 +588,20 @@ fn heed(word: Word, keeper: &mut Keeper, trial: &mut Option<Trial>) -> bool {
             return true;
         }
         Word::Stop if trial.take().is_some() => notify::alert(t("trial.stopped"), false, false),
-        Word::Stop if keeper.stop() => notify::alert(t("shutdown.stopped"), false, false),
+        Word::Stop => {
+            if let Some(text) = keeper.stop() {
+                // The notice of the blackout, which that of the shutdown took the place of, is this one
+                // now: it stays until the one of the power back.
+                notify::alert(text, notify, notify);
+            }
+        }
         Word::Try(action) if !keeper.counting() => {
             let (started, notice) = Trial::start(action);
             *trial = Some(started);
             notify::shutdown(&notice);
         }
         // To read the settings again takes no more than the next turn.
-        Word::Stop | Word::Try(_) | Word::Reload => {}
+        Word::Try(_) | Word::Reload => {}
     }
     false
 }

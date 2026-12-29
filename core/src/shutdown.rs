@@ -207,16 +207,17 @@ impl Keeper {
         reached.then_some(Reason::Chosen)
     }
 
-    /// Stops the countdown, as the user asked; false when there was none.
-    pub fn stop(&mut self) -> bool {
-        match self.countdown.take() {
-            Some((reason, _)) => {
-                self.tried = false;
-                self.stopped = self.stopped.max(Some(reason));
-                true
-            }
-            None => false,
-        }
+    /// Stops the countdown, as the user asked. The answer is what to say of it, with what may still
+    /// turn the computer off; None when there was none.
+    pub fn stop(&mut self) -> Option<&'static str> {
+        let (reason, _) = self.countdown.take()?;
+        self.tried = false;
+        self.stopped = self.stopped.max(Some(reason));
+        Some(t(match reason {
+            Reason::Chosen => "shutdown.stopped",
+            Reason::Low => "shutdown.stopped_low",
+            Reason::Ordered => "shutdown.stopped_order",
+        }))
     }
 
     /// Starts again after a sleep of the computer, its hibernation or any other: a countdown runs
@@ -536,17 +537,20 @@ mod tests {
     fn a_shutdown_stopped_comes_back_only_for_a_more_pressing_reason() {
         let cfg = choice(ShutdownWhen::Charge);
         let mut keeper = Keeper::default();
-        assert!(!keeper.stop());
+        assert_eq!(keeper.stop(), None);
         keeper.observe(&data("OB", 30), &cfg, 0);
-        assert!(keeper.stop());
+        assert_eq!(keeper.stop(), Some(t("shutdown.stopped")));
         assert_eq!(keeper.observe(&data("OB", 20), &cfg, 60), Step::Idle);
         let low = keeper.observe(&data("OB LB", 10), &cfg, 70);
         assert!(announces(&low, "almost empty") && announces(&low, "10 seconds"), "{low:?}");
-        assert!(keeper.stop());
+        // What is said of it is not that it may come back for what it was just stopped for.
+        assert_eq!(keeper.stop(), Some(t("shutdown.stopped_low")));
         assert_eq!(keeper.observe(&data("OB LB", 9), &cfg, 100), Step::Idle);
         assert!(announces(&keeper.observe(&data("FSD OB LB", 9), &cfg, 110), "NUT"));
+        assert_eq!(keeper.stop(), Some(t("shutdown.stopped_order")));
+        assert_eq!(keeper.observe(&data("FSD OB LB", 8), &cfg, 120), Step::Idle);
         // In the next blackout nothing is stopped any more.
-        assert_eq!(keeper.observe(&data("OL", 100), &cfg, 112), Step::CalledOff);
+        assert_eq!(keeper.observe(&data("OL", 100), &cfg, 130), Step::Idle);
         assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 200), "40 %"));
     }
 
