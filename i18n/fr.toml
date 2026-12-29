@@ -163,7 +163,6 @@ will_keep = "Une copie des fichiers de NUT sera gardée une fois qu'ils fonction
 password = "Le système demandera le mot de passe d'un administrateur."
 by_hand = "La même chose dans un terminal"
 start = "Configurer"
-working = "Configuration en cours…"
 working_note = "Cela peut prendre quelques minutes. Laissez cette fenêtre ouverte."
 retry = "Réessayer"
 failed = "La configuration n'a pas abouti"
@@ -254,7 +253,6 @@ about = "À propos de {0}"
 updated_now = "{0}@{1} · mis à jour à l'instant"
 updated_ago = "{0}@{1} · mis à jour il y a {2} s"
 check = "Vérifiez qu'upsd est lancé, ainsi que les paramètres de connexion."
-no_data = "Aucune donnée disponible."
 
 [settings]
 interface = "Interface"

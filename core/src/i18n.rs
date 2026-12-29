@@ -175,6 +175,7 @@ mod tests {
         include_str!("alerts.rs"),
         include_str!("config.rs"),
         include_str!("guide.rs"),
+        include_str!("health.rs"),
         include_str!("history.rs"),
         include_str!("launch.rs"),
         include_str!("nut.rs"),
@@ -182,10 +183,14 @@ mod tests {
         include_str!("setup.rs"),
         include_str!("upsmon.rs"),
         include_str!("view.rs"),
+        include_str!("../../tray/src/applet.rs"),
         include_str!("../../tray/src/main.rs"),
         include_str!("../../tray/src/notify.rs"),
+        include_str!("../../tray/src/renew.rs"),
+        include_str!("../../tray/src/saver.rs"),
         include_str!("../../tray/src/setup.rs"),
         include_str!("../../tray/src/tray.rs"),
+        include_str!("../../tray/src/trial.rs"),
         include_str!("../../kde/src/window.rs"),
         include_str!("shutdown.rs"),
         include_str!("../../tray/src/power.rs"),
@@ -235,6 +240,14 @@ mod tests {
             }
         }
         assert!(used > 50, "only {used} keys found: the scan is broken");
+    }
+
+    #[test]
+    fn no_text_is_left_that_nothing_shows() {
+        for key in parse(ENGLISH).keys() {
+            let named = format!("\"{key}\"");
+            assert!(SOURCES.iter().any(|source| source.contains(&named)), "nothing shows {key}");
+        }
     }
 
     #[test]
