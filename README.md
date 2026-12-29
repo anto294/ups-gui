@@ -108,7 +108,7 @@ tar xf ups-gui-*-aur.tar.gz && cd ups-gui && makepkg -s
 sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst ups-gui-plasma-[0-9]*.pkg.tar.zst
 ```
 
-The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, and opens every page of the window there; `ci/test-plasma.sh` has Plasma load the panel the same way. `scripts/vm-build.sh` with `deb`, `ubuntu24.04`, `ubuntu26.04` or `arch` does it all in the development VM and leaves the packages in `dist/`.
+The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` installs them in a clean one, with the dependencies they declare and nothing else, sees that the service for the sleep takes the place of those that older versions wrote (`ci/sleep-service/`), and opens every page of the window there; `ci/test-plasma.sh` has Plasma load the panel the same way. `scripts/vm-build.sh` with `deb`, `ubuntu24.04`, `ubuntu26.04` or `arch` does it all in the development VM and leaves the packages in `dist/`.
 
 ## Use
 

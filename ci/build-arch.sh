@@ -4,7 +4,7 @@
 #
 # They are of the current commit. On a commit tagged v<version> they are of the source GitHub gives
 # for the tag, as who builds them from the AUR gets it, and the PKGBUILD, with the checksum filled
-# in, and its .SRCINFO go to dist/ too: ups-gui-<version>-aur.tar.gz.
+# in, its install script and its .SRCINFO go to dist/ too: ups-gui-<version>-aur.tar.gz.
 set -euo pipefail
 
 pacman -Syu --noconfirm --needed base-devel git namcap
@@ -16,7 +16,7 @@ snapshot=$(ci/package-version.sh snapshot)
 # makepkg refuses to run as root.
 id builder >/dev/null 2>&1 || useradd -m builder
 work=$(mktemp -d)
-cp packaging/aur/PKGBUILD "$work/"
+cp packaging/aur/PKGBUILD packaging/aur/ups-gui.install "$work/"
 if [ -z "$snapshot" ]; then
   curl -fsSL -o "$work/ups-gui-$version.tar.gz" \
     "https://github.com/anto294/ups-gui/archive/v$version.tar.gz"
@@ -51,6 +51,6 @@ cp "$work"/*.pkg.tar.zst dist/
 if [ -z "$snapshot" ]; then
   # In a folder named after the package: a file of a release cannot start with a dot.
   mkdir -p "$work/aur/ups-gui"
-  cp "$work/PKGBUILD" "$work/.SRCINFO" "$work/aur/ups-gui/"
+  cp "$work/PKGBUILD" "$work/ups-gui.install" "$work/.SRCINFO" "$work/aur/ups-gui/"
   tar -C "$work/aur" --owner=0 --group=0 -czf "dist/ups-gui-$version-aur.tar.gz" ups-gui
 fi

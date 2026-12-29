@@ -1,0 +1,22 @@
+# Up to 0.5.1 the guided setup wrote the service for the sleep in /etc, where it hides the one of this
+# package. It goes when it is as ups-gui wrote it (ci/sleep-service/ has the three texts there were),
+# and what turned it on leads here. One changed by hand stays. The same is in
+# packaging/debian/ups-gui.postinst. pacman has systemd read its services again by itself.
+post_install() {
+  local unit=ups-gui-nut-sleep.service
+  local written=/etc/systemd/system/$unit
+  local link=/etc/systemd/system/sleep.target.wants/$unit
+  [ -f "$written" ] || return 0
+  case "$(sha256sum < "$written")" in
+    eb974d938f3e6149fc4449eacfb0523a304a68cb92b9b893a392e6bc697f0cfc* | \
+      2778b889fc905d99cbfaa646d60319d923dd3ce1d828eec422511bcc0dd4b43c* | \
+      bb79a7c7024028ad88637f36244aa4e7a0a45142228d35ad72a9aee975cd6267*)
+      rm "$written"
+      if [ -L "$link" ]; then ln -sf "/usr/lib/systemd/system/$unit" "$link"; fi
+      ;;
+  esac
+}
+
+post_upgrade() {
+  post_install
+}
