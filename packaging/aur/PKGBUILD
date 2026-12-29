@@ -47,6 +47,7 @@ package_ups-gui() {
               'power-profiles-daemon: to save power in a blackout (or tuned-ppd)'
               'polkit: to ask for the password in the guided setup'
               'gnome-shell-extension-appindicator: the tray icon on GNOME')
+  install=ups-gui.install
 
   cd "$pkgbase-$pkgver"
   local id=io.github.anto294.ups-gui

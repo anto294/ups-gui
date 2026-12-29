@@ -1,0 +1,15 @@
+# Written by ups-gui --setup-nut: the driver of the UPS lets go of it while the computer sleeps.
+[Unit]
+Description=Stop the driver of the UPS while the computer sleeps
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecCondition=systemctl --quiet is-active nut-driver.service
+ExecStart=systemctl stop nut-driver.service
+ExecStop=systemctl --no-block start nut-driver.service
+
+[Install]
+WantedBy=sleep.target

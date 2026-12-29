@@ -12,8 +12,9 @@ apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
 shellcheck ci/*.sh scripts/*.sh
 # Its values are put in by ups-gui.
 shellcheck -e SC2154 core/src/upsmon-setup.sh
-# What the Debian package runs when it is installed.
+# What the packages run when they are installed. pacman calls the functions of its own.
 shellcheck packaging/debian/ups-gui.postinst
+shellcheck -s bash -e SC2329 packaging/aur/ups-gui.install
 python3 - scripts/*.py <<'PY'
 import ast, sys
 for path in sys.argv[1:]:

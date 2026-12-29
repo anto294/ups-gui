@@ -14,11 +14,11 @@ case "$1" in
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
     apt-get install -y --no-install-recommends "${@/#/./}"
-    list=(dpkg -L) ;;
+    list=(dpkg -L) again=(dpkg -i) ;;
   *.pkg.tar.zst)
     pacman -Syu --noconfirm
     pacman -U --noconfirm "$@"
-    list=(pacman -Qlq) ;;
+    list=(pacman -Qlq) again=(pacman -U --noconfirm) ;;
   *)
     echo "unknown package: $1" >&2; exit 2 ;;
 esac
@@ -34,9 +34,30 @@ test -f "/usr/share/icons/hicolor/scalable/apps/$id.svg"
 
 # The service that has NUT sleep with the computer comes turned off: the guided setup turns it on.
 unit=ups-gui-nut-sleep.service
+written=/etc/systemd/system/$unit
+link=/etc/systemd/system/sleep.target.wants/$unit
 test -f "/usr/lib/systemd/system/$unit"
-test ! -e "/etc/systemd/system/$unit"
-test ! -L "/etc/systemd/system/sleep.target.wants/$unit"
+test ! -e "$written"
+test ! -L "$link"
+# Those that ups-gui wrote in /etc up to 0.5.1 make room for it at an update, and what was on stays on.
+mkdir -p "${link%/*}"
+for old in ci/sleep-service/*.service; do
+  cp "$old" "$written"
+  ln -sf "$written" "$link"
+  "${again[@]}" "$1"
+  test ! -e "$written"
+  test "$(readlink "$link")" = "/usr/lib/systemd/system/$unit"
+done
+# One turned off stays off, and one changed by hand stays.
+cp "$old" "$written"
+rm "$link"
+"${again[@]}" "$1"
+test ! -e "$written"
+test ! -L "$link"
+echo '# changed' | cat "$old" - > "$written"
+"${again[@]}" "$1"
+test -f "$written"
+rm "$written"
 
 for program in ups-gui "ups-gui-$window"; do
   "$program" --version

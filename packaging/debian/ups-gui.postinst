@@ -2,6 +2,23 @@
 set -e
 
 if [ "$1" = configure ]; then
+	# Up to 0.5.1 the guided setup wrote the service for the sleep in /etc, where it hides the one of
+	# this package. It goes when it is as ups-gui wrote it (ci/sleep-service/ has the three texts there
+	# were), and what turned it on leads here. One changed by hand stays. The same is in
+	# packaging/aur/ups-gui.install.
+	unit=ups-gui-nut-sleep.service
+	written=/etc/systemd/system/$unit
+	link=/etc/systemd/system/sleep.target.wants/$unit
+	if [ -f "$written" ]; then
+		case "$(sha256sum < "$written")" in
+		eb974d938f3e6149fc4449eacfb0523a304a68cb92b9b893a392e6bc697f0cfc* | \
+			2778b889fc905d99cbfaa646d60319d923dd3ce1d828eec422511bcc0dd4b43c* | \
+			bb79a7c7024028ad88637f36244aa4e7a0a45142228d35ad72a9aee975cd6267*)
+			rm "$written"
+			if [ -L "$link" ]; then ln -sf "/usr/lib/systemd/system/$unit" "$link"; fi
+			;;
+		esac
+	fi
 	# systemd goes by the new one from now on. debhelper does it only for a service it starts.
 	if [ -d /run/systemd/system ]; then systemctl --system daemon-reload || true; fi
 fi

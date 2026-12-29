@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed
 
 - The service that has NUT sleep with the computer comes with the packages, turned off, and the guided setup turns it on. An update brings a new one by itself: before, "Repair NUT" had to be pressed for it. Who set NUT up by hand can turn it on too, with `sudo systemctl enable ups-gui-nut-sleep.service`. Removing the packages takes it away.
+- The update to this version deletes the service that the guided setup wrote in `/etc/systemd/system`, which would hide the one of the packages; it stays on if it was. One changed by hand is left there.
 
 ## [0.5.1] - 2026-12-29
 
