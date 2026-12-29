@@ -23,6 +23,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The details of a UPS that no longer answers say that they are its last values: they stood there as if they were of now.
 - On KDE, why the settings could not be saved is said over the page, in sight wherever it is scrolled to, and by a screen reader: it was at the top of the page, with the button at its foot.
 - A UPS that calibrates itself, on its battery with the power there, is no longer said to have lost the power, by a notification and in the easy interface, nor kept among the blackouts. The shutdown and the power saver told the two apart already.
+- On KDE the guided setup opened again starts from where the UPS is, also for one of another computer or a NAS, as on GNOME.
 - After a suspend the communication with the UPS is not said to be lost, and then back, while its driver starts again.
 - A switch of the panel of Plasma goes back where it was when the setting cannot be saved.
 - A charge the driver gives as "nan" is one it does not know, and no more "0 %".
