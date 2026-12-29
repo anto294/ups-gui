@@ -1853,6 +1853,11 @@ Kirigami.ApplicationWindow {
             readonly property bool asks: !advanced && !remote && canAsk && monitor.shutdown !== ""
             // Why the last save failed.
             property string failure: ""
+            onFailureChanged: {
+                if (failure !== "") {
+                    root.say(settings, [failure]);
+                }
+            }
 
             // The models offered: the one chosen, those that fit the UPS, those searched for.
             readonly property var models: {
@@ -1914,6 +1919,14 @@ Kirigami.ApplicationWindow {
             // Once every part of the page has its value: some take it as they are completed.
             Component.onCompleted: Qt.callLater(() => opened = chosen())
 
+            // Over the page, in sight however far it is scrolled: the button that saves is at its foot.
+            header: Kirigami.InlineMessage {
+                position: Kirigami.InlineMessage.Position.Header
+                type: Kirigami.MessageType.Error
+                visible: settings.failure !== ""
+                text: settings.failure
+            }
+
             footer: QQC2.DialogButtonBox {
                 QQC2.Button {
                     text: monitor.t("settings.save")
@@ -1934,13 +1947,6 @@ Kirigami.ApplicationWindow {
 
             ColumnLayout {
                 spacing: Kirigami.Units.largeSpacing
-
-                Kirigami.InlineMessage {
-                    Layout.fillWidth: true
-                    type: Kirigami.MessageType.Error
-                    visible: settings.failure !== ""
-                    text: settings.failure
-                }
 
                 Kirigami.FormLayout {
                     Layout.fillWidth: true
