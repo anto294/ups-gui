@@ -128,7 +128,12 @@ impl Alerts {
                     level => level,
                 };
                 let was_on_battery = matches!(self.last_level, Level::OnBattery | Level::LowBattery);
-                let back = || alert(t("notify.back").to_string(), false);
+                // Heard again: with the power still out, the notice of the blackout is back on screen.
+                let back = || match level {
+                    Level::OnBattery => blackout(tf("notify.on_battery", &[&d.summary()])),
+                    Level::LowBattery => blackout(tf("notify.low", &[&d.summary()])),
+                    _ => alert(t("notify.back").to_string(), false),
+                };
                 let out = if level == self.last_level {
                     self.lost_notified.then(back)
                 } else if level == Level::LowBattery {
@@ -168,12 +173,16 @@ impl Alerts {
             Err(_) if self.just_woken => None,
             Err(e) => {
                 self.failures += 1;
-                if self.failures == FAILURES_BEFORE_ALERT && !self.lost_notified {
-                    self.lost_notified = true;
-                    Some(alert(tf("notify.lost", &[e]), false))
-                } else {
-                    None
+                if self.failures != FAILURES_BEFORE_ALERT || self.lost_notified {
+                    return None;
                 }
+                self.lost_notified = true;
+                Some(if matches!(self.last_level, Level::OnBattery | Level::LowBattery) {
+                    // It takes the place of the notice of the blackout, which may well go on.
+                    blackout(tf("notify.lost_on_battery", &[e]))
+                } else {
+                    alert(tf("notify.lost", &[e]), false)
+                })
             }
         }
     }
@@ -263,6 +272,23 @@ mod tests {
             .text
             .contains("Communication with the UPS restored"));
         assert!(n.observe(&data("OL"), 5).is_none());
+    }
+
+    #[test]
+    fn a_ups_lost_in_a_blackout_is_told_for_as_long_as_it_lasts() {
+        let mut n = Alerts::new();
+        let gone: Result<UpsData, String> = Err("no answer".into());
+        assert!(n.observe(&data("OL"), 5).is_none());
+        assert!(n.observe(&data("OB DISCHRG"), 5).is_some());
+        assert!(n.observe(&gone, 5).is_none() && n.observe(&gone, 5).is_none());
+        let lost = n.observe(&gone, 5).unwrap();
+        assert!(lost.text.contains("no answer. Save your work"), "{}", lost.text);
+        assert!(lost.critical && lost.lasting);
+        assert!(n.observe(&gone, 5).is_none());
+        // Heard again with the power still out, then with the power back.
+        let still = n.observe(&data("OB DISCHRG"), 5).unwrap();
+        assert!(still.text.contains("on battery") && still.lasting, "{}", still.text);
+        assert_eq!(n.observe(&data("OL"), 5).unwrap().text, "Mains power restored");
     }
 
     #[test]
