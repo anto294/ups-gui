@@ -635,6 +635,14 @@ Kirigami.ApplicationWindow {
                 contentItem: ColumnLayout {
                     spacing: Kirigami.Units.smallSpacing
 
+                    // The values stay when the UPS goes silent: nothing else here would say that they are old.
+                    Kirigami.InlineMessage {
+                        Layout.fillWidth: true
+                        type: Kirigami.MessageType.Warning
+                        visible: monitor.phase === "error"
+                        text: monitor.keys.length > 0 ? monitor.t("details.old") : monitor.problem
+                    }
+
                     Kirigami.SearchField {
                         id: filter
 

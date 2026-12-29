@@ -330,6 +330,7 @@ unreadable_now = "The settings cannot be read any more: {0}. ups-gui goes on wit
 [details]
 database = "Model in the NUT database: {0}"
 estimated = "≈ not reported by the UPS: from the NUT database, or computed"
+old = "The UPS does not answer: these are the last values it gave."
 
 [about]
 description = "Monitors a UPS managed by Network UPS Tools: an icon in the system tray, notifications, and this window."

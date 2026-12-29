@@ -329,6 +329,7 @@ unreadable_now = "Le impostazioni non si leggono più: {0}. ups-gui continua con
 [details]
 database = "Modello nel database di NUT: {0}"
 estimated = "≈ non riportato dall'UPS: dal database di NUT, o calcolato"
+old = "L'UPS non risponde: questi sono gli ultimi valori che ha dato."
 
 [about]
 description = "Controlla un UPS gestito da Network UPS Tools: un'icona nell'area di notifica, le notifiche e questa finestra."

@@ -329,6 +329,7 @@ unreadable_now = "Les paramètres ne sont plus lisibles : {0}. ups-gui continue
 [details]
 database = "Modèle dans la base de données de NUT : {0}"
 estimated = "≈ non fourni par l'onduleur : tiré de la base de données de NUT, ou calculé"
+old = "L'onduleur ne répond pas : voici les dernières valeurs qu'il a données."
 
 [about]
 description = "Surveille un onduleur géré par Network UPS Tools : une icône dans la zone de notification, des notifications, et cette fenêtre."

@@ -128,6 +128,8 @@ pub struct Ui {
     variables: gtk::ListBox,
     /// The rows of that list.
     variable_rows: RefCell<Vec<adw::ActionRow>>,
+    /// Over that list, that the UPS answers no more and the values are old.
+    old: adw::Banner,
     /// The model the models table knows the UPS as.
     database: gtk::Label,
     /// What ≈ means, shown when a value has it.
@@ -755,6 +757,7 @@ impl Ui {
                 .css_classes(["boxed-list"])
                 .build(),
             variable_rows: RefCell::default(),
+            old: adw::Banner::builder().use_markup(false).build(),
             database: small_print(),
             estimated: small_print(),
             history: gtk::Stack::new(),
@@ -941,9 +944,14 @@ impl Ui {
         content.append(&self.variables);
         self.estimated.set_label(t("details.estimated"));
         self.variables.set_margin_top(6);
+        // Nothing to list, and nothing to say of it, before the first reading.
+        self.estimated.set_visible(false);
+        self.database.set_visible(false);
+        self.variables.set_visible(false);
 
         let page = adw::ToolbarView::new();
         page.add_top_bar(&adw::HeaderBar::new());
+        page.add_top_bar(&self.old);
         page.add_top_bar(&search_bar);
         page.set_content(Some(&scrolled(&content)));
         adw::NavigationPage::builder()
@@ -1235,6 +1243,10 @@ impl Ui {
         self.health.set_label(&view.health);
         self.warning.set_title(&view.warning);
         self.warning.set_revealed(view.error.is_none() && !view.warning.is_empty());
+        // The details keep the last values: nothing else there would say that they are old.
+        let any = !self.variable_rows.borrow().is_empty();
+        self.old.set_title(if any { t("details.old") } else { &view.guide.title });
+        self.old.set_revealed(view.error.is_some());
         if let Some(error) = &view.error {
             // The title of a status page is plain text: nothing in it is markup.
             self.failure.set_title(&view.guide.title);
@@ -1318,6 +1330,7 @@ impl Ui {
     /// The list of every variable, kept the same way: a row per variable, made again only when
     /// the variables there are change, so that the list keeps its place while it is read.
     fn show_variables(&self, vars: &[(String, String)]) {
+        self.variables.set_visible(!vars.is_empty());
         let mut shown = self.variable_rows.borrow_mut();
         let same = shown.len() == vars.len() && shown.iter().zip(vars).all(|(row, (key, _))| row.title() == *key);
         if !same {
