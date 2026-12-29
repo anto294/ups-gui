@@ -5,7 +5,9 @@
 //! NUT is set up by `ups-gui --setup-nut` (tray/src/setup.rs), which the system starts as root
 //! once its own window has had the password.
 
+use std::fs;
 use std::io::{BufRead, BufReader, Read};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::config::{Config, ShutdownWhen, LOCAL_HOST, SHUTDOWN_CHARGES};
@@ -44,9 +46,16 @@ pub const BEFORE_REPAIR: &str = "/var/lib/ups-gui/nut-before-repair";
 /// The files of NUT the guided setup writes, which a repair puts back.
 pub const NUT_FILES: [&str; 5] = ["ups.conf", "nut.conf", "upsd.conf", "upsd.users", "upsmon.conf"];
 
-/// The service the guided setup writes so that the driver of the UPS and upsmon do not go through a
-/// sleep of the computer: the one loses the UPS, the other takes its battery for empty.
-pub const SLEEP_UNIT: &str = "/etc/systemd/system/ups-gui-nut-sleep.service";
+/// The service that has the driver of the UPS and upsmon not go through a sleep of the computer, where
+/// the packages of ups-gui put it: the one loses the UPS, the other takes its battery for empty.
+pub const SLEEP_PACKAGED: &str = "/usr/lib/systemd/system/ups-gui-nut-sleep.service";
+
+/// Where the guided setup writes it when no package has brought it. systemd goes by the one here when
+/// there are both.
+pub const SLEEP_WRITTEN: &str = "/etc/systemd/system/ups-gui-nut-sleep.service";
+
+/// The link systemd has while that service is on.
+const SLEEP_LINK: &str = "/etc/systemd/system/sleep.target.wants/ups-gui-nut-sleep.service";
 
 /// The program that asks for the password, and runs another as root.
 const ASKS_PASSWORD: &str = "pkexec";
@@ -313,7 +322,20 @@ pub fn run(plan: &Plan, step: impl FnMut(&str)) -> Outcome {
 
 /// Whether a repair can put NUT back: the guided setup has seen it work here, and kept its files.
 pub fn can_repair() -> bool {
-    std::path::Path::new(GOOD_COPY).is_dir()
+    Path::new(GOOD_COPY).is_dir()
+}
+
+/// The file of the service that has NUT sleep with the computer, the one systemd goes by; None where
+/// it is not on.
+pub fn sleep_service() -> Option<&'static str> {
+    sleep_service_in(Path::new("/"))
+}
+
+/// The same, in a system whose root is that folder.
+fn sleep_service_in(root: &Path) -> Option<&'static str> {
+    let at = |path: &str| root.join(path.trim_start_matches('/'));
+    fs::symlink_metadata(at(SLEEP_LINK)).ok()?;
+    [SLEEP_WRITTEN, SLEEP_PACKAGED].into_iter().find(|path| at(path).exists())
 }
 
 /// What a repair is going to do, in plain words, to be read before the password is given.
@@ -576,6 +598,29 @@ mod tests {
             device: Device::of("0665:5161").unwrap(),
             when: charge.map_or(When::Never, When::Charge),
         }
+    }
+
+    #[test]
+    fn nut_sleeps_with_the_computer_where_the_service_is_on() {
+        let root = std::env::temp_dir().join(format!("ups-gui-sleep-test-{}", std::process::id()));
+        let at = |path: &str| root.join(path.trim_start_matches('/'));
+        for path in [SLEEP_PACKAGED, SLEEP_LINK] {
+            fs::create_dir_all(at(path).parent().unwrap()).unwrap();
+        }
+        // The packages bring it turned off.
+        fs::write(at(SLEEP_PACKAGED), "").unwrap();
+        assert_eq!(sleep_service_in(&root), None);
+        // The link counts by its name, wherever it leads: systemd goes by that too.
+        std::os::unix::fs::symlink("/nowhere", at(SLEEP_LINK)).unwrap();
+        assert_eq!(sleep_service_in(&root), Some(SLEEP_PACKAGED));
+        // One in /etc comes first.
+        fs::write(at(SLEEP_WRITTEN), "").unwrap();
+        assert_eq!(sleep_service_in(&root), Some(SLEEP_WRITTEN));
+        // Of a package that is gone only the link is left.
+        fs::remove_file(at(SLEEP_WRITTEN)).unwrap();
+        fs::remove_file(at(SLEEP_PACKAGED)).unwrap();
+        assert_eq!(sleep_service_in(&root), None);
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

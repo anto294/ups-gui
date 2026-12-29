@@ -2,8 +2,6 @@
 //! start with no NUT yet, a server that does not listen, a UPS upsd does not know, a driver that
 //! lost its UPS: each has its own.
 
-use std::path::Path;
-
 use crate::config::{self, Config};
 use crate::i18n::{t, tf};
 use crate::nut::{self, Cause, Failure};
@@ -66,7 +64,7 @@ impl Local {
             running: nut::upsd_running(),
             conf: nut::conf_dir(),
             left: Left {
-                sleeps: Path::new(setup::SLEEP_UNIT).exists(),
+                sleeps: setup::sleep_service().is_some(),
                 repairable: setup::can_repair(),
             },
         }

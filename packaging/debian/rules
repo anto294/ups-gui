@@ -28,6 +28,11 @@ endif
 
 override_dh_auto_install:
 
+# The guided setup turns the service for the sleep on, not the package. Nor does the package start it:
+# it would stop NUT, and it is there for a sleep of the computer alone.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start
+
 # The release profile strips the programs: there are no symbols to keep apart.
 override_dh_strip:
 	dh_strip --no-automatic-dbgsym

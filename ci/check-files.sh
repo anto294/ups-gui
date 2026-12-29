@@ -12,13 +12,15 @@ apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
 shellcheck ci/*.sh scripts/*.sh
 # Its values are put in by ups-gui.
 shellcheck -e SC2154 core/src/upsmon-setup.sh
+# What the Debian package runs when it is installed.
+shellcheck packaging/debian/ups-gui.postinst
 python3 - scripts/*.py <<'PY'
 import ast, sys
 for path in sys.argv[1:]:
     ast.parse(open(path, encoding="utf-8").read(), path)
 PY
 # The service that has NUT sleep with the computer.
-systemd-analyze verify tray/src/ups-gui-nut-sleep.service
+systemd-analyze verify --man=no packaging/linux/ups-gui-nut-sleep.service
 # What Plasma reads of its panel.
 python3 -m json.tool plasma/metadata.json >/dev/null
 
