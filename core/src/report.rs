@@ -15,7 +15,7 @@ use std::{env, fs, io};
 
 use crate::config::{self, Config};
 use crate::nut::{self, Reading};
-use crate::{history, i18n, launch, samples, usb, HOMEPAGE, VERSION};
+use crate::{history, i18n, launch, samples, setup, usb, HOMEPAGE, VERSION};
 
 /// The option of the command line that writes the report on the terminal.
 pub const OPTION: &str = "--report";
@@ -61,6 +61,9 @@ const PATIENCE: &str = "10";
 
 /// The services of NUT, in the words of systemd.
 const UNITS: &str = "nut*";
+
+/// The service of the guided setup that has NUT sleep with the computer.
+const SLEEP_UNIT: &str = "ups-gui-nut-sleep*";
 
 // ---------------------------
 //   text
@@ -179,11 +182,14 @@ fn settings(unread: Option<&str>) -> String {
 /// What there is of NUT, and whether it runs.
 fn nut_here() -> String {
     format!(
-        "upsd installed: {}\nupsd running: {}\nupsmon running: {}\nsettings in: {}\n{}",
+        "upsd installed: {}\nupsd running: {}\nupsmon running: {}\nsettings in: {}\nsleeps with the computer: {}\n\
+         files that worked kept for a repair: {}\n{}",
         nut::upsd_installed(),
         nut::upsd_running(),
         nut::upsmon_running(),
         nut::conf_dir(),
+        Path::new(setup::SLEEP_UNIT).exists(),
+        setup::can_repair(),
         output(
             "systemctl",
             &["list-units", "--all", "--plain", "--no-legend", "--no-pager", UNITS]
@@ -241,7 +247,7 @@ fn messages(which: &[&str]) -> Result<String, String> {
 /// Those of NUT, which the system may keep from a user who is no administrator: then how to have
 /// them.
 fn messages_of_nut() -> String {
-    messages(&["--unit", UNITS])
+    messages(&["--unit", UNITS, "--unit", SLEEP_UNIT])
         .ok()
         .filter(|told| !told.is_empty())
         .unwrap_or_else(|| {

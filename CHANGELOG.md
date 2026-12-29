@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- The report for a problem says whether NUT sleeps with the computer and whether there is a copy for "Repair NUT", with the messages of the service that has it sleep.
+
 ### Fixed
 
 - A computer put to sleep in a blackout, with `upsmon` set up by ups-gui, could shut down as it woke up, with NUT 2.8.1, that of Debian 13 and of Ubuntu 24.04. `upsmon` now sleeps with the computer, as the driver of the UPS does. Who has the service for the suspend already gets the new one from "Repair NUT", or from the guided setup.
