@@ -35,6 +35,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Security
 
+- The report for a problem leaves out the name of the NUT server also where the settings cannot be read: it gave their file as it was.
 - The window of KDE shows what the server sends as it is. It read a tag in the name of the UPS or in one of its values as markup: a server made to, or one taken over, could have it fetch a picture from an address of its choice, and so tell it that the window was open. The tooltip of the icon has no tag in it either.
 - The library ups-gui talks to the desktop with (zbus) is the one without a flaw that let a program of the same bus cut the icon off it with one odd message (RUSTSEC-2026-0724). To build ups-gui takes Rust 1.87 now.
 
