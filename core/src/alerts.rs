@@ -122,7 +122,11 @@ impl Alerts {
         };
         match result {
             Ok(d) => {
-                let level = d.level();
+                let level = match d.level() {
+                    // The UPS runs on its battery on purpose: what was said of the power still stands.
+                    Level::Testing => self.last_level,
+                    level => level,
+                };
                 let was_on_battery = matches!(self.last_level, Level::OnBattery | Level::LowBattery);
                 let back = || alert(t("notify.back").to_string(), false);
                 let out = if level == self.last_level {
@@ -259,6 +263,20 @@ mod tests {
             .text
             .contains("Communication with the UPS restored"));
         assert!(n.observe(&data("OL"), 5).is_none());
+    }
+
+    #[test]
+    fn a_calibration_is_no_loss_of_power() {
+        let mut n = Alerts::new();
+        // As the first thing seen, and between two readings on line.
+        for status in ["OB CAL DISCHRG", "OL", "OB CAL DISCHRG", "OB CAL LB", "OL CHRG"] {
+            assert_eq!(n.observe(&data(status), 5), None, "{status}");
+        }
+        // The power goes in the middle of one: that is told, and so is its end.
+        assert!(n.observe(&data("OB CAL"), 5).is_none());
+        assert!(n.observe(&data("OB DISCHRG"), 5).unwrap().text.contains("Mains power lost"));
+        assert!(n.observe(&data("OB CAL"), 5).is_none());
+        assert!(n.observe(&data("OL"), 5).unwrap().text.contains("Mains power restored"));
     }
 
     #[test]

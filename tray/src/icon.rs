@@ -11,7 +11,7 @@ use crate::nut::Level;
 pub fn level_rgb(level: Level) -> [u8; 3] {
     match level {
         Level::Online => [0x2e, 0xcc, 0x71],
-        Level::OnBattery | Level::Unprotected => [0xf3, 0x9c, 0x12],
+        Level::OnBattery | Level::Testing | Level::Unprotected => [0xf3, 0x9c, 0x12],
         Level::LowBattery => [0xe7, 0x4c, 0x3c],
         Level::Unknown => [0x9e, 0x9e, 0x9e],
     }

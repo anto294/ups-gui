@@ -407,6 +407,15 @@ mod tests {
     }
 
     #[test]
+    fn a_calibration_is_no_blackout() {
+        let mut r = recorder();
+        for (status, now) in [("OL", 0), ("OB CAL DISCHRG", 10), ("OB CAL LB", 600), ("OL CHRG", 700)] {
+            assert!(!r.note(&data(status, "50"), now), "{status}");
+        }
+        assert_eq!(r.blackouts, []);
+    }
+
+    #[test]
     fn a_blackout_keeps_what_tells_of_the_battery() {
         let reading = |load: &str, volts: &str| {
             let mut reading = data("OB", "90").unwrap();

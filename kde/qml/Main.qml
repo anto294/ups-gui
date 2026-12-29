@@ -49,6 +49,7 @@ Kirigami.ApplicationWindow {
         case "online":
             return Kirigami.Theme.positiveTextColor;
         case "battery":
+        case "testing":
         case "unprotected":
             return Kirigami.Theme.neutralTextColor;
         case "low":

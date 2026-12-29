@@ -362,6 +362,7 @@ fn level_name(level: Level) -> &'static str {
         Level::Online => "online",
         Level::OnBattery => "battery",
         Level::LowBattery => "low",
+        Level::Testing => "testing",
         Level::Unprotected => "unprotected",
         Level::Unknown => "unknown",
     }

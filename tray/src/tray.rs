@@ -168,7 +168,7 @@ impl UpsTray {
         // protect or cannot be reached, a shutdown on its way.
         let urgent = self.counting
             || match &self.state {
-                Some(Ok(d)) => d.level() != Level::Online,
+                Some(Ok(d)) => !matches!(d.level(), Level::Online | Level::Testing),
                 Some(Err(_)) => true,
                 None => false,
             };
