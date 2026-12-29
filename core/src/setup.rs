@@ -44,8 +44,8 @@ pub const BEFORE_REPAIR: &str = "/var/lib/ups-gui/nut-before-repair";
 /// The files of NUT the guided setup writes, which a repair puts back.
 pub const NUT_FILES: [&str; 5] = ["ups.conf", "nut.conf", "upsd.conf", "upsd.users", "upsmon.conf"];
 
-/// The service the guided setup writes so that the driver of the UPS lets go of it while the
-/// computer sleeps, and finds it again when it wakes up: many lose it otherwise.
+/// The service the guided setup writes so that the driver of the UPS and upsmon do not go through a
+/// sleep of the computer: the one loses the UPS, the other takes its battery for empty.
 pub const SLEEP_UNIT: &str = "/etc/systemd/system/ups-gui-nut-sleep.service";
 
 /// The program that asks for the password, and runs another as root.

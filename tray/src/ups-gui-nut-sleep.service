@@ -1,0 +1,25 @@
+# Written by ups-gui --setup-nut and --repair-nut.
+#
+# NUT does not go well through a sleep of the computer. The driver loses the UPS, and from there on
+# only says that its data are stale. upsmon, where the sleep began on battery, has no word of the
+# UPS when the computer wakes up, takes the battery for empty and shuts the computer down. What runs
+# of the two is stopped before the sleep and started again after it, and nothing else is.
+[Unit]
+Description=Stop the driver of the UPS and upsmon while the computer sleeps
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=ups-gui-nut-sleep
+WorkingDirectory=/run/ups-gui-nut-sleep
+ExecStart=-sh -c 'systemctl list-units --plain --no-legend --state=active,activating nut-monitor.service nut-driver.service nut-driver.target "nut-driver@*.service" | cut -d" " -f1 >ran'
+# upsmon is waited for: it takes an instant. A driver is not: some take seconds to end, and the
+# computer would go to sleep that much later. It ends when the computer wakes up, if not before.
+ExecStart=-sh -c 'if grep -qx nut-monitor.service ran; then timeout 5 systemctl stop nut-monitor.service; fi'
+ExecStart=-sh -c 'if [ -s ran ]; then systemctl --no-block stop $$(cat ran); fi'
+ExecStop=-sh -c 'if [ -s ran ]; then systemctl --no-block start $$(cat ran); fi'
+
+[Install]
+WantedBy=sleep.target

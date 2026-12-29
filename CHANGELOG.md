@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- A computer put to sleep in a blackout, with `upsmon` set up by ups-gui, could shut down as it woke up, with NUT 2.8.1, that of Debian 13 and of Ubuntu 24.04. `upsmon` now sleeps with the computer, as the driver of the UPS does. Who has the service for the suspend already gets the new one from "Repair NUT", or from the guided setup.
+- The computer goes to sleep at once again. Since 0.4.0 it waited for the driver of the UPS to end, which takes some of them six seconds.
 - "Repair NUT" turned the shutdown back on for who had told the guided setup to leave the computer on. It turns on only one that was asked for.
 
 ### Security

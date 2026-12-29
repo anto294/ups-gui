@@ -78,7 +78,9 @@ A copy of each file it changes is kept beside it, named
 .IR *.before\-ups\-gui .
 Once the UPS answers, the service
 .I /etc/systemd/system/ups\-gui\-nut\-sleep.service
-stops its driver before the computer sleeps and starts it again when it wakes up.
+stops its driver and
+.BR upsmon (8)
+before the computer sleeps, and starts again when it wakes up those that ran.
 The guided setup of the window runs it, once the system has asked for the password. By hand:
 .B "sudo ups\-gui \-\-setup\-nut 0665:5161 charge=30"
 .IP
