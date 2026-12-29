@@ -15,6 +15,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A setting switched in the panel of Plasma, or by a command, with the window open, and then switched back in the settings of the window, was not saved. The guided setup too keeps what was switched there meanwhile.
 - After a suspend the communication with the UPS is not said to be lost, and then back, while its driver starts again.
 - A switch of the panel of Plasma goes back where it was when the setting cannot be saved.
+- A charge the driver gives as "nan" is one it does not know, and no more "0 %".
 - On GNOME the page of the graphs, with no readings yet, has an icon that is there.
 - `ups-gui --status` fails when the icon does not run, also where the icon was killed: it went on printing its last state.
 - The guided setup works also for who gives new files stricter rights than usual (a umask of 077): NUT could not read those written for it.

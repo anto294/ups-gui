@@ -135,9 +135,10 @@ impl UpsData {
         self.vars.get(key).map(String::as_str)
     }
 
-    /// A variable as a number; None when it is missing or not one.
+    /// A variable as a number; None when it is missing or not one: "nan" and "inf", which read as
+    /// numbers too, are none a UPS can mean.
     pub fn number(&self, key: &str) -> Option<f64> {
-        self.get(key)?.trim().parse().ok()
+        self.get(key)?.trim().parse().ok().filter(|number: &f64| number.is_finite())
     }
 
     /// Whether ups.status has a flag ("OL", "OB"…).
@@ -669,6 +670,15 @@ mod tests {
         assert_eq!(reading.available, ["one"]);
         assert_eq!(reading.data.get("ups.status"), Some("OB LB"));
         assert_eq!(asked, b"LIST UPS\nLIST VAR one\nLOGOUT\n");
+    }
+
+    #[test]
+    fn a_value_that_is_no_number_is_not_given() {
+        let mut data = UpsData::default();
+        for (text, charge) in [("nan", None), ("-inf", None), ("", None), ("n/a", None), (" 87.4 ", Some(87))] {
+            data.vars.insert("battery.charge".into(), text.into());
+            assert_eq!(data.charge_percent(), charge, "{text}");
+        }
     }
 
     #[test]
