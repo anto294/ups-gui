@@ -76,8 +76,14 @@ pub fn text() -> String {
     };
     let reading = nut::fetch(&cfg.host, cfg.port, &cfg.ups);
     let mut private = Private::of_this_computer();
-    if !cfg.is_local() {
-        private.hide(&cfg.host, "[server]");
+    // Settings that do not read are in the report as they are: the server is looked for in them.
+    let host = unread.as_ref().and_then(|_| host_in(&settings(None)));
+    let named = Config {
+        host: host.unwrap_or_else(|| cfg.host.clone()),
+        ..Config::default()
+    };
+    if !named.is_local() {
+        private.hide(&named.host, "[server]");
     }
     if let Ok(reading) = &reading {
         private.hide_values(&reading.data.vars);
@@ -177,6 +183,16 @@ fn settings(unread: Option<&str>) -> String {
         Some(error) => format!("cannot be read: {error}\n{text}"),
         None => text,
     }
+}
+
+/// The server a text of the settings names, whatever is wrong with the rest of it.
+fn host_in(settings: &str) -> Option<String> {
+    let (_, value) = settings
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .find(|(name, _)| name.trim() == "host")?;
+    let value = value.split('#').next().unwrap_or_default();
+    Some(value.trim().trim_matches(['"', '\'']).trim().to_string())
 }
 
 /// What there is of NUT, and whether it runs.
@@ -445,6 +461,16 @@ mod tests {
             private.out_of("ada@lab: /home/ada/.config of ada, label of adapter on localhost"),
             "[user]@[computer]: ~/.config of [user], label of adapter on localhost"
         );
+    }
+
+    #[test]
+    fn the_server_is_found_in_settings_that_do_not_read() {
+        let of = |text: &str| host_in(text);
+        assert_eq!(of("port = \nhost = \"nas.lan\" # mine\n"), Some("nas.lan".to_string()));
+        assert_eq!(of("host='nas'\nport = x"), Some("nas".to_string()));
+        assert_eq!(of("host = nas"), Some("nas".to_string()));
+        assert_eq!(of("# host = \"nas\"\nport = x"), None);
+        assert_eq!(of("none saved: the defaults"), None);
     }
 
     #[test]
