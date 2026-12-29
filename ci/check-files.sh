@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Checks what the compiler does not see, in a Debian 13 container: the scripts, the desktop entry,
-# the AppStream data, the icon, the polkit action, the panel of Plasma and the manual pages.
+# the AppStream data, the icon, the polkit action, the service for the sleep, the panel of Plasma and
+# the manual pages.
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
 apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-  shellcheck python3 desktop-file-utils appstream libxml2-utils mandoc
+  shellcheck python3 desktop-file-utils appstream libxml2-utils mandoc systemd
 
 shellcheck ci/*.sh scripts/*.sh
 # Its values are put in by ups-gui.
@@ -16,6 +17,8 @@ import ast, sys
 for path in sys.argv[1:]:
     ast.parse(open(path, encoding="utf-8").read(), path)
 PY
+# The service that has NUT sleep with the computer.
+systemd-analyze verify tray/src/ups-gui-nut-sleep.service
 # What Plasma reads of its panel.
 python3 -m json.tool plasma/metadata.json >/dev/null
 
