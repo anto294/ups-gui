@@ -12,7 +12,34 @@ shift
 case "$1" in
   *.deb)
     export DEBIAN_FRONTEND=noninteractive
+    # The packages of the build as a repository too, for apt to choose among them.
+    repository=$(mktemp -d)
+    chmod 755 "$repository"
+    for deb in "${1%/*}"/*.deb; do
+      dpkg-deb --field "$deb"
+      printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' \
+        "${deb##*/}" "$(stat -c %s "$deb")" "$(sha256sum "$deb" | cut -d ' ' -f 1)"
+    done > "$repository/Packages"
+    echo "deb [trusted=yes] file:$repository ./" > /etc/apt/sources.list.d/ups-gui.list
     apt-get update
+    # As a computer is: on a system that is behind with its updates, apt may leave out a package that
+    # is only recommended.
+    apt-get dist-upgrade -y
+    # By its name alone ups-gui comes with the window of GNOME, the desktop of Debian and Ubuntu, and a
+    # window that is asked for comes without the other.
+    brings() { # <packages of ups-gui to come> <package asked for>...
+      local wanted="$1" come
+      shift
+      come=$(apt-get install -s "$@" | sed -n 's/^Inst \(ups-gui[^ ]*\) .*/\1/p' | sort | xargs)
+      [ "$come" = "$wanted" ] || { echo "apt install $* brings: $come, not: $wanted" >&2; exit 1; }
+    }
+    case "$window" in
+      gnome)
+        brings "ups-gui ups-gui-gnome" ups-gui
+        brings "ups-gui ups-gui-gnome" ups-gui-gnome ;;
+      kde) brings "ups-gui ups-gui-kde ups-gui-plasma" ups-gui-kde ups-gui-plasma ;;
+    esac
+    rm /etc/apt/sources.list.d/ups-gui.list
     apt-get install -y --no-install-recommends "${@/#/./}"
     list=(dpkg -L) again=(dpkg -i) ;;
   *.pkg.tar.zst)

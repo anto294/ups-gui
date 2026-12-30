@@ -28,7 +28,7 @@ Depends:
  ${shlibs:Depends},
  hicolor-icon-theme,
 Recommends:
- ups-gui-kde | ups-gui-gnome,
+ ups-gui-gnome | ups-gui-kde,
  pkexec,
 Suggests:
  nut-server,
