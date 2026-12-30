@@ -222,7 +222,7 @@ configure = "Configurar o UPS Monitor…"
 load = "Consumo"
 notify = "Notificações"
 save_power = "Economia de energia nas quedas"
-no_window = "A janela não está instalada: instale ups-gui-kde ou ups-gui-gnome."
+no_window = "A janela não está instalada: instale {0} ou {1}."
 window_failed = "A janela não iniciou: {0}"
 
 [saver]

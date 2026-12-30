@@ -340,8 +340,7 @@ fn menu_label(text: &str) -> String {
 /// window is open already the new process ends by itself. With no window installed, says so.
 pub fn open_window(page: &str) {
     let Some(mut command) = launch::window_command(page) else {
-        eprintln!("ups-gui: {}", t("tray.no_window"));
-        notify::message(t("tray.no_window"));
+        tell_no_window();
         return;
     };
     match command.spawn() {
@@ -352,6 +351,23 @@ pub fn open_window(page: &str) {
         }
         Err(e) => eprintln!("ups-gui: {}", tf("tray.window_failed", &[&e])),
     }
+}
+
+// ---------------------------
+//   tell_no_window
+// ---------------------------
+/// Says that no window is installed, and which package has one. In a notification too: who opened
+/// ups-gui from the applications of the desktop sees no terminal.
+pub fn tell_no_window() {
+    let text = no_window(&launch::desktop());
+    eprintln!("ups-gui: {text}");
+    notify::message(&text);
+}
+
+/// What is said on a desktop with no window installed: the package made for that desktop comes first.
+fn no_window(desktop: &str) -> String {
+    let [own, other] = launch::windows_for(desktop);
+    tf("tray.no_window", &[&own, &other])
 }
 
 // ---------------------------
@@ -618,5 +634,17 @@ mod tests {
         );
         assert_eq!(untagged("<img src=\"x\"> R&D"), "‹img src=\"x\"› R&D");
         assert_eq!(menu_label("my_ups"), "my__ups");
+    }
+
+    #[test]
+    fn with_no_window_the_package_made_for_the_desktop_is_named_first() {
+        for (desktop, own, other) in [
+            ("ubuntu:GNOME", "ups-gui-gnome", "ups-gui-kde"),
+            ("KDE", "ups-gui-kde", "ups-gui-gnome"),
+        ] {
+            let text = no_window(desktop);
+            let at = |name: &str| text.find(name).unwrap();
+            assert!(at(own) < at(other), "{desktop}: {text}");
+        }
     }
 }

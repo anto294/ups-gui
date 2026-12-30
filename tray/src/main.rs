@@ -134,7 +134,7 @@ fn upsmon_setup() -> ExitCode {
 /// Runs the window of this desktop, on the page asked for, until it is closed.
 fn run_window(page: &str) -> ExitCode {
     let Some(mut command) = launch::window_command(page) else {
-        eprintln!("ups-gui: {}", t("tray.no_window"));
+        tray::tell_no_window();
         return ExitCode::FAILURE;
     };
     match command.status() {
