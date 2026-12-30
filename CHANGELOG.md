@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- ups-gui can be installed from a package repository, which keeps it up to date with the rest of the system, on Debian 13, Ubuntu 24.04 and 26.04, and Arch Linux: [how](https://github.com/anto294/ups-gui#install). Who installed it from the files of a release can add the repository at any time, and has the next version from there.
+
 ### Fixed
 
 - `apt install ups-gui` brought the window of KDE Plasma to every desktop. It now brings that of GNOME, the desktop of Debian and Ubuntu; for KDE Plasma ask for `ups-gui-kde` and `ups-gui-plasma`, which come without it.
