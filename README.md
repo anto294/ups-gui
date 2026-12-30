@@ -13,6 +13,8 @@ A monitor for a UPS managed by [Network UPS Tools](https://networkupstools.org) 
 
 ups-gui never commands the UPS. Shutting the computer down when the battery runs out is the work of NUT's own `upsmon`; where that is not set up, ups-gui can do it, at a limit you choose or on NUT's order: see [Shutdown in a blackout](#shutdown-in-a-blackout).
 
+To install it on Debian, Ubuntu or Arch Linux, see [Install](#install). At the first start a [guided setup](#guided-setup) finds a UPS plugged in by USB and sets NUT up for it.
+
 <p align="center">
   <img src="img/screenshots/plasma-panel.png" width="44%" alt="The panel in the system tray of KDE Plasma: everything is fine, the battery is at 96 % and would last 25 minutes, the power the devices use, and switches for the power saver in a blackout and for the notifications">
   <img src="img/screenshots/kde-overview.png" width="48%" alt="The overview on KDE Plasma, in the advanced interface: the UPS is on line and charging, at 96 %, with its load, runtime and voltages, and shuts the computer down at 30 % of charge">
@@ -60,6 +62,39 @@ Early: the first releases are out. It is developed and tried on KDE Plasma (Wayl
 - **Keyboard and screen readers.** Every page works without a pointer, and a screen reader such as Orca tells each value with its name, and each step of the guided setup as it comes.
 - **English, Italian, German, French, Spanish and Brazilian Portuguese**, by the language of the session.
 
+## Install
+
+ups-gui is in the package repository of [DRSProjects](https://packages.drsprojects.app), for Debian 13 and Ubuntu 24.04 and 26.04 (amd64 and arm64), and for Arch Linux (x86_64). Installed from there, it is kept up to date with the rest of the system.
+
+1. Add the repository, once: [its page](https://packages.drsprojects.app/#add) has the few lines to paste in a terminal for each system.
+2. Install the window made for your desktop; the tray icon comes with it.
+
+   | Desktop | Debian, Ubuntu | Arch Linux |
+   |---|---|---|
+   | GNOME, the one Ubuntu comes with, and any not named here | `sudo apt install ups-gui-gnome` | `sudo pacman -S ups-gui-gnome` |
+   | KDE Plasma, the one Kubuntu comes with | `sudo apt install ups-gui-kde ups-gui-plasma` | `sudo pacman -S ups-gui-kde ups-gui-plasma` |
+   | LXQt | `sudo apt install ups-gui-kde` | `sudo pacman -S ups-gui-kde` |
+
+3. Open UPS Monitor from the applications. The first time, the [guided setup](#guided-setup) opens by itself.
+
+On Ubuntu 24.04 the window is `ups-gui-gnome` on every desktop: there is no Kirigami for Qt 6 there, which the other needs.
+
+The packages are four, so that no desktop gets the toolkit of another: `ups-gui`, the tray icon and the notifications, the two windows, `ups-gui-kde` and `ups-gui-gnome`, and `ups-gui-plasma`, the panel of KDE Plasma. Plasma loads a panel installed while the session runs at the next start of `ups-gui`: Quit it from the menu of the window and open UPS Monitor again, or log in again.
+
+### Without the repository
+
+The repository is still experimental: a new version gets there within a day, and if it gives you trouble the same packages are files of the [latest release](https://github.com/anto294/ups-gui/releases/latest). Installed from the files, ups-gui is not updated with the system: a new version is to be downloaded and installed by hand. The packages of a system have its name in theirs, such as `ubuntu24.04`; those of Arch Linux end in `.pkg.tar.zst`.
+
+```sh
+# Debian 13 and Ubuntu, with GNOME
+sudo apt install ./ups-gui_*.deb ./ups-gui-gnome_*.deb
+# Debian 13 and Ubuntu 26.04, with KDE Plasma
+sudo apt install ./ups-gui_*.deb ./ups-gui-kde_*.deb ./ups-gui-plasma_*.deb
+# Arch Linux, with GNOME, then with KDE Plasma
+sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-gnome-[0-9]*.pkg.tar.zst
+sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst ups-gui-plasma-[0-9]*.pkg.tar.zst
+```
+
 ## Requirements
 
 - NUT, with the UPS configured, on this computer or on another. The guided setup installs and configures it for a UPS plugged in by USB, on a system with systemd; installing it takes `apt`, `pacman` or `dnf`, and the password is asked by `pkexec`, of polkit. Any other UPS, such as one with a serial cable, is [set up by hand](#a-ups-set-up-by-hand).
@@ -82,24 +117,6 @@ install -Dm644 packaging/linux/io.github.anto294.ups-gui.desktop -t ~/.local/sha
 install -Dm644 packaging/linux/io.github.anto294.ups-gui.svg -t ~/.local/share/icons/hicolor/scalable/apps
 install -Dm644 packaging/linux/io.github.anto294.ups-gui.metainfo.xml -t ~/.local/share/metainfo
 ```
-
-## Packages
-
-Download them from the [latest release](https://github.com/anto294/ups-gui/releases/latest). They are four, so that no desktop gets the toolkit of another: `ups-gui`, the tray icon and the notifications, the two windows, `ups-gui-kde` and `ups-gui-gnome`, and `ups-gui-plasma`, the panel of KDE Plasma. Install the first and the window of your desktop, and on KDE Plasma the panel too:
-
-```sh
-# Debian 13 and Ubuntu, with GNOME
-sudo apt install ./ups-gui_*.deb ./ups-gui-gnome_*.deb
-# Debian 13 and Ubuntu 26.04, with KDE Plasma
-sudo apt install ./ups-gui_*.deb ./ups-gui-kde_*.deb ./ups-gui-plasma_*.deb
-# Arch Linux, with GNOME, then with KDE Plasma
-sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-gnome-[0-9]*.pkg.tar.zst
-sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst ups-gui-plasma-[0-9]*.pkg.tar.zst
-```
-
-Plasma loads a panel installed while the session runs at the next start of `ups-gui`: Quit it from the menu of the window and open UPS Monitor again, or log in again.
-
-A `.deb` is for the system in its name, such as `ubuntu24.04`. Ubuntu 24.04 has no Kirigami for Qt 6, so there the window is that of GNOME, on Kubuntu too.
 
 To build the Arch Linux packages from source, each release also has its `PKGBUILD`, the one for the AUR, in `ups-gui-<version>-aur.tar.gz`. It builds both windows, so it needs the toolkits of both:
 
