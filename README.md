@@ -97,7 +97,7 @@ sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst ups-gui
 
 ## Requirements
 
-- NUT, with the UPS configured, on this computer or on another. The guided setup installs and configures it for a UPS plugged in by USB, on a system with systemd; installing it takes `apt`, `pacman` or `dnf`, and the password is asked by `pkexec`, of polkit. Any other UPS, such as one with a serial cable, is [set up by hand](#a-ups-set-up-by-hand).
+- NUT, with the UPS configured, on this computer or on another. The guided setup installs and configures it for a UPS plugged in by USB, on a system with systemd; installing it takes `apt`, `dnf`, `pacman` or `zypper`, and the password is asked by `pkexec`, of polkit. Any other UPS, such as one with a serial cable, is [set up by hand](#a-ups-set-up-by-hand).
 - To build: Rust 1.87 or later, which Debian 13 has as `cargo-web`. The window of KDE also needs a C++ compiler, the development files of Qt 6 (Base and Declarative) and one of the `lld` or `mold` linkers; on Debian 13: `apt install build-essential lld qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools`. The window of GNOME needs the development files of GTK 4 and libadwaita; on Debian 13: `apt install libgtk-4-dev libadwaita-1-dev`.
 - To run `ups-gui`, the tray icon and the notifications: D-Bus only. To save power in a blackout, `power-profiles-daemon` or `tuned-ppd`; most desktops come with one.
 - To run `ups-gui-kde`: Qt 6 with Qt Quick Controls, KDE's Kirigami and, for the KDE look of the controls, `qqc2-desktop-style`. KDE Plasma 6 has them all. On Debian 13 elsewhere: `apt install qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts`.

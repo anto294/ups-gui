@@ -30,8 +30,13 @@ const NAME: &str = "ups";
 /// What the copy of a file, as it was before the first change, has at the end of its name.
 const BEFORE: &str = ".before-ups-gui";
 
-/// The group of the files of NUT, which may hold passwords: root writes, NUT reads, no one else.
-const GROUP: &str = "nut";
+/// The group of the files of NUT, which may hold passwords: root writes, NUT reads, no one else. On
+/// openSUSE it is the second.
+const GROUPS: [&str; 2] = ["nut", "upsd"];
+
+/// The driver of a UPS that is an example to change: the NUT of openSUSE has one in its files, and has
+/// upsmon watch it.
+const NO_DRIVER: &str = "undefined";
 
 /// How long the UPS is waited for: some drivers take half a minute to know it.
 const ANSWER: Duration = Duration::from_secs(75);
@@ -64,7 +69,7 @@ const WRITTEN_BY_US: &str = "# Written by ups-gui";
 
 /// How each distribution installs NUT: its program, what brings its lists up to date where that
 /// can be done by itself, and what installs.
-const INSTALLERS: [(&str, &[&str], &[&str]); 3] = [
+const INSTALLERS: [(&str, &[&str], &[&str]); 4] = [
     (
         "apt-get",
         &["-o", "DPkg::Lock::Timeout=120", "update"],
@@ -72,7 +77,14 @@ const INSTALLERS: [(&str, &[&str], &[&str]); 3] = [
     ),
     // New lists with old packages are an update by half, which Arch Linux does not support.
     ("pacman", &[], &["-S", "--noconfirm", "--needed", "nut"]),
-    ("dnf", &[], &["install", "-y", "nut"]),
+    // Before dnf, which openSUSE has too, for who wants it.
+    (
+        "zypper",
+        &["--non-interactive", "refresh"],
+        &["--non-interactive", "install", "nut"],
+    ),
+    // upsmon comes with the second, which the first only recommends.
+    ("dnf", &[], &["install", "-y", "nut", "nut-client"]),
 ];
 
 // ---------------------------
@@ -370,6 +382,11 @@ fn install() -> Result<(), String> {
         done = run(update).and_then(|()| run(install));
     }
     let_go();
+    if *name == "zypper" && nut::upsd_installed() {
+        // It ends with a number of its own also where all went well, to say that something is to be
+        // started again.
+        return Ok(());
+    }
     done.map_err(|e| tf("setup.not_installed", &[&e]))
 }
 
@@ -627,7 +644,7 @@ impl Files {
     /// The group of NUT; where there is none by that name, the one of the folder.
     fn group(&self) -> io::Result<u32> {
         let groups = fs::read_to_string("/etc/group").unwrap_or_default();
-        match group_in(&groups, GROUP) {
+        match GROUPS.iter().find_map(|name| group_in(&groups, name)) {
             Some(id) => Ok(id),
             None => Ok(fs::metadata(&self.dir)?.gid()),
         }
@@ -664,7 +681,13 @@ fn group_in(groups: &str, name: &str) -> Option<u32> {
 /// Puts the UPS in the files of NUT; the answer is its name there.
 fn write(files: &mut Files, device: &Device) -> io::Result<String> {
     fs::create_dir_all(&files.dir)?;
-    let ups_conf = files.read("ups.conf")?.unwrap_or_default();
+    let (ups_conf, examples) = without_examples(&files.read("ups.conf")?.unwrap_or_default());
+    if !examples.is_empty() {
+        files.write("ups.conf", &ups_conf)?;
+        if let Some(upsmon_conf) = files.read("upsmon.conf")? {
+            files.write("upsmon.conf", &without_monitors(&upsmon_conf, &examples))?;
+        }
+    }
     let name = if let Some(name) = section_of(&ups_conf, device) {
         name
     } else {
@@ -686,13 +709,49 @@ fn write(files: &mut Files, device: &Device) -> io::Result<String> {
     Ok(name)
 }
 
+/// The name in a line of ups.conf where a section starts.
+fn section_name(line: &str) -> Option<&str> {
+    line.trim().strip_prefix('[')?.split(']').next().map(str::trim)
+}
+
+/// ups.conf without the UPSes that are an example to change, and their names: the driver of one would
+/// be started again and again, for ever.
+fn without_examples(ups_conf: &str) -> (String, Vec<String>) {
+    let is_example = |settings: &[(String, String)]| settings.iter().any(|(key, value)| key == "driver" && value == NO_DRIVER);
+    let examples: Vec<String> = sections(ups_conf)
+        .into_iter()
+        .filter_map(|(name, settings)| is_example(&settings).then_some(name))
+        .collect();
+    let mut inside = false;
+    let kept = ups_conf.split_inclusive('\n').filter(|line| {
+        if let Some(name) = section_name(line) {
+            inside = examples.iter().any(|example| example == name);
+        }
+        // What is said around it stays.
+        !inside || line.trim().is_empty() || line.trim().starts_with('#')
+    });
+    (kept.collect(), examples)
+}
+
+/// upsmon.conf without the lines that have it watch one of those UPSes, of this computer.
+fn without_monitors(upsmon_conf: &str, names: &[String]) -> String {
+    let watches = |line: &str| {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let (Some(&"MONITOR"), Some(ups)) = (words.first(), words.get(1)) else {
+            return false;
+        };
+        let (name, host) = ups.trim_matches('"').split_once('@').unwrap_or((ups, "localhost"));
+        host == "localhost" && names.iter().any(|example| example == name)
+    };
+    upsmon_conf.split_inclusive('\n').filter(|line| !watches(line)).collect()
+}
+
 /// The sections of ups.conf: the name of each, and its settings.
 fn sections(ups_conf: &str) -> Vec<(String, Vec<(String, String)>)> {
     let mut sections: Vec<(String, Vec<(String, String)>)> = Vec::new();
     for line in ups_conf.lines().map(str::trim) {
-        if let Some(name) = line.strip_prefix('[') {
-            let name = name.split(']').next().unwrap_or_default().trim().to_string();
-            sections.push((name, Vec::new()));
+        if let Some(name) = section_name(line) {
+            sections.push((name.to_string(), Vec::new()));
         } else if let (Some((_, settings)), Some((key, value))) = (sections.last_mut(), line.split_once('=')) {
             // A value may be quoted, and may have a comment after it.
             let value = value.trim();
@@ -796,6 +855,22 @@ mod tests {
         // What was written is found again: run twice, the setup adds one UPS.
         let (name, text) = with_ups(there, &device());
         assert_eq!(section_of(&text, &device()), Some(name));
+    }
+
+    #[test]
+    fn a_ups_that_is_only_an_example_is_taken_away() {
+        // As the NUT of openSUSE is installed.
+        let ups_conf = "maxretry = 3\n# An example\n[myups]\n\tdriver = undefined\n\tport = /dev/undefined\n\n# The end\n";
+        let upsmon_conf = "MONITOR myups@localhost 1 upsmaster 0123 master\nMINSUPPLIES 1\n";
+        let (text, examples) = without_examples(ups_conf);
+        assert_eq!(text, "maxretry = 3\n# An example\n\n# The end\n");
+        assert_eq!(examples, ["myups"]);
+        assert_eq!(without_monitors(upsmon_conf, &examples), "MINSUPPLIES 1\n");
+        // One that someone described since, and what upsmon watches elsewhere, are theirs.
+        let described = "[myups]\ndriver = usbhid-ups\nport = auto\n";
+        assert_eq!(without_examples(described), (described.to_string(), vec![]));
+        let elsewhere = "MONITOR myups@nas 1 me secret secondary\nMONITOR office@localhost 1 me secret primary\n";
+        assert_eq!(without_monitors(elsewhere, &examples), elsewhere);
     }
 
     #[test]
@@ -1014,7 +1089,7 @@ mod tests {
 
     #[test]
     fn the_group_of_nut_is_read_by_its_name() {
-        assert_eq!(group_in("root:x:0:\nnut:x:117:\n", GROUP), Some(117));
-        assert_eq!(group_in("root:x:0:\nnutty:x:5:\nnut", GROUP), None);
+        assert_eq!(group_in("root:x:0:\nnut:x:117:\n", GROUPS[0]), Some(117));
+        assert_eq!(group_in("root:x:0:\nnutty:x:5:\nnut", GROUPS[0]), None);
     }
 }
