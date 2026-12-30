@@ -1,3 +1,10 @@
+ups-gui (0.5.3-1) unstable; urgency=medium
+
+  * Asked for by its name alone, it comes with the window of GNOME, not with that of KDE Plasma.
+  * With no window installed, the notice names first the one made for the desktop, and comes each time.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Wed, 30 Dec 2026 20:01:00 +0100
+
 ups-gui (0.5.2-1) unstable; urgency=medium
 
   * The service that has NUT sleep with the computer comes with the package.

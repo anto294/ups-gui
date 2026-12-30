@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-30
+
+Installing ups-gui is easier: a package repository that also brings the next versions, and the window made for the desktop. Who has it already has nothing to do after this update.
+
 ### Added
 
 - ups-gui can be installed from a package repository, which keeps it up to date with the rest of the system, on Debian 13, Ubuntu 24.04 and 26.04, and Arch Linux: [how](https://github.com/anto294/ups-gui#install). Who installed it from the files of a release can add the repository at any time, and has the next version from there.
