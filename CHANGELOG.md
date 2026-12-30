@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- `apt install ups-gui` brought the window of KDE Plasma to every desktop. It now brings that of GNOME, the desktop of Debian and Ubuntu; for KDE Plasma ask for `ups-gui-kde` and `ups-gui-plasma`, which come without it.
+
 ## [0.5.2] - 2026-12-29
 
 There is nothing to press after this update, also for who did not press "Repair NUT" after the one to 0.5.1: the service that has NUT sleep with the computer now comes with the packages.
