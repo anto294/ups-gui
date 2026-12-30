@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::launch;
 use crate::nut::{Level, UpsData};
 
 /// Where the icons are looked for when the environment does not say.
@@ -30,7 +31,7 @@ pub enum Icons {
 impl Icons {
     /// The icons of the desktop in use; None for one that is not known to have them.
     pub fn of_desktop() -> Option<Self> {
-        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        let desktop = launch::desktop();
         let dirs = std::env::var("XDG_DATA_DIRS").ok().filter(|dirs| !dirs.is_empty());
         let dirs: Vec<PathBuf> = std::env::split_paths(dirs.as_deref().unwrap_or(DATA_DIRS)).collect();
         Self::among(&desktop, |file| dirs.iter().any(|dir| dir.join("icons").join(file).exists()))

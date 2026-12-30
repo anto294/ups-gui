@@ -222,7 +222,7 @@ configure = "UPS Monitor einrichten …"
 load = "Verbrauch"
 notify = "Benachrichtigungen"
 save_power = "Energiesparen bei Stromausfall"
-no_window = "Das Fenster ist nicht installiert: Installieren Sie ups-gui-kde oder ups-gui-gnome."
+no_window = "Das Fenster ist nicht installiert: Installieren Sie {0} oder {1}."
 window_failed = "Das Fenster ist nicht gestartet: {0}"
 
 [saver]

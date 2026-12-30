@@ -59,7 +59,7 @@ impl Applet {
     /// The applet, on Plasma when it is installed; None elsewhere, and where the session has no
     /// folder of its own or no bus: the icon stands in for it there.
     pub fn start() -> Option<Self> {
-        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        let desktop = launch::desktop();
         if !is_plasma(&desktop) || !installed(&data_dirs()) {
             return None;
         }

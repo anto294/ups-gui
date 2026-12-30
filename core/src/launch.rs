@@ -63,8 +63,9 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 // ---------------------------
 //   windows_for
 // ---------------------------
-/// The window programs in the order to try them on a desktop: its own toolkit first.
-fn windows_for(desktop: &str) -> [&'static str; 2] {
+/// The window programs in the order to try them on a desktop: its own toolkit first. The package that
+/// has one has the same name.
+pub fn windows_for(desktop: &str) -> [&'static str; 2] {
     let qt = desktop
         .split(':')
         .any(|name| QT_DESKTOPS.iter().any(|qt| name.eq_ignore_ascii_case(qt)));
@@ -73,6 +74,14 @@ fn windows_for(desktop: &str) -> [&'static str; 2] {
     } else {
         [GNOME_WINDOW, KDE_WINDOW]
     }
+}
+
+// ---------------------------
+//   desktop
+// ---------------------------
+/// The desktop of this session, as XDG_CURRENT_DESKTOP names it; empty when nothing says it.
+pub fn desktop() -> String {
+    std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()
 }
 
 // ---------------------------
@@ -106,9 +115,8 @@ pub fn tray_program() -> Option<PathBuf> {
 /// The command that opens the window of this desktop on a page (empty for the overview); None
 /// when no window is installed.
 pub fn window_command(page: &str) -> Option<Command> {
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let dirs = program_dirs();
-    let program = windows_for(&desktop).iter().find_map(|name| find(name, &dirs))?;
+    let program = windows_for(&desktop()).iter().find_map(|name| find(name, &dirs))?;
     let mut command = Command::new(program);
     if !page.is_empty() {
         command.arg(format!("{PAGE_OPTION}{page}"));

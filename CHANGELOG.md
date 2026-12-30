@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Fixed
 
 - `apt install ups-gui` brought the window of KDE Plasma to every desktop. It now brings that of GNOME, the desktop of Debian and Ubuntu; for KDE Plasma ask for `ups-gui-kde` and `ups-gui-plasma`, which come without it.
+- With no window installed, ups-gui names first the package that has the one made for the desktop in use, and says so in a notification each time it is opened. With the icon there already it said so only on the terminal, which who opens it from the applications does not see.
 
 ## [0.5.2] - 2026-12-29
 
