@@ -134,9 +134,10 @@ jobs:
           path: dist/pictures/*.png
           if-no-files-found: ignore
 
-  # Fedora and openSUSE. In a pull request for x86_64 alone: what an ARM processor changes, the packages
-  # above tell. A new release of either goes in repository.toml of drsprojects first, then here: the
-  # package repository refuses the packages of a system it does not serve.
+  # Fedora and openSUSE. In a pull request for x86_64 alone: run by hand on its branch, this workflow
+  # has them for ARM too, as it does on main. A new release of either goes in repository.toml of
+  # drsprojects first, then here: the package repository refuses the packages of a system it does not
+  # serve.
   rpm:
     name: ${{ matrix.name }} (${{ matrix.arch }})
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
