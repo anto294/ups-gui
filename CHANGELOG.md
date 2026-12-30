@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- The guided setup installs NUT and sets it up on openSUSE too. The files of NUT there come with a UPS that does not exist, as an example: where no one has changed it, it is taken out of them.
+
+### Fixed
+
+- On Fedora the guided setup asks for `nut-client` by its name: `upsmon` is in it, and `nut` only recommends it.
+
 ## [0.5.3] - 2026-12-30
 
 Installing ups-gui is easier: a package repository that also brings the next versions, and the window made for the desktop. Who has it already has nothing to do after this update.
