@@ -7,8 +7,8 @@
 #   scripts/vm-build.sh run     builds, then starts the app in the graphical session of the VM
 #   scripts/vm-build.sh deb     builds the Debian packages of the last commit in a container of the
 #                               VM, tries them in clean ones, and brings them to dist/
-#   scripts/vm-build.sh ubuntu24.04, ubuntu26.04, arch
-#                               the same for the packages of Ubuntu and of Arch Linux
+#   scripts/vm-build.sh ubuntu24.04, ubuntu26.04, arch, fc44, fc45, leap16.0, leap16.1, tumbleweed
+#                               the same for the packages of Ubuntu, Arch Linux, Fedora and openSUSE
 #
 # SSH destination: the UPS_GUI_VM variable (user@ups-gui-vm, for example).
 # More SSH options: the UPS_GUI_SSH_OPTS variable ("-i ~/.ssh/key -o IdentitiesOnly=yes", for example).
@@ -75,7 +75,7 @@ build | run)
             export DBUS_SESSION_BUS_ADDRESS=unix:path=\$XDG_RUNTIME_DIR/bus; $REMOTE_DIR/target/release/ups-gui"
     fi
     ;;
-deb | ubuntu24.04 | ubuntu26.04 | arch)
+deb | ubuntu24.04 | ubuntu26.04 | arch | fc* | leap* | tumbleweed)
     windows="kde gnome" end="_*.deb"
     case "$1" in
     deb) image=debian:trixie build="ci/build-deb.sh debian13" ;;
@@ -83,12 +83,16 @@ deb | ubuntu24.04 | ubuntu26.04 | arch)
     ubuntu24.04) image=ubuntu:24.04 build="ci/build-deb.sh $1" windows=gnome ;;
     ubuntu26.04) image=ubuntu:26.04 build="ci/build-deb.sh $1" ;;
     arch) image=archlinux:latest build=ci/build-arch.sh end="-[0-9]*.pkg.tar.zst" ;;
+    fc*) image=fedora:${1#fc} build="ci/build-rpm.sh $1" end="-[0-9]*.rpm" ;;
+    leap*) image=opensuse/leap:${1#leap} build="ci/build-rpm.sh $1" end="-[0-9]*.rpm" ;;
+    tumbleweed) image=opensuse/tumbleweed:latest build="ci/build-rpm.sh $1" end="-[0-9]*.rpm" ;;
     esac
+    case "$image" in */*) ;; *) image=library/$image ;; esac
     rsync -a --delete --delete-excluded -e "${SSH[*]}" --exclude target --exclude /dist "$HERE/" "$VM:$PACKAGES_DIR/"
-    "${SSH[@]}" "$VM" "set -e; cd $PACKAGES_DIR; run='podman run --rm -v .:/src -w /src docker.io/library/$image'; \
+    "${SSH[@]}" "$VM" "set -e; cd $PACKAGES_DIR; run='podman run --rm -v .:/src -w /src docker.io/$image'; \
         \$run $build; for w in $windows; do \$run ci/test-package.sh \$w dist/ups-gui$end dist/ups-gui-\${w}$end; done; \
         case '$windows' in *kde*) \$run ci/test-plasma.sh dist/ups-gui$end dist/ups-gui-plasma$end ;; esac; \
-        ENGINE=podman ci/test-setup.sh docker.io/library/$image dist/ups-gui$end"
+        ENGINE=podman ci/test-setup.sh docker.io/$image dist/ups-gui$end"
     mkdir -p "$HERE/dist"
     rsync -a -e "${SSH[*]}" "$VM:$PACKAGES_DIR/dist/" "$HERE/dist/"
     echo "Packages in dist/"
