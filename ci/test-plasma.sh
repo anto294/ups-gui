@@ -16,6 +16,19 @@ case "$1" in
     pacman -Syu --noconfirm
     pacman -U --noconfirm "$@"
     pacman -S --noconfirm --needed plasma-sdk plasma-desktop python xorg-server-xvfb xorg-xauth dbus ;;
+  *.rpm)
+    if command -v zypper >/dev/null; then
+      ci/zypper-refresh.sh
+      # The image of Tumbleweed is older than its repository.
+      [[ "$1" != *.tumbleweed.* ]] || zypper --non-interactive dist-upgrade
+      zypper --non-interactive install --no-recommends --allow-unsigned-rpm "${@/#/./}"
+      zypper --non-interactive install --no-recommends \
+        plasma6-sdk plasma6-desktop python3 xvfb-run xauth dbus-1-daemon dbus-1-tools Mesa-dri
+    else
+      dnf -y install --setopt=install_weak_deps=False "${@/#/./}"
+      dnf -y install --setopt=install_weak_deps=False \
+        plasma-sdk plasma-desktop python3 xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon
+    fi ;;
   *)
     echo "unknown package: $1" >&2; exit 2 ;;
 esac
@@ -45,7 +58,7 @@ LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software timeout 120 dbus-run-session -
     org.freedesktop.DBus.NameHasOwner string:io.github.anto294.UpsGui | grep -q "boolean true"
   ups-gui --status | tee /tmp/status.json
   grep -q "\"heading\"" /tmp/status.json
-  QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="kf.plasma.core=true;qml*=true;js*=true" xvfb-run -a timeout 20 \
+  QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="kf.plasma.core=true;qml*=true;js*=true" xvfb-run -a -s "-screen 0 1280x1024x24" timeout 20 \
     plasmoidviewer -a io.github.anto294.ups-gui > /tmp/plasma.log 2>&1 || true
   kill $icon
 '

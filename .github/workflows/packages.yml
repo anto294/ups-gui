@@ -1,8 +1,9 @@
-# The packages for Debian 13, Ubuntu 24.04 and 26.04, and Arch Linux, each built in a container of
-# its distribution, then installed in a clean one with only the dependencies it declares, where
-# every page of the window opens and Plasma loads its panel. In one more the guided setup sets the
-# NUT of the distribution up from nothing. On a tag they go to a draft release, with their checksums
-# and a signed provenance (gh attestation verify), to review by hand.
+# The packages for Debian 13, Ubuntu 24.04 and 26.04, Arch Linux, Fedora 44 and 45, openSUSE Leap 16.0
+# and 16.1 and Tumbleweed, each built in a container of its distribution, then installed in a clean one
+# with only the dependencies it declares, where every page of the window opens and Plasma loads its
+# panel. In one more the guided setup sets the NUT of the distribution up from nothing. On a tag they go
+# to a draft release, with their checksums and a signed provenance (gh attestation verify), to review by
+# hand.
 name: Packages
 
 on:
@@ -133,9 +134,62 @@ jobs:
           path: dist/pictures/*.png
           if-no-files-found: ignore
 
+  # Fedora and openSUSE. In a pull request for x86_64 alone: what an ARM processor changes, the packages
+  # above tell. A new release of either goes in repository.toml of drsprojects first, then here: the
+  # package repository refuses the packages of a system it does not serve.
+  rpm:
+    name: ${{ matrix.name }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["x86_64"]' || '["x86_64", "aarch64"]') }}
+        suffix: [fc44, fc45, leap16.0, leap16.1, tumbleweed]
+        include:
+          - { suffix: fc44, name: Fedora 44, image: "fedora:44" }
+          - { suffix: fc45, name: Fedora 45, image: "fedora:45" }
+          - { suffix: leap16.0, name: openSUSE Leap 16.0, image: "opensuse/leap:16.0" }
+          - { suffix: leap16.1, name: openSUSE Leap 16.1, image: "opensuse/leap:16.1" }
+          - { suffix: tumbleweed, name: openSUSE Tumbleweed, image: "opensuse/tumbleweed:latest" }
+    env:
+      IMAGE: ${{ matrix.image }}
+      SUFFIX: ${{ matrix.suffix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tags too: the version of a package tells a release from a commit between two.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build
+        run: docker run --rm -v "$PWD:/src" -w /src "$IMAGE" ci/build-rpm.sh "$SUFFIX"
+      - name: Install and run in a clean container
+        run: |
+          for window in kde gnome; do
+            docker run --rm -v "$PWD:/src" -w /src "$IMAGE" \
+              bash -c "ci/test-package.sh $window dist/ups-gui-[0-9]*.rpm dist/ups-gui-$window-[0-9]*.rpm"
+          done
+      - name: Load the panel in Plasma
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$IMAGE" \
+            bash -c "ci/test-plasma.sh dist/ups-gui-[0-9]*.rpm dist/ups-gui-plasma-[0-9]*.rpm"
+      - name: Set NUT up from nothing
+        run: ci/test-setup.sh "$IMAGE" dist/ups-gui-[0-9]*.rpm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.suffix }}-${{ matrix.arch }}
+          path: dist/*.rpm
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-${{ matrix.suffix }}-${{ matrix.arch }}
+          path: dist/pictures/*.png
+          if-no-files-found: ignore
+
   release:
     name: Draft release
-    needs: packages
+    needs: [packages, rpm]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -167,6 +221,7 @@ jobs:
           subject-path: |
             release/*.deb
             release/*.pkg.tar.zst
+            release/*.rpm
             release/*-aur.tar.gz
             release/SHA256SUMS
       # The same provenance as a file of the release: it can be checked without asking GitHub

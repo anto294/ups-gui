@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Packages for Fedora 44 and 45, openSUSE Leap 16.0 and 16.1 and Tumbleweed, for x86_64 and aarch64. There `dnf install ups-gui` and `zypper install ups-gui` bring the window made for the desktop that is there, and on KDE Plasma the panel too.
 - The guided setup installs NUT and sets it up on openSUSE too. The files of NUT there come with a UPS that does not exist, as an example: where no one has changed it, it is taken out of them.
 
 ### Fixed

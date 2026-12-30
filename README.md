@@ -13,7 +13,7 @@ A monitor for a UPS managed by [Network UPS Tools](https://networkupstools.org) 
 
 ups-gui never commands the UPS. Shutting the computer down when the battery runs out is the work of NUT's own `upsmon`; where that is not set up, ups-gui can do it, at a limit you choose or on NUT's order: see [Shutdown in a blackout](#shutdown-in-a-blackout).
 
-To install it on Debian, Ubuntu or Arch Linux, see [Install](#install). At the first start a [guided setup](#guided-setup) finds a UPS plugged in by USB and sets NUT up for it.
+To install it on Debian, Ubuntu, Fedora, openSUSE or Arch Linux, see [Install](#install). At the first start a [guided setup](#guided-setup) finds a UPS plugged in by USB and sets NUT up for it.
 
 <p align="center">
   <img src="img/screenshots/plasma-panel.png" width="44%" alt="The panel in the system tray of KDE Plasma: everything is fine, the battery is at 96 % and would last 25 minutes, the power the devices use, and switches for the power saver in a blackout and for the notifications">
@@ -37,7 +37,7 @@ To install it on Debian, Ubuntu or Arch Linux, see [Install](#install). At the f
 
 ## Status
 
-Early: the first releases are out. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The window has been tried on GNOME too (Debian 13), and the guided setup with that UPS on Debian 13 and on Arch Linux. The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension, which Ubuntu comes with. Without a tray the notifications still arrive, and the window opens from the applications of the desktop.
+Early: the first releases are out. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The window has been tried on GNOME too (Debian 13), and the guided setup with that UPS on Debian 13 and on Arch Linux. On Ubuntu, Fedora and openSUSE the packages and the guided setup have been tried in containers, with a made-up UPS. The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension, which Ubuntu comes with. Without a tray the notifications still arrive, and the window opens from the applications of the desktop.
 
 ## What it does
 
@@ -64,10 +64,17 @@ Early: the first releases are out. It is developed and tried on KDE Plasma (Wayl
 
 ## Install
 
-ups-gui is in the package repository of [DRSProjects](https://packages.drsprojects.app), for Debian 13 and Ubuntu 24.04 and 26.04 (amd64 and arm64), and for Arch Linux (x86_64). Installed from there, it is kept up to date with the rest of the system.
+ups-gui is in the package repository of [DRSProjects](https://packages.drsprojects.app), for Debian 13, Ubuntu 24.04 and 26.04, Fedora 44 and 45, openSUSE Leap 16.0 and 16.1 and Tumbleweed, on x86_64 and ARM (arm64, aarch64), and for Arch Linux on x86_64. Installed from there, it is kept up to date with the rest of the system.
 
 1. Add the repository, once: [its page](https://packages.drsprojects.app/#add) has the few lines to paste in a terminal for each system.
-2. Install the window made for your desktop; the tray icon comes with it.
+2. Install it. On Fedora and openSUSE the window made for your desktop comes by itself:
+
+   ```sh
+   sudo dnf install ups-gui       # Fedora
+   sudo zypper install ups-gui    # openSUSE
+   ```
+
+   On the others you ask for the window, and the tray icon comes with it:
 
    | Desktop | Debian, Ubuntu | Arch Linux |
    |---|---|---|
@@ -83,13 +90,16 @@ The packages are four, so that no desktop gets the toolkit of another: `ups-gui`
 
 ### Without the repository
 
-The repository is still experimental: a new version gets there within a day, and if it gives you trouble the same packages are files of the [latest release](https://github.com/anto294/ups-gui/releases/latest). Installed from the files, ups-gui is not updated with the system: a new version is to be downloaded and installed by hand. The packages of a system have its name in theirs, such as `ubuntu24.04`; those of Arch Linux end in `.pkg.tar.zst`.
+The repository is still experimental: a new version gets there within a day, and if it gives you trouble the same packages are files of the [latest release](https://github.com/anto294/ups-gui/releases/latest). Installed from the files, ups-gui is not updated with the system: a new version is to be downloaded and installed by hand. The packages of a system have its name in theirs, such as `ubuntu24.04`, `fc45` for Fedora 45 or `leap16.0`; those of Arch Linux end in `.pkg.tar.zst`.
 
 ```sh
 # Debian 13 and Ubuntu, with GNOME
 sudo apt install ./ups-gui_*.deb ./ups-gui-gnome_*.deb
 # Debian 13 and Ubuntu 26.04, with KDE Plasma
 sudo apt install ./ups-gui_*.deb ./ups-gui-kde_*.deb ./ups-gui-plasma_*.deb
+# Fedora, with GNOME, then with KDE Plasma. On openSUSE: sudo zypper install --allow-unsigned-rpm
+sudo dnf install ./ups-gui-[0-9]*.rpm ./ups-gui-gnome-[0-9]*.rpm
+sudo dnf install ./ups-gui-[0-9]*.rpm ./ups-gui-kde-[0-9]*.rpm ./ups-gui-plasma-[0-9]*.rpm
 # Arch Linux, with GNOME, then with KDE Plasma
 sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-gnome-[0-9]*.pkg.tar.zst
 sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst ups-gui-plasma-[0-9]*.pkg.tar.zst
@@ -125,7 +135,7 @@ tar xf ups-gui-*-aur.tar.gz && cd ups-gui && makepkg -s
 sudo pacman -U ups-gui-[0-9]*.pkg.tar.zst ups-gui-kde-[0-9]*.pkg.tar.zst ups-gui-plasma-[0-9]*.pkg.tar.zst
 ```
 
-The packaging is in `packaging/debian` and `packaging/aur`. `ci/build-deb.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` sees which window `apt` brings with them, installs them in a clean one, with the dependencies they declare and nothing else, sees that the service for the sleep takes the place of those that older versions wrote (`ci/sleep-service/`), and opens every page of the window there; `ci/test-plasma.sh` has Plasma load the panel the same way; `ci/test-setup.sh` runs the guided setup from nothing, where systemd runs and NUT is not there yet, for a made-up UPS on USB. `scripts/vm-build.sh` with `deb`, `ubuntu24.04`, `ubuntu26.04` or `arch` does it all in the development VM and leaves the packages in `dist/`.
+The packaging is in `packaging/debian`, `packaging/rpm` and `packaging/aur`. `ci/build-deb.sh`, `ci/build-rpm.sh` and `ci/build-arch.sh` build the packages of the last commit in a container of the distribution; `ci/test-package.sh` sees which window comes with them from a repository, installs them in a clean one, with the dependencies they declare and nothing else, sees that the service for the sleep takes the place of those that older versions wrote (`ci/sleep-service/`), and opens every page of the window there; `ci/test-plasma.sh` has Plasma load the panel the same way; `ci/test-setup.sh` runs the guided setup from nothing, where systemd runs and NUT is not there yet, for a made-up UPS on USB. `scripts/vm-build.sh` with `deb`, `ubuntu24.04`, `ubuntu26.04`, `fc44`, `fc45`, `leap16.0`, `leap16.1`, `tumbleweed` or `arch` does it all in the development VM and leaves the packages in `dist/`.
 
 ## Use
 

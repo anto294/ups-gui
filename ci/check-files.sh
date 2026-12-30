@@ -15,6 +15,11 @@ shellcheck -e SC2154 core/src/upsmon-setup.sh
 # What the packages run when they are installed. pacman calls the functions of its own.
 shellcheck packaging/debian/ups-gui.postinst
 shellcheck -s bash -e SC2329 packaging/aur/ups-gui.install
+# The version is in each recipe of the packages too.
+version=$(ci/package-version.sh)
+grep -qx "pkgver=$version" packaging/aur/PKGBUILD
+grep -q "> - $version-1\$" packaging/rpm/ups-gui.spec
+grep -Eqx "Version: +$version%\{\?snapshot:~%\{snapshot\}\}" packaging/rpm/ups-gui.spec
 python3 - scripts/*.py <<'PY'
 import ast, sys
 for path in sys.argv[1:]:

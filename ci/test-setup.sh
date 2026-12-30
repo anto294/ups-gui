@@ -35,6 +35,12 @@ esac
       apt-get update
       apt-get install -y --no-install-recommends systemd systemd-sysv udev
       rm -f /usr/sbin/policy-rc.d
+    elif command -v zypper; then
+      /src/ci/zypper-refresh.sh
+      if grep -q tumbleweed /etc/os-release; then zypper --non-interactive dist-upgrade; fi
+      zypper --non-interactive install --no-recommends systemd udev awk
+    elif command -v dnf; then
+      dnf -y install --setopt=install_weak_deps=False systemd systemd-udev gawk
     else
       pacman -Syu --noconfirm
     fi
@@ -52,7 +58,13 @@ export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 cd /src
 case "$1" in
   *.deb) apt-get install -y --no-install-recommends "./$1" ;;
-  *) pacman -U --noconfirm "$1" ;;
+  *.pkg.tar.zst) pacman -U --noconfirm "$1" ;;
+  *)
+    if command -v zypper; then
+      zypper --non-interactive install --no-recommends --allow-unsigned-rpm "./$1"
+    else
+      dnf -y install --setopt=install_weak_deps=False "./$1"
+    fi ;;
 esac >/dev/null 2>&1
 if command -v upsd; then echo "NUT is there already" >&2; exit 1; fi
 
@@ -67,8 +79,8 @@ while read -r name _ value; do
     ignorelb) limit+=(-x "$name") ;;
     override.*) limit+=(-x "$name=$value") ;;
   esac
-done < /etc/nut/ups.conf
-for dir in /usr/libexec/nut /usr/lib/nut; do
+done < "$(ls /etc/nut/ups.conf /etc/ups/ups.conf 2>/dev/null)"
+for dir in /usr/libexec/nut /usr/lib/nut /usr/libexec/ups/driver; do
   if [ -x "$dir/dummy-ups" ]; then
     exec -a nutdrv_qx "$dir/dummy-ups" -F -s ups -x port=/srv/trial.dev "${limit[@]}"
   fi
