@@ -10,7 +10,14 @@
 %{!?_metainfodir:%global _metainfodir %{_datadir}/metainfo}
 # The release profile strips the programs: there are no symbols to keep apart.
 %global debug_package %{nil}
+# Fedora has flags of its own for Rust, which leave the symbols in: the release profile is to be the
+# same everywhere. On ARM the GCC of openSUSE Leap asks the linker to mend a flaw of the first
+# Cortex-A53; lld, which the window of KDE needs, does not know how, and is not asked.
+%global flags %{nil}
 %if 0%{?suse_version}
+%ifarch aarch64
+%global flags -Clink-arg=-mno-fix-cortex-a53-835769
+%endif
 %global plasma plasma6-workspace
 %else
 %global plasma plasma-workspace
@@ -137,10 +144,8 @@ the button that stops a shutdown. On Plasma it takes the place of the icon.
 %autosetup -p1
 
 %build
-# The crates of Cargo.lock are downloaded here, not in the home of who builds. Fedora has flags of its
-# own for Rust, which leave the symbols in: the release profile is to be the same everywhere.
-export CARGO_HOME="$PWD/cargo-home"
-unset RUSTFLAGS
+# The crates of Cargo.lock are downloaded here, not in the home of who builds.
+export CARGO_HOME="$PWD/cargo-home" RUSTFLAGS="%{flags}"
 cargo build --release --locked --workspace
 
 %install
@@ -157,8 +162,7 @@ install -Dm644 metadata.json -t %{buildroot}%{_datadir}/plasma/plasmoids/%{app_i
 install -Dm644 contents/ui/main.qml -t %{buildroot}%{_datadir}/plasma/plasmoids/%{app_id}/contents/ui
 
 %check
-export CARGO_HOME="$PWD/cargo-home"
-unset RUSTFLAGS
+export CARGO_HOME="$PWD/cargo-home" RUSTFLAGS="%{flags}"
 cargo test --release --locked -p ups-gui-core -p ups-gui
 desktop-file-validate %{buildroot}%{_datadir}/applications/%{app_id}.desktop
 appstreamcli validate --no-net %{buildroot}%{_metainfodir}/%{app_id}.metainfo.xml
