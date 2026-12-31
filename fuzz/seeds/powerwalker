@@ -23,3 +23,8 @@ VAR powerwalker ups.status "OL CHRG"
 VAR powerwalker ups.productid "5161"
 VAR powerwalker ups.vendorid "0665"
 END LIST VAR powerwalker
+BEGIN LIST CLIENT powerwalker
+CLIENT powerwalker 127.0.0.1
+CLIENT powerwalker ::1
+CLIENT powerwalker 192.168.1.20
+END LIST CLIENT powerwalker
