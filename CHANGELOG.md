@@ -13,6 +13,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Fixed
 
 - The windows took this computer for protected wherever `upsmon` ran. One with a wrong password, or that watches the UPS of a NAS, never shuts it down for the UPS plugged in here: ups-gui now asks `upsd` who is logged in to the UPS, and warns. "Repair NUT" waits for `upsmon` to be at work too, before it says that all is in order.
+- The window for GNOME cut its warnings after three lines, before what there is to do. It shows them whole.
 - On Fedora the guided setup asks for `nut-client` by its name: `upsmon` is in it, and `nut` only recommends it.
 - The guided setup, and the script of `--upsmon-setup`, took a UPS of another computer for the one here where both have the same name, as with a NAS that calls its own `ups`: half a minute later they ended with a message that explained nothing. They now say which UPS `upsmon` watches already, and leave that as it is.
 - Where the guided setup is told to leave the computer on, `upsmon` is turned off also when it has nothing to watch: on many systems it comes turned on, and it failed at each start of the computer.
