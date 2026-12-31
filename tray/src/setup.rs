@@ -60,6 +60,9 @@ const ANSWER: Duration = Duration::from_secs(75);
 /// How long upsmon has to log in to it.
 const LOGIN: Duration = Duration::from_secs(20);
 
+/// How long upsmon has to be gone once it is stopped.
+const GOING: Duration = Duration::from_secs(5);
+
 /// The folders the programs of the system are in.
 const PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
@@ -602,10 +605,15 @@ fn leave_on(upsmon_conf: &str) -> Result<(), String> {
     if ours {
         attempt("systemctl", &["disable", "--quiet", "--now", "nut-monitor.service"]);
     }
-    if !nut::upsmon_running() {
-        return Ok(());
+    // Its processes may be there for an instant more, with the service stopped already.
+    let until = Instant::now() + GOING;
+    while nut::upsmon_running() {
+        if !ours || Instant::now() > until {
+            return Err(t(if ours { "setup.upsmon_stays" } else { "setup.upsmon_theirs" }).to_string());
+        }
+        thread::sleep(Duration::from_millis(100));
     }
-    Err(t(if ours { "setup.upsmon_stays" } else { "setup.upsmon_theirs" }).to_string())
+    Ok(())
 }
 
 /// Whether what upsmon watches is all of ups-gui, by the user it logs in as; None when it watches

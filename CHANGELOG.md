@@ -17,6 +17,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - On Fedora the guided setup asks for `nut-client` by its name: `upsmon` is in it, and `nut` only recommends it.
 - The guided setup, and the script of `--upsmon-setup`, took a UPS of another computer for the one here where both have the same name, as with a NAS that calls its own `ups`: half a minute later they ended with a message that explained nothing. They now say which UPS `upsmon` watches already, and leave that as it is.
 - Where the guided setup is told to leave the computer on, `upsmon` is turned off also when it has nothing to watch: on many systems it comes turned on, and it failed at each start of the computer.
+- The guided setup said now and then that `upsmon` "did not stop" just as it was stopping.
 
 ## [0.5.3] - 2026-12-30
 
