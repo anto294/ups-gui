@@ -37,7 +37,7 @@ To install it on Debian, Ubuntu, Fedora, openSUSE or Arch Linux, see [Install](#
 
 ## Status
 
-Early: the first releases are out. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The window has been tried on GNOME too (Debian 13), and the guided setup with that UPS on Debian 13 and on Arch Linux. On Ubuntu, Fedora and openSUSE the packages and the guided setup have been tried in containers, with a made-up UPS. The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension, which Ubuntu comes with. Without a tray the notifications still arrive, and the window opens from the applications of the desktop.
+Early: the first releases are out. It is developed and tried on KDE Plasma (Wayland) with a PowerWalker on the `nutdrv_qx` driver. The window has been tried on GNOME too (Debian 13), and the guided setup with that UPS on Debian 13 and on Arch Linux. With a made-up UPS, in virtual machines of Debian, Ubuntu, Fedora, openSUSE and Arch Linux, it has been taken from the guided setup through a restart and a suspend to the end of a blackout, where the computer turns itself off. The tray icon needs a desktop with StatusNotifierItem: KDE Plasma has it, GNOME needs the AppIndicator extension, which Ubuntu comes with. Without a tray the notifications still arrive, and the window opens from the applications of the desktop.
 
 ## What it does
 
