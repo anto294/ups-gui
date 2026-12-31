@@ -1,0 +1,10 @@
+# What rpmlint says of the packages and is not so. It is here and not in an rpmlintrc, where a filter
+# with nothing to hide is an error of its own: the last of these has none in a release.
+Filters = [
+    # Its dictionary has no upsmon, no Kirigami, no libadwaita.
+    "spelling-error",
+    # The panel is two files that Plasma reads.
+    "ups-gui-plasma.noarch: W: no-documentation",
+    # A build of a commit has the version of the release it leads to in the changelog.
+    "incoherent-version-in-changelog .*~git",
+]

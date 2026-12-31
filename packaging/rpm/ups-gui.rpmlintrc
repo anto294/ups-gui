@@ -1,6 +1,0 @@
-# What rpmlint says of the packages and is not so. Its dictionary has no upsmon, no Kirigami, no libadwaita.
-addFilter("spelling-error")
-# The panel is two files that Plasma reads.
-addFilter("ups-gui-plasma.noarch: W: no-documentation")
-# A build of a commit has the version of the release it leads to in the changelog.
-addFilter("incoherent-version-in-changelog .*~git")
