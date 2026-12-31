@@ -189,11 +189,11 @@ sudo ups-gui --setup-nut 0665:5161 low          # the same, at the word of the U
 It:
 
 1. installs NUT, where it is missing, with the program of the distribution, and has its services wait for their settings;
-2. adds the UPS to `ups.conf`, unless it is there already, and sets the mode in `nut.conf`. A UPS that is there only for an example, as openSUSE has one, goes. Each file it changes is kept beside itself as it was before, named `*.before-ups-gui`;
+2. adds the UPS to `ups.conf`, unless it is there already, and sets the mode in `nut.conf`. A UPS that is there only for an example, as openSUSE has one, goes. Where SELinux keeps NUT out of the folder its programs talk to one another in, as on openSUSE (`/var/lib/ups`), they are led to `/run/nut`: with `NUT_STATEPATH` in `nut.conf`, and a file of systemd that makes the folder, `/etc/tmpfiles.d/ups-gui-nut.conf`. Each file it changes is kept beside itself as it was before, named `*.before-ups-gui`;
 3. starts NUT, now and with the computer, and waits for the UPS to answer. When it does not, the files are put back as they were. When it does, a service of systemd that comes with the packages, `ups-gui-nut-sleep.service`, is turned on: it stops the driver of the UPS and `upsmon` before the computer sleeps, and starts again when it wakes up those that ran. Many drivers lose the UPS on the way otherwise, and only tell that their data are stale; and `upsmon`, where the computer went to sleep in a blackout, may take the silence for an empty battery and shut it down as it wakes up;
 4. with a charge given, has `upsmon` shut this computer down at it, with no one logged in too, [as below](#shutdown-with-no-one-logged-in); with `low`, when the UPS says its battery is almost empty. With neither it turns `upsmon` off where ups-gui had set it up, or where it has nothing to watch, and leaves one set up by hand as it is.
 
-To take away what it did, put back the files named `*.before-ups-gui`, and turn the service for the sleep off: `sudo systemctl disable ups-gui-nut-sleep.service`. The copies for the repair are in `/var/lib/ups-gui`, which can be deleted too. Removing the packages of ups-gui leaves NUT as it is set up, but takes that service away: from then on NUT may lose the UPS when the computer sleeps.
+To take away what it did, put back the files named `*.before-ups-gui`, turn the service for the sleep off with `sudo systemctl disable ups-gui-nut-sleep.service`, and delete `/etc/tmpfiles.d/ups-gui-nut.conf` if it is there. The copies for the repair are in `/var/lib/ups-gui`, which can be deleted too. Removing the packages of ups-gui leaves NUT as it is set up, but takes that service away: from then on NUT may lose the UPS when the computer sleeps.
 
 Where ups-gui was built by hand, and no package has brought the service, the setup writes it in `/etc/systemd/system`: delete it there once it is off.
 
@@ -226,7 +226,7 @@ A UPS with a serial cable, or one only seen over the network, has to be describe
        port = /dev/ttyS0      # the serial port; for snmp-ups, the address of the UPS
    ```
 
-3. put `MODE=standalone` in `nut.conf`, in the same folder;
+3. put `MODE=standalone` in `nut.conf`, in the same folder. On openSUSE with SELinux, the default since Leap 16, no driver starts until NUT leaves `/var/lib/ups`: add `NUT_STATEPATH=/run/nut` there, and `d /run/nut 0770 upsd daemon - -` in a file of `/etc/tmpfiles.d/`;
 4. start NUT, now and with the computer: `sudo systemctl enable --now nut-driver-enumerator.service nut-server.service`;
 5. have NUT sleep with the computer, so that it does not lose the UPS on the way, with the service that comes with the packages of ups-gui: `sudo systemctl enable ups-gui-nut-sleep.service`.
 

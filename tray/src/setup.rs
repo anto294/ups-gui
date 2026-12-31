@@ -38,6 +38,22 @@ const GROUPS: [&str; 2] = ["nut", "upsd"];
 /// upsmon watch it.
 const NO_DRIVER: &str = "undefined";
 
+/// The folder openSUSE has the programs of NUT talk to one another in. Its SELinux takes it for any folder
+/// of /var/lib, where NUT may not write: no driver starts.
+const REFUSED_DIR: &str = "/var/lib/ups";
+
+/// What SELinux calls a folder of /var/lib that it knows nothing of.
+const ANY_FOLDER: &str = ":var_lib_t:";
+
+/// The folder SELinux lets NUT use for that, as other distributions do.
+const STATE_DIR: &str = "/run/nut";
+
+/// The setting that leads the programs of NUT there: their services read it from nut.conf.
+const STATE_SETTING: &str = "NUT_STATEPATH=";
+
+/// The file that has systemd make that folder at each start of the computer.
+const STATE_DIR_FILE: &str = "/etc/tmpfiles.d/ups-gui-nut.conf";
+
 /// How long the UPS is waited for: some drivers take half a minute to know it.
 const ANSWER: Duration = Duration::from_secs(75);
 
@@ -228,6 +244,9 @@ fn put_back() -> Result<(), String> {
             copy(&kept, &conf.join(file)).map_err(|e| tf("repair.not_put_back", &[&file, &e]))?;
         }
     }
+
+    // Beside the files of NUT this needs one of systemd, which may be gone too. The answer of the UPS tells.
+    let _ = leave_refused_folder(&mut Files::new(conf));
 
     say(t("setup.step_start"));
     forget_failures();
@@ -712,7 +731,64 @@ fn write(files: &mut Files, device: &Device) -> io::Result<String> {
             files.write(name, "")?;
         }
     }
+    leave_refused_folder(files)?;
     Ok(name)
+}
+
+// ---------------------------
+//   leave_refused_folder
+// ---------------------------
+/// Has the programs of NUT talk to one another in a folder where SELinux lets them, where it keeps them
+/// out of the one they come with.
+fn leave_refused_folder(files: &mut Files) -> io::Result<()> {
+    let Some(owners) = refused_folder() else {
+        return Ok(());
+    };
+    let nut_conf = files.read("nut.conf")?.unwrap_or_default();
+    if let Some(text) = with_state_dir(&nut_conf) {
+        files.write("nut.conf", &text)?;
+    }
+    let path = Path::new(STATE_DIR_FILE);
+    let text = format!("# Written by ups-gui: SELinux keeps NUT out of {REFUSED_DIR}.\nd {STATE_DIR} 0770 {owners} - -\n");
+    if fs::read_to_string(path).ok().as_ref() != Some(&text) {
+        files.changed.push((path.to_path_buf(), fs::read_to_string(path).ok()));
+        fs::write(path, text)?;
+        rights(path, 0o644)?;
+    }
+    attempt("systemd-tmpfiles", &["--create", STATE_DIR_FILE]);
+    Ok(())
+}
+
+/// The user and the group of the folder of NUT, where SELinux keeps NUT out of it; None where NUT can use
+/// it, or has another.
+fn refused_folder() -> Option<String> {
+    let at_work = fs::read_to_string("/sys/fs/selinux/enforce").is_ok_and(|enforce| enforce.trim() == "1");
+    if !at_work {
+        return None;
+    }
+    let told = program("stat", &["-c", "%C %U %G", REFUSED_DIR]).output().ok()?;
+    owners_of_refused(&String::from_utf8_lossy(&told.stdout)).map(String::from)
+}
+
+/// Those two, from the label of the folder, its user and its group.
+fn owners_of_refused(told: &str) -> Option<&str> {
+    let (label, owners) = told.trim().split_once(' ')?;
+    label.contains(ANY_FOLDER).then_some(owners)
+}
+
+/// nut.conf with the other folder in it; None when it says which one already.
+fn with_state_dir(nut_conf: &str) -> Option<String> {
+    if nut_conf.lines().any(|line| line.trim().starts_with(STATE_SETTING)) {
+        return None;
+    }
+    let gap = if nut_conf.is_empty() || nut_conf.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    Some(format!(
+        "{nut_conf}{gap}# Written by ups-gui: SELinux keeps NUT out of {REFUSED_DIR}.\n{STATE_SETTING}{STATE_DIR}\n"
+    ))
 }
 
 /// The name in a line of ups.conf where a section starts.
@@ -883,6 +959,24 @@ mod tests {
         // With the UPS described and the password left as it was, upsmon could not log in.
         let unfilled = "MONITOR myups@localhost 1 upsmaster @UPSD_INITIAL_MASTER_PASSWORD@ master\n";
         assert_eq!(without_monitors(&format!("{unfilled}{elsewhere}"), &[]), elsewhere);
+    }
+
+    #[test]
+    fn nut_leaves_the_folder_selinux_keeps_it_out_of() {
+        // As stat tells them on openSUSE, and as it would where the policy knew the folder.
+        assert_eq!(
+            owners_of_refused("system_u:object_r:var_lib_t:s0 upsd daemon\n"),
+            Some("upsd daemon")
+        );
+        assert_eq!(owners_of_refused("system_u:object_r:nut_var_run_t:s0 upsd daemon\n"), None);
+        // There is no such folder, or no SELinux.
+        assert_eq!(owners_of_refused(""), None);
+        assert_eq!(owners_of_refused("? upsd daemon\n"), None);
+        let text = with_state_dir("MODE=standalone").unwrap();
+        assert!(text.starts_with("MODE=standalone\n#") && text.ends_with("\nNUT_STATEPATH=/run/nut\n"));
+        // Written once, and a folder someone chose is theirs.
+        assert_eq!(with_state_dir(&text), None);
+        assert_eq!(with_state_dir("MODE=none\nNUT_STATEPATH=/srv/nut\n"), None);
     }
 
     #[test]
