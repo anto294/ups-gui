@@ -48,7 +48,7 @@ for rpm in "${rpms[@]}"; do
 done
 # openSUSE has its own list of the polkit actions and the services it has looked at: ours are not in
 # it, and what its rpmlint says is only shown.
-lint=(rpmlint --rpmlintrc packaging/rpm/ups-gui.rpmlintrc "${rpms[@]}")
+lint=(rpmlint --config packaging/rpm/rpmlint.toml "${rpms[@]}")
 if command -v zypper >/dev/null; then "${lint[@]}" || true; else "${lint[@]}"; fi
 
 mkdir -p dist
