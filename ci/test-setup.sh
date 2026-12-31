@@ -118,5 +118,17 @@ test -z "$(upsc ups@localhost battery.charge.low 2>/dev/null)"
 began=$SECONDS
 timeout 60 ups-gui --repair-nut
 at_work "repaired"
+
+# This computer was the client of a NAS, which calls its UPS by the same name: that stays as it is, and the
+# user is told what is in the way.
+upsmon_conf=/etc/nut/upsmon.conf
+[ -f "$upsmon_conf" ] || upsmon_conf=/etc/ups/upsmon.conf
+nas="MONITOR ups@192.0.2.1 1 me secret secondary"
+sed -i "s/^MONITOR .*/$nas/" "$upsmon_conf"
+began=$SECONDS
+if timeout 60 ups-gui --setup-nut 0665:5161 low 2>/tmp/said; then echo "the UPS of the NAS was taken for this one" >&2; exit 1; fi
+grep -F ups@192.0.2.1 /tmp/said
+grep -qxF "$nas" "$upsmon_conf"
+echo "the client of a NAS is left alone: $((SECONDS - began)) s"
 INSIDE
 echo "set up: $image"

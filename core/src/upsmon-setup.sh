@@ -21,17 +21,36 @@ umask 077
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# The UPSes upsmon watches that ups-gui did not give it: one of this computer by its name alone, one of
+# another as name@computer, which may well have the same name. A line whose password no one has filled in,
+# as openSUSE puts there for an example, is of no one.
+watched() {
+    awk -v user="$user" -v here="$(uname -n)" '
+        $1 == "MONITOR" && $4 != user && $5 !~ /^"?@.*@"?$/ {
+            ups = name = host = $2
+            gsub(/"/, "", ups); gsub(/"/, "", name); gsub(/"/, "", host)
+            sub(/@.*/, "", name)
+            if (!sub(/^[^@]*@/, "", host)) host = "localhost"
+            sub(/:[0-9]+$/, "", host)
+            if (host == "localhost" || host == here || host == "[::1]" || host ~ /^127\./) ups = name
+            print ups
+        }
+    ' "$conf/upsmon.conf"
+}
+
 # The section of the UPS in ups.conf, and whether upsmon watches another UPS already: that is a
 # setup of someone else, and no script knows what it is for.
 awk -v ups="$ups" '
     /^[ \t]*\[/ { name = $0; sub(/^[ \t]*\[[ \t]*/, "", name); sub(/[ \t]*\].*/, "", name); if (name == ups) found = 1 }
     END { exit !found }
 ' "$conf/ups.conf" || fail "$conf/ups.conf: [$ups]: $text_missing"
+theirs=
 if [ -f "$conf/upsmon.conf" ]; then
-    others=$(awk -v ups="$ups" -v user="$user" '
-        $1 == "MONITOR" && $4 != user { name = $2; gsub(/"/, "", name); sub(/@.*/, "", name); if (name != ups) print name }
-    ' "$conf/upsmon.conf")
-    [ -z "$others" ] || fail "$text_others $others"
+    others=$(watched | grep -vFx -e "$ups" || true)
+    # One line for all.
+    # shellcheck disable=SC2086
+    [ -z "$others" ] || fail "$text_others" $others
+    theirs=$(watched)
 fi
 
 # A copy of a file, the first time, and the file itself with the rights of ups.conf if it is new.
@@ -68,10 +87,6 @@ awk -v ups="$ups" -v name_of_limit="$limit_name" -v value="$limit_value" '
 put "$conf/ups.conf"
 
 # A MONITOR line for this UPS that is not of ups-gui stays, with its user.
-theirs=
-if [ -f "$conf/upsmon.conf" ]; then
-    theirs=$(awk -v user="$user" '$1 == "MONITOR" && $4 != user { print "yes"; exit }' "$conf/upsmon.conf")
-fi
 if [ -z "$theirs" ]; then
     # upsd.users: the user upsmon logs in as, with a password no one needs to know.
     password=$(od -An -N 24 -tx1 /dev/urandom | tr -d ' \n')
