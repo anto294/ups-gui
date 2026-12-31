@@ -104,8 +104,11 @@ pub struct Ui {
     wizard: RefCell<Option<Rc<Wizard>>>,
     /// Whether the first reading came.
     greeted: Cell<bool>,
-    /// A warning over the overview: nothing will shut this computer down.
-    warning: adw::Banner,
+    /// A warning over the overview: nothing will shut this computer down. Not a banner, which cuts a text
+    /// after three lines: this one says at its end what to do.
+    warning: adw::PreferencesGroup,
+    /// Its text.
+    warning_text: adw::ActionRow,
     /// The battery, as an icon of the desktop theme.
     icon: gtk::Image,
     /// The state in words.
@@ -733,7 +736,11 @@ impl Ui {
                 .build(),
             wizard: RefCell::default(),
             greeted: Cell::default(),
-            warning: adw::Banner::builder().use_markup(false).build(),
+            warning: adw::PreferencesGroup::builder()
+                .accessible_role(gtk::AccessibleRole::Alert)
+                .visible(false)
+                .build(),
+            warning_text: adw::ActionRow::builder().use_markup(false).title_lines(0).build(),
             icon: gtk::Image::builder().pixel_size(64).build(),
             status: gtk::Label::builder()
                 .xalign(0.0)
@@ -862,6 +869,15 @@ impl Ui {
             .orientation(gtk::Orientation::Vertical)
             .spacing(MARGIN)
             .build();
+        // The words say it.
+        let sign = gtk::Image::builder()
+            .icon_name("dialog-warning-symbolic")
+            .css_classes(["warning"])
+            .build();
+        unspoken(&sign);
+        self.warning_text.add_prefix(&sign);
+        self.warning.add(&self.warning_text);
+        content.append(&self.warning);
         content.append(&head);
         content.append(&self.values);
         content.append(&self.more);
@@ -901,7 +917,6 @@ impl Ui {
 
         let page = adw::ToolbarView::new();
         page.add_top_bar(&header);
-        page.add_top_bar(&self.warning);
         page.set_content(Some(&self.phases));
         adw::NavigationPage::builder()
             .title(t("app.name"))
@@ -1241,8 +1256,8 @@ impl Ui {
         self.more.set_visible(view.advanced);
         self.show_history(&view.history);
         self.health.set_label(&view.health);
-        self.warning.set_title(&view.warning);
-        self.warning.set_revealed(view.error.is_none() && !view.warning.is_empty());
+        self.warning_text.set_title(&view.warning);
+        self.warning.set_visible(view.error.is_none() && !view.warning.is_empty());
         // The details keep the last values: nothing else there would say that they are old.
         let any = !self.variable_rows.borrow().is_empty();
         self.old.set_title(if any { t("details.old") } else { &view.guide.title });
