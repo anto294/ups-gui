@@ -166,8 +166,13 @@ fn system() -> String {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
     let of_env = |name: &str| env::var(name).unwrap_or_default();
+    // It may keep NUT out of its own files, and the log of NUT only says that a permission is missing.
+    let selinux = fs::read_to_string("/sys/fs/selinux/enforce").map_or("none", |enforce| match enforce.trim() {
+        "1" => "enforcing",
+        _ => "permissive",
+    });
     format!(
-        "time: {now}\ndistribution: {name}\nkernel: {} {}\ndesktop: {}\nsession: {}\nsystemd: {}",
+        "time: {now}\ndistribution: {name}\nkernel: {} {}\ndesktop: {}\nsession: {}\nsystemd: {}\nselinux: {selinux}",
         kernel.trim(),
         env::consts::ARCH,
         of_env("XDG_CURRENT_DESKTOP"),
