@@ -2,9 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{IpAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
 
+use crate::config::is_this_computer;
 use crate::i18n::{t, tf};
 
 /// How long a connection to upsd may take.
@@ -81,6 +82,9 @@ pub struct UpsData {
     pub estimated: BTreeSet<String>,
     /// The model the models table knows this UPS as, when it knows it.
     pub database: Option<String>,
+    /// Whether the upsmon of this computer is logged in to it, as it is while it watches it: one that runs
+    /// may watch another UPS, or have been refused. None where upsd does not tell.
+    pub watched: Option<bool>,
 }
 
 // ---------------------------
@@ -528,14 +532,28 @@ pub fn query(reader: &mut impl BufRead, writer: &mut impl Write, host: &str, ups
         .map(|row| (row[2].clone(), row[3].clone()))
         .collect();
 
+    // Of the NUT of this computer alone: that of another one may be of any kind, and slow to refuse.
+    let watched = is_this_computer(host)
+        .then(|| list(reader, writer, &format!("LIST CLIENT {name}"), deadline).ok())
+        .flatten()
+        .map(|rows| rows.iter().any(|row| row.len() >= 3 && row[0] == "CLIENT" && is_own(&row[2])));
+
     let _ = writer.write_all(b"LOGOUT\n");
     let mut data = UpsData {
         name,
         vars,
+        watched,
         ..Default::default()
     };
     data.mark_driver_estimates();
     Ok(Reading { data, available })
+}
+
+/// Whether an address is of this computer: only one of its own can be listened on.
+fn is_own(address: &str) -> bool {
+    address
+        .parse::<IpAddr>()
+        .is_ok_and(|ip| ip.to_canonical().is_loopback() || UdpSocket::bind((ip, 0)).is_ok())
 }
 
 // ---------------------------

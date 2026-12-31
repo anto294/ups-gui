@@ -337,6 +337,8 @@ pub struct MonitorRust {
     trial: (Proof, Option<u8>),
     /// When NUT shuts this computer down; None when it does not, or until a reading tells.
     by_nut: Option<NutLimit>,
+    /// Whether the upsmon of this computer watches the UPS, by the last reading.
+    watched: Option<bool>,
     /// The settings on disk.
     saved: Config,
     /// Sends saved settings to the reading thread.
@@ -454,6 +456,7 @@ impl qobject::Monitor {
         self.as_mut().set_database(QString::from(&view.database));
         self.as_mut().set_estimated(view.estimated);
         self.as_mut().rust_mut().by_nut = view.by_nut;
+        self.as_mut().rust_mut().watched = view.watched;
         self.as_mut().set_shutdown(QString::from(&view.shutdown));
         self.as_mut().set_source(QString::from(&view.source));
         self.as_mut().set_updated(now_ms());
@@ -508,7 +511,7 @@ impl qobject::Monitor {
             "autostart" => config::autostart_enabled().to_string(),
             "upsmon_command" => upsmon::COMMAND.to_string(),
             "local" => saved.is_local().to_string(),
-            "by_nut" => shutdown::by_nut(saved).to_string(),
+            "by_nut" => shutdown::by_nut(saved, self.rust().watched).to_string(),
             "nut_choice" => shutdown::nut_does_it(self.rust().by_nut),
             "nut_too" => shutdown::nut_does_it_too(self.rust().by_nut),
             "can_ask" => shutdown::can_ask(saved).to_string(),

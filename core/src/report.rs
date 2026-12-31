@@ -235,7 +235,14 @@ fn usb_devices() -> String {
 
 /// Every variable of the UPS, but for what is private in them.
 fn values(reading: &Reading) -> String {
-    let mut text = format!("UPSes of the server: {}\n", reading.available.join(", "));
+    let watched = reading
+        .data
+        .watched
+        .map_or("not known", |watched| if watched { "yes" } else { "no" });
+    let mut text = format!(
+        "UPSes of the server: {}\nupsmon of this computer logged in: {watched}\n",
+        reading.available.join(", ")
+    );
     for (key, value) in &reading.data.vars {
         let value = if is_private(key) { HIDDEN } else { value };
         let _ = writeln!(text, "{key}: {value}");

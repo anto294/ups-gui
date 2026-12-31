@@ -543,12 +543,14 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         renewal.observe(&result, keeper.counting() || trial.is_some());
         // The desktop reads the icon, the tooltip and the menu again at each update: only a
         // reading or a style that differs from the one shown is worth one.
+        // One that is not logged in to the UPS hears nothing of it.
+        let watched = nut::upsmon_running() && !matches!(&result, Ok(data) if data.watched == Some(false));
         let next = UpsTray {
             state: Some(result),
             look,
             named,
             advanced: cfg.advanced,
-            shutdown: cfg.shutdown != ShutdownWhen::Never || nut::upsmon_running(),
+            shutdown: cfg.shutdown != ShutdownWhen::Never || watched,
             counting: keeper.counting() || trial.is_some(),
             saving: saver.saving(),
             notify: cfg.notify,

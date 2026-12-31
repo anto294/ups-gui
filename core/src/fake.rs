@@ -29,6 +29,8 @@ struct Shared {
     error: Option<String>,
     /// Whether a connection is closed as soon as it is made.
     hangs_up: bool,
+    /// The addresses of the upsmons logged in to every UPS; None for an upsd that does not tell.
+    clients: Option<Vec<String>>,
 }
 
 // ---------------------------
@@ -119,6 +121,11 @@ impl FakeUpsd {
         self.change(|shared| shared.hangs_up = hangs_up);
     }
 
+    /// Has upsmons of those addresses logged in to every UPS.
+    pub fn log_in(&self, clients: &[&str]) {
+        self.change(|shared| shared.clients = Some(clients.iter().map(|client| (*client).to_string()).collect()));
+    }
+
     /// Stops the server: its port answers no more.
     pub fn stop(&mut self) {
         let Some(thread) = self.thread.take() else { return };
@@ -175,6 +182,13 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>) {
                     format!("BEGIN LIST VAR {name}\n{rows}END LIST VAR {name}\n")
                 }
             },
+            (["LIST", "CLIENT", name], Ok(shared)) => shared.clients.as_ref().map_or_else(
+                || "ERR UNKNOWN-COMMAND\n".to_string(),
+                |clients| {
+                    let rows: String = clients.iter().map(|client| row(&["CLIENT", name, client])).collect();
+                    format!("BEGIN LIST CLIENT {name}\n{rows}END LIST CLIENT {name}\n")
+                },
+            ),
             (["LOGOUT"], _) => {
                 let _ = writer.write_all(b"OK Goodbye\n");
                 return;
@@ -211,6 +225,24 @@ mod tests {
     /// The cause a reading of the fake fails for.
     fn cause(fake: &FakeUpsd, ups: &str) -> Cause {
         nut::fetch(HOST, fake.port(), ups).expect_err("a failed reading").cause
+    }
+
+    #[test]
+    fn a_reading_tells_whether_the_upsmon_of_this_computer_watches() {
+        let upsd = FakeUpsd::start();
+        upsd.set("ups", "ups.status", "OL");
+        let watched = || nut::fetch(HOST, upsd.port(), "ups").unwrap().data.watched;
+        // An upsd that does not know the question.
+        assert_eq!(watched(), None);
+        upsd.log_in(&[]);
+        assert_eq!(watched(), Some(false));
+        // Another computer of the same UPS: it turns itself off, not this one.
+        upsd.log_in(&["192.0.2.7"]);
+        assert_eq!(watched(), Some(false));
+        for own in ["127.0.0.1", "::1", "::ffff:127.0.0.1"] {
+            upsd.log_in(&["192.0.2.7", own]);
+            assert_eq!(watched(), Some(true), "{own}");
+        }
     }
 
     #[test]

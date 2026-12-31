@@ -1580,7 +1580,8 @@ fn settings(ui: &Rc<Ui>) -> adw::PreferencesDialog {
 
     // When this computer shuts down in a blackout. The easy interface says it, and leaves the choice
     // to the question of the guided setup, where that can be asked.
-    let by_nut = shutdown::by_nut(&saved);
+    let watched = ui.last.borrow().as_ref().and_then(|view| view.watched);
+    let by_nut = shutdown::by_nut(&saved, watched);
     let can_ask = shutdown::can_ask(&saved);
     let now = ui
         .last

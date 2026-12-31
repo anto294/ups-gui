@@ -18,6 +18,7 @@ ups-gui at it in the settings (standalone, the port given here), then type a com
   fresh                 the readings come again
   none                  upsd has no UPS
   back                  upsd has its UPS again
+  unwatched, watched    upsmon is not logged in to the UPS, as with a wrong password, or is again
   play                  a whole blackout by itself: power lost, battery down to almost empty,
                         power back; about a minute
   show                  the variables as they are
@@ -37,6 +38,7 @@ STATE = {
     "listed": True,
     "error": None,
     "mute": False,
+    "watched": True,
     "vars": {
         "device.mfr": "ups-gui",
         "device.model": "Fake UPS 1000",
@@ -68,7 +70,7 @@ class Upsd(socketserver.StreamRequestHandler):
             with STATE["lock"]:
                 name, listed, error = STATE["name"], STATE["listed"], STATE["error"]
                 variables = dict(STATE["vars"])
-                mute = STATE["mute"]
+                mute, watched = STATE["mute"], STATE["watched"]
             if mute:
                 # The client gives up first; what it asks afterwards is asked on another connection.
                 continue
@@ -83,6 +85,10 @@ class Upsd(socketserver.StreamRequestHandler):
                 else:
                     rows = "".join(f'VAR {name} {key} "{value}"\n' for key, value in sorted(variables.items()))
                     answer = f"BEGIN LIST VAR {name}\n{rows}END LIST VAR {name}\n"
+            elif words[:2] == ["LIST", "CLIENT"] and len(words) == 3:
+                # The upsmon of this computer, if one runs, is taken for logged in.
+                rows = f"CLIENT {name} 127.0.0.1\n" if watched else ""
+                answer = f"BEGIN LIST CLIENT {name}\n{rows}END LIST CLIENT {name}\n"
             elif words == ["LOGOUT"]:
                 self.wfile.write(b"OK Goodbye\n")
                 return
@@ -129,6 +135,9 @@ def command(words):
         case ["stale"] | ["driver"]:
             with STATE["lock"]:
                 STATE["error"] = "DATA-STALE" if words == ["stale"] else "DRIVER-NOT-CONNECTED"
+        case ["watched" | "unwatched" as told]:
+            with STATE["lock"]:
+                STATE["watched"] = told == "watched"
         case ["mute"]:
             with STATE["lock"]:
                 STATE["mute"] = True
@@ -162,7 +171,7 @@ def main():
     with Server(("127.0.0.1", args.port), Upsd) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         print(f"fake upsd on localhost:{args.port}, UPS \"{args.name}\". Commands: ol ob lb fsd cal bypass off rb")
-        print("over, charge N, runtime N, set NAME VALUE, stale, driver, mute, fresh, none, back, play, show, quit.")
+        print("over, charge N, runtime N, set NAME VALUE, stale, driver, mute, fresh, none, back, unwatched, watched, play, show, quit.")
         for line in sys.stdin:
             if not command(line.split()):
                 break
