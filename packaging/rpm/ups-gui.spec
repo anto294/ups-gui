@@ -62,7 +62,12 @@ Suggests:       %{name}-gnome
 Recommends:     (%{name}-gnome if gnome-shell)
 Recommends:     (%{name}-kde if (%{plasma} or lxqt-session))
 Recommends:     (%{name}-plasma if %{plasma})
-Recommends:     %{_bindir}/pkexec
+# By its name: Tumbleweed has another that stands for it, at odds with sudo.
+%if 0%{?suse_version}
+Recommends:     pkexec
+%else
+Recommends:     polkit
+%endif
 Suggests:       nut
 Suggests:       power-profiles-daemon
 %{?systemd_requires}
