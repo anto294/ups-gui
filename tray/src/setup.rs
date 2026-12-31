@@ -687,8 +687,11 @@ fn write(files: &mut Files, device: &Device) -> io::Result<String> {
     let (ups_conf, examples) = without_examples(&files.read("ups.conf")?.unwrap_or_default());
     if !examples.is_empty() {
         files.write("ups.conf", &ups_conf)?;
-        if let Some(upsmon_conf) = files.read("upsmon.conf")? {
-            files.write("upsmon.conf", &without_monitors(&upsmon_conf, &examples))?;
+    }
+    if let Some(upsmon_conf) = files.read("upsmon.conf")? {
+        let kept = without_monitors(&upsmon_conf, &examples);
+        if kept != upsmon_conf {
+            files.write("upsmon.conf", &kept)?;
         }
     }
     let name = if let Some(name) = section_of(&ups_conf, device) {
@@ -736,17 +739,20 @@ fn without_examples(ups_conf: &str) -> (String, Vec<String>) {
     (kept.collect(), examples)
 }
 
-/// upsmon.conf without the lines that have it watch one of those UPSes, of this computer.
+/// upsmon.conf without the lines that are of an example: those that have it watch one of those UPSes, of
+/// this computer, and those whose password no one has filled in, which openSUSE marks with a @ at each
+/// end. With one of these upsmon cannot log in, whatever became of the UPS of the example.
 fn without_monitors(upsmon_conf: &str, names: &[String]) -> String {
-    let watches = |line: &str| {
-        let words: Vec<&str> = line.split_whitespace().collect();
+    let of_example = |line: &str| {
+        let words: Vec<&str> = line.split_whitespace().map(|word| word.trim_matches('"')).collect();
         let (Some(&"MONITOR"), Some(ups)) = (words.first(), words.get(1)) else {
             return false;
         };
-        let (name, host) = ups.trim_matches('"').split_once('@').unwrap_or((ups, "localhost"));
-        host == "localhost" && names.iter().any(|example| example == name)
+        let (name, host) = ups.split_once('@').unwrap_or((ups, "localhost"));
+        let unfilled = |word: &&str| word.len() > 1 && word.starts_with('@') && word.ends_with('@');
+        words.get(4).is_some_and(unfilled) || host == "localhost" && names.iter().any(|example| example == name)
     };
-    upsmon_conf.split_inclusive('\n').filter(|line| !watches(line)).collect()
+    upsmon_conf.split_inclusive('\n').filter(|line| !of_example(line)).collect()
 }
 
 /// The sections of ups.conf: the name of each, and its settings.
@@ -874,6 +880,9 @@ mod tests {
         assert_eq!(without_examples(described), (described.to_string(), vec![]));
         let elsewhere = "MONITOR myups@nas 1 me secret secondary\nMONITOR office@localhost 1 me secret primary\n";
         assert_eq!(without_monitors(elsewhere, &examples), elsewhere);
+        // With the UPS described and the password left as it was, upsmon could not log in.
+        let unfilled = "MONITOR myups@localhost 1 upsmaster @UPSD_INITIAL_MASTER_PASSWORD@ master\n";
+        assert_eq!(without_monitors(&format!("{unfilled}{elsewhere}"), &[]), elsewhere);
     }
 
     #[test]
