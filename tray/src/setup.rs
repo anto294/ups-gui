@@ -89,6 +89,13 @@ const SLEEP_SERVICE: &str = include_str!("../../packaging/linux/ups-gui-nut-slee
 /// with anything else is of who looks after this computer.
 const WRITTEN_BY_US: &str = "# Written by ups-gui";
 
+/// How long another program that is installing something is waited for, in seconds: often it is the
+/// desktop, with its updates in the background. apt-get has it among its words, dnf waits by itself.
+const BUSY: u64 = 120;
+
+/// What pacman has there while it works, and does not wait for.
+const PACMAN_LOCK: &str = "/var/lib/pacman/db.lck";
+
 /// How each distribution installs NUT: its program, what brings its lists up to date where that
 /// can be done by itself, and what installs.
 const INSTALLERS: [(&str, &[&str], &[&str]); 4] = [
@@ -403,7 +410,18 @@ fn install() -> Result<(), String> {
     let Some((name, update, install)) = found else {
         return Err(t("setup.no_installer").to_string());
     };
-    let run = |args: &[&str]| outcome(program(name, args).env("DEBIAN_FRONTEND", "noninteractive"));
+    let run = |args: &[&str]| {
+        let mut command = program(name, args);
+        command.env("DEBIAN_FRONTEND", "noninteractive");
+        // The one of zypper.
+        outcome(command.env("ZYPP_LOCK_TIMEOUT", BUSY.to_string()))
+    };
+    if *name == "pacman" {
+        let until = Instant::now() + Duration::from_secs(BUSY);
+        while Path::new(PACMAN_LOCK).exists() && Instant::now() < until {
+            thread::sleep(Duration::from_secs(1));
+        }
+    }
     if *name == "apt-get" {
         hold_back();
     }

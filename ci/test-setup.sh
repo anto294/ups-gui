@@ -101,6 +101,14 @@ at_work() {
 # The journal says why, where something does not go as it should.
 trap '[ $? = 0 ] || journalctl -b --no-pager -o short-monotonic -u "nut*" | tail -40' EXIT
 
+# Something else is installing, as the updates of a desktop in the background do: it is waited for.
+if command -v zypper >/dev/null; then
+  (sleep 8 | zypper --non-interactive shell >/dev/null 2>&1) &
+elif command -v pacman >/dev/null; then
+  touch /var/lib/pacman/db.lck
+  (sleep 8; rm /var/lib/pacman/db.lck) &
+fi
+sleep 1
 # NUT comes from the network, which may take a while: not two minutes.
 began=$SECONDS
 timeout 120 ups-gui --setup-nut 0665:5161 charge=30
