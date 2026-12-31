@@ -108,6 +108,73 @@ fn quoted(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// What the script finds upsmon to watch already, with those lines in upsmon.conf.
+    fn watched(lines: &str) -> Vec<String> {
+        // The tests run at the same time: a folder for each.
+        static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("ups-gui-watched-test-{}-{count}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("upsmon.conf"), lines).unwrap();
+        let start = SCRIPT.find("watched() {").unwrap();
+        let end = start + SCRIPT[start..].find("\n}\n").unwrap();
+        let output = std::process::Command::new("sh")
+            .args([
+                "-euc",
+                &format!("conf='{}' user={USER}\n{}\n}}\nwatched", dir.display(), &SCRIPT[start..end]),
+            ])
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap().lines().map(String::from).collect()
+    }
+
+    #[test]
+    fn a_ups_of_another_computer_is_not_taken_for_the_one_here() {
+        // A NAS calls its own "ups" too.
+        assert_eq!(
+            watched("MONITOR ups@192.168.1.10 1 monuser secret slave\n"),
+            ["ups@192.168.1.10"]
+        );
+        assert_eq!(
+            watched("MONITOR \"ups@nas:3493\" 1 me \"a secret\" secondary\n"),
+            ["ups@nas:3493"]
+        );
+        let here = String::from_utf8(std::process::Command::new("uname").arg("-n").output().unwrap().stdout).unwrap();
+        for host in [
+            "",
+            "@localhost",
+            "@localhost:3493",
+            "@127.0.0.1",
+            "@[::1]:3493",
+            &format!("@{}", here.trim()),
+        ] {
+            assert_eq!(
+                watched(&format!("MONITOR ups{host} 1 me secret primary\n")),
+                ["ups"],
+                "{host}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_upsmon_watches_for_ups_gui_or_for_no_one_is_not_of_someone_else() {
+        assert_eq!(
+            watched("# MONITOR ups@nas 1 me secret secondary\nMINSUPPLIES 1\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            watched("MONITOR ups@localhost 1 ups-gui secret primary\n"),
+            Vec::<String>::new()
+        );
+        // As the NUT of openSUSE is installed.
+        assert_eq!(
+            watched("MONITOR myups@localhost 1 upsmaster @UPSD_INITIAL_MASTER_PASSWORD@ master\n"),
+            Vec::<String>::new()
+        );
+    }
+
     /// A UPS of that name, with a charge and no runtime.
     fn ups(name: &str) -> UpsData {
         let mut data = UpsData {
