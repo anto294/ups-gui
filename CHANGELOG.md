@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+ups-gui comes to Fedora and openSUSE, and no longer takes a computer for protected where NUT runs but does not watch the UPS: look at the overview after this update, and if it warns, run the guided setup again or press "Repair NUT". The way from the guided setup to a computer that turns itself off in a blackout was gone through in virtual machines of nine systems.
+
 ### Added
 
 - Packages for Fedora 44 and 45, openSUSE Leap 16.0 and 16.1 and Tumbleweed, for x86_64 and aarch64. There `dnf install ups-gui` and `zypper install ups-gui` bring the window made for the desktop that is there, and on KDE Plasma the panel too.

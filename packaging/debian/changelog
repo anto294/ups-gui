@@ -1,3 +1,14 @@
+ups-gui (0.6.0-1) unstable; urgency=medium
+
+  * The windows warn of an upsmon that runs but does not watch the UPS.
+  * "Repair NUT" waits for upsmon to be at work, too.
+  * A UPS of a NAS with the same name is not taken for the one plugged in
+    here.
+  * The window for GNOME shows its warnings whole.
+  * The guided setup sets NUT up on openSUSE too.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Thu, 31 Dec 2026 21:24:22 +0100
+
 ups-gui (0.5.3-1) unstable; urgency=medium
 
   * Asked for by its name alone, it comes with the window of GNOME, not with that of KDE Plasma.
