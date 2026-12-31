@@ -263,13 +263,21 @@ fn autostart_path() -> PathBuf {
 }
 
 // ---------------------------
+//   is_this_computer
+// ---------------------------
+/// Whether a host, as the settings name it, is this computer.
+pub fn is_this_computer(host: &str) -> bool {
+    matches!(host.trim(), "" | "localhost" | "127.0.0.1" | "::1")
+}
+
+// ---------------------------
 //   Config impl
 // ---------------------------
 impl Config {
     /// True when upsd is on this computer (standalone mode); otherwise ups-gui is the client of a
     /// server on the network. The mode is not stored: it follows the host.
     pub fn is_local(&self) -> bool {
-        matches!(self.host.trim(), "" | "localhost" | "127.0.0.1" | "::1")
+        is_this_computer(&self.host)
     }
 
     /// These settings as a form gave them, made valid: no server is this computer, no port is

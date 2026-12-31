@@ -59,6 +59,8 @@ pub struct View {
     pub shutdown: String,
     /// When NUT shuts it down; None when it does not.
     pub by_nut: Option<NutLimit>,
+    /// Whether the upsmon of this computer watches the UPS; None when nothing tells.
+    pub watched: Option<bool>,
     /// Every variable and its value; one the UPS did not report has ≈ before it.
     pub vars: Vec<(String, String)>,
     /// The model the models table knows the UPS as; empty when it does not.
@@ -110,7 +112,8 @@ impl View {
             health: String::new(),
             warning: ready.warning(cfg, data),
             shutdown: ready.text(cfg, data),
-            by_nut: (ready.upsmon && cfg.is_local()).then(|| NutLimit::of(data)),
+            by_nut: (ready.watches(data) && cfg.is_local()).then(|| NutLimit::of(data)),
+            watched: data.watched,
             vars: data
                 .vars
                 .iter()
@@ -174,6 +177,7 @@ impl View {
             warning: String::new(),
             shutdown: String::new(),
             by_nut: None,
+            watched: None,
             vars: Vec::new(),
             database: String::new(),
             estimated: false,

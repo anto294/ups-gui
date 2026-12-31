@@ -316,9 +316,10 @@ impl NutLimit {
     }
 }
 
-/// Whether upsmon shuts down this computer, the one the UPS of those settings is plugged into.
-pub fn by_nut(cfg: &Config) -> bool {
-    cfg.is_local() && nut::upsmon_running()
+/// Whether upsmon shuts down this computer, the one the UPS of those settings is plugged into: with what
+/// the last reading said of its watch.
+pub fn by_nut(cfg: &Config, watched: Option<bool>) -> bool {
+    cfg.is_local() && nut::upsmon_running() && watched != Some(false)
 }
 
 /// Whether the guided setup can ask again when to shut this computer down: its UPS is here, by USB.
@@ -384,11 +385,17 @@ impl Readiness {
         }
     }
 
+    /// Whether upsmon is at work for that UPS. One that is not logged in to it hears nothing of it.
+    pub fn watches(self, data: &UpsData) -> bool {
+        self.upsmon && data.watched != Some(false)
+    }
+
     /// Whether this computer turns off by itself, and when, in a few words.
     pub fn text(self, cfg: &Config, data: &UpsData) -> String {
+        let upsmon = self.watches(data);
         match cfg.shutdown {
             // upsmon at the word of the UPS, and ups-gui as its net: the first that comes.
-            ShutdownWhen::Charge if self.icon && self.upsmon && cfg.is_local() && NutLimit::of(data) == NutLimit::Low => {
+            ShutdownWhen::Charge if self.icon && upsmon && cfg.is_local() && NutLimit::of(data) == NutLimit::Low => {
                 tf("shutdown.on_low_or_charge", &[&cfg.shutdown_charge])
             }
             ShutdownWhen::Charge if self.icon => tf("shutdown.on_charge", &[&cfg.shutdown_charge]),
@@ -400,7 +407,7 @@ impl Readiness {
                 tf("shutdown.on_time", &[&nut::duration_text(u64::from(cfg.shutdown_time) * 60)])
             }
             ShutdownWhen::Fsd if self.icon => t("shutdown.on_fsd").to_string(),
-            _ if self.upsmon => match NutLimit::of(data) {
+            _ if upsmon => match NutLimit::of(data) {
                 NutLimit::Charge(percent) => tf("shutdown.on_charge", &[&percent]),
                 NutLimit::Runtime(secs) => tf("shutdown.on_runtime", &[&nut::duration_text(secs)]),
                 NutLimit::Low => t("shutdown.on_low").to_string(),
@@ -413,11 +420,13 @@ impl Readiness {
     pub fn warning(self, cfg: &Config, data: &UpsData) -> String {
         let key = match cfg.shutdown {
             // upsmon does it, whatever is of ups-gui.
-            _ if self.upsmon => return String::new(),
+            _ if self.watches(data) => return String::new(),
+            ShutdownWhen::Never if self.upsmon => "shutdown.not_watched",
             ShutdownWhen::Never => "shutdown.warning",
             _ if !self.icon => "shutdown.no_icon",
             _ if self.allowed.power_off == Some(false) => "shutdown.not_allowed",
             // The order is given by the upsmon of the computer upsd runs on.
+            ShutdownWhen::Fsd if self.upsmon && cfg.is_local() => "shutdown.not_watched",
             ShutdownWhen::Fsd if cfg.is_local() => "shutdown.no_order",
             ShutdownWhen::Charge if data.number("battery.charge").is_none() => "shutdown.no_charge",
             ShutdownWhen::Runtime if data.runtime_secs().is_none() => "shutdown.no_runtime",
@@ -748,6 +757,38 @@ mod tests {
         assert_eq!(upsmon.text(&Config::default(), &given), "At 50 % of charge");
         assert_eq!(upsmon.warning(&charge, &full), "");
         assert_eq!(both.text(&charge, &given), "At 40 % of charge");
+    }
+
+    #[test]
+    fn an_upsmon_that_does_not_watch_the_ups_protects_nothing() {
+        let upsmon = Readiness {
+            upsmon: true,
+            ..Readiness::default()
+        };
+        let of = |watched: Option<bool>| UpsData {
+            watched,
+            ..data("OL", 100).unwrap()
+        };
+        let never = Config::default();
+        // An old upsd does not tell: one that runs is taken for at work.
+        for watched in [Some(true), None] {
+            assert_eq!(upsmon.warning(&never, &of(watched)), "");
+            assert_eq!(upsmon.text(&never, &of(watched)), "When the battery is almost empty");
+        }
+        // Its password is wrong, or it watches the UPS of a NAS.
+        assert!(upsmon.warning(&never, &of(Some(false))).contains("does not watch this UPS"));
+        assert_eq!(upsmon.text(&never, &of(Some(false))), "Not active");
+        assert!(!by_nut(&never, Some(false)));
+        // ups-gui at its icon does it all the same, but for the order of NUT, which would never come.
+        let icon = Readiness {
+            icon: true,
+            autostart: true,
+            ..upsmon
+        };
+        assert_eq!(icon.warning(&choice(ShutdownWhen::Charge), &of(Some(false))), "");
+        assert!(icon
+            .warning(&choice(ShutdownWhen::Fsd), &of(Some(false)))
+            .contains("does not watch this UPS"));
     }
 
     #[test]

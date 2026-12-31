@@ -57,6 +57,9 @@ const STATE_DIR_FILE: &str = "/etc/tmpfiles.d/ups-gui-nut.conf";
 /// How long the UPS is waited for: some drivers take half a minute to know it.
 const ANSWER: Duration = Duration::from_secs(75);
 
+/// How long upsmon has to log in to it.
+const LOGIN: Duration = Duration::from_secs(20);
+
 /// The folders the programs of the system are in.
 const PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
@@ -263,13 +266,15 @@ fn put_back() -> Result<(), String> {
     }
     attempt("systemctl", &["restart", "--no-block", "nut-server.service"]);
     let upsmon_conf = fs::read_to_string(conf.join("upsmon.conf")).unwrap_or_default();
+    let mut upsmon = false;
     if watched_by_us(&upsmon_conf).is_some() {
         // Its files are there also where the user chose to leave the computer on, with upsmon turned
         // off: a repair turns on no shutdown that was not asked for. One at work reads them again.
         if had_shutdown(good) {
             attempt("systemctl", &["enable", "--quiet", "nut-monitor.service"]);
         }
-        if attempt("systemctl", &["is-enabled", "--quiet", "nut-monitor.service"]) {
+        upsmon = attempt("systemctl", &["is-enabled", "--quiet", "nut-monitor.service"]);
+        if upsmon {
             attempt("systemctl", &["restart", "--no-block", "nut-monitor.service"]);
         }
     }
@@ -280,6 +285,10 @@ fn put_back() -> Result<(), String> {
         return Err(tf("repair.no_answer", &[&setup::BEFORE_REPAIR]));
     }
     say(&setup::name_line(&name));
+    // Where it was to shut this computer down, that it runs is not enough: it may be refused.
+    if upsmon && had_shutdown(good) && !watches(&name) {
+        return Err(t("shutdown.not_watched").to_string());
+    }
     Ok(())
 }
 
@@ -539,6 +548,19 @@ fn answers(name: &str) -> bool {
     while Instant::now() < until {
         // A driver that is still getting to know its UPS gives a state with nothing in it.
         if nut::fetch(LOCAL_HOST, setup::UPSD_PORT, name).is_ok_and(|reading| reading.data.level() != Level::Unknown) {
+            return true;
+        }
+        thread::sleep(Duration::from_secs(1));
+    }
+    false
+}
+
+/// Whether upsmon is logged in to the UPS, waiting for it: it tries every few seconds. An upsd that does
+/// not tell is no reason to say it is not.
+fn watches(name: &str) -> bool {
+    let until = Instant::now() + LOGIN;
+    while Instant::now() < until {
+        if nut::fetch(LOCAL_HOST, setup::UPSD_PORT, name).is_ok_and(|reading| reading.data.watched != Some(false)) {
             return true;
         }
         thread::sleep(Duration::from_secs(1));
