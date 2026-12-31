@@ -548,14 +548,17 @@ fn have_nut_shut_down(cfg: &Config) -> Result<(), String> {
     Err(told.unwrap_or_else(|| t("setup.stopped").to_string()))
 }
 
-/// Has upsmon, with those settings, no longer shut this computer down, where a setup before this one
-/// had it do so. The limit stays in ups.conf: with no upsmon it only tells when the battery is low.
+/// Has upsmon, with those settings, not shut this computer down, where a setup before this one had it do
+/// so. It is turned off where it has nothing to watch, too: on many systems it comes turned on, and would
+/// fail at each start of the computer. The limit stays in ups.conf: with no upsmon it only tells when the
+/// battery is low.
 fn leave_on(upsmon_conf: &str) -> Result<(), String> {
-    let Some(ours) = watched_by_us(upsmon_conf) else {
-        return Ok(());
-    };
-    if ours {
+    let watched = watched_by_us(upsmon_conf);
+    if watched == Some(true) {
         say(t("setup.step_stay_on"));
+    }
+    let ours = watched != Some(false);
+    if ours {
         attempt("systemctl", &["disable", "--quiet", "--now", "nut-monitor.service"]);
     }
     if !nut::upsmon_running() {

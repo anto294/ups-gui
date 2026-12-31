@@ -130,5 +130,16 @@ if timeout 60 ups-gui --setup-nut 0665:5161 low 2>/tmp/said; then echo "the UPS 
 grep -F ups@192.0.2.1 /tmp/said
 grep -qxF "$nas" "$upsmon_conf"
 echo "the client of a NAS is left alone: $((SECONDS - began)) s"
+
+# To leave the computer on: upsmon, with nothing to watch, is off, now and at the next start.
+sed -i '/^MONITOR /d' "$upsmon_conf"
+began=$SECONDS
+timeout 60 ups-gui --setup-nut 0665:5161
+test "$(upsc ups@localhost ups.status 2>/dev/null)" = OL
+if systemctl -q is-enabled nut-monitor.service || systemctl -q is-active nut-monitor.service; then
+  echo "upsmon is on, with nothing to watch" >&2
+  exit 1
+fi
+echo "set up to leave the computer on: $((SECONDS - began)) s"
 INSIDE
 echo "set up: $image"
