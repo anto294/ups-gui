@@ -373,8 +373,12 @@ const UPSD: &str = "upsd";
 /// for a user.
 const SERVER_DIRS: [&str; 4] = ["/usr/sbin", "/sbin", "/usr/local/sbin", "/usr/bin"];
 
-/// The folders NUT keeps its settings in, by distribution; the first is the most common.
+/// The folders NUT keeps its settings in, by distribution: the second is that of the ones below.
 const CONF_DIRS: [&str; 2] = ["/etc/nut", "/etc/ups"];
+
+/// The distributions whose NUT keeps its settings in the second, as they and those made from them name
+/// themselves in os-release.
+const SECOND_DIR: [&str; 3] = ["fedora", "rhel", "suse"];
 
 /// Whether upsd runs on this computer.
 pub fn upsd_running() -> bool {
@@ -389,12 +393,22 @@ pub fn upsd_installed() -> bool {
         .any(|dir| dir.join(UPSD).is_file())
 }
 
-/// The folder of the settings of NUT on this computer; the most common one when none is there.
+/// The folder of the settings of NUT on this computer; where NUT is not there yet, the one it will have.
 pub fn conf_dir() -> &'static str {
     CONF_DIRS
         .into_iter()
         .find(|dir| std::path::Path::new(dir).is_dir())
-        .unwrap_or(CONF_DIRS[0])
+        .unwrap_or_else(|| conf_dir_of(&std::fs::read_to_string("/etc/os-release").unwrap_or_default()))
+}
+
+/// The folder of the settings of NUT on a distribution, by what its os-release says.
+fn conf_dir_of(os_release: &str) -> &'static str {
+    let second = os_release
+        .lines()
+        .filter_map(|line| line.strip_prefix("ID=").or_else(|| line.strip_prefix("ID_LIKE=")))
+        .flat_map(|names| names.trim_matches('"').split_whitespace())
+        .any(|name| SECOND_DIR.contains(&name));
+    CONF_DIRS[usize::from(second)]
 }
 
 /// Whether a process of that name runs, by the names /proc gives.
@@ -677,6 +691,28 @@ mod tests {
     /// A deadline far enough for a test.
     fn soon() -> Instant {
         Instant::now() + Duration::from_secs(5)
+    }
+
+    #[test]
+    fn the_folder_of_nut_is_that_of_the_distribution() {
+        let of = |ids: &str| conf_dir_of(&format!("NAME=\"A system\"\n{ids}\nVERSION_ID=1\n"));
+        for ids in [
+            "ID=debian",
+            "ID=ubuntu\nID_LIKE=debian",
+            "ID=linuxmint\nID_LIKE=\"ubuntu debian\"",
+            "ID=arch",
+            "",
+        ] {
+            assert_eq!(of(ids), "/etc/nut", "{ids}");
+        }
+        for ids in [
+            "ID=fedora",
+            "ID=\"opensuse-leap\"\nID_LIKE=\"suse opensuse\"",
+            "ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"",
+            "ID=\"rocky\"\nID_LIKE=\"rhel centos fedora\"",
+        ] {
+            assert_eq!(of(ids), "/etc/ups", "{ids}");
+        }
     }
 
     #[test]
