@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- On openSUSE and Arch Linux the guided setup failed at once where something else was installing, as the updates of the desktop in the background often are. It waits for up to two minutes, as it did on Debian and Ubuntu already.
+
 ## [0.6.0] - 2026-12-31
 
 ups-gui comes to Fedora and openSUSE, and no longer takes a computer for protected where NUT runs but does not watch the UPS: look at the overview after this update, and if it warns, run the guided setup again or press "Repair NUT". The way from the guided setup to a computer that turns itself off in a blackout was gone through in virtual machines of nine systems.
