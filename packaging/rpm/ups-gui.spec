@@ -24,7 +24,7 @@
 %endif
 
 Name:           ups-gui
-Version:        0.5.3%{?snapshot:~%{snapshot}}
+Version:        0.6.0%{?snapshot:~%{snapshot}}
 Release:        1%{?dist}
 Summary:        Monitor a UPS managed by NUT from the system tray
 
@@ -203,5 +203,5 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/%{app_id}.metainfo.xm
 %{_datadir}/plasma/plasmoids/%{app_id}
 
 %changelog
-* Wed Dec 30 2026 anto294 <10341813+anto294@users.noreply.github.com> - 0.5.3-1
+* Thu Dec 31 2026 anto294 <10341813+anto294@users.noreply.github.com> - 0.6.0-1
 - First packages for Fedora and openSUSE
