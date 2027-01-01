@@ -16,6 +16,7 @@ use zbus::zvariant::Value;
 
 use crate::config::APP_ID;
 use crate::i18n::{capitalized, t};
+use crate::launch;
 use crate::power::{self, Word};
 use crate::tray;
 
@@ -311,12 +312,7 @@ fn notify(conn: &Connection, note: &Note) -> zbus::Result<u32> {
     // Its name is said by the desktop: the title is for what happened, and only the body is markup.
     let (title, rest) = note.text.split_once('\n').unwrap_or((&note.text, ""));
     let body = tray::plain(&capitalized(rest));
-    let open = t("notify.open");
-    let actions: Vec<&str> = match note.about {
-        About::Program => Vec::new(),
-        About::Power | About::Device => vec![DEFAULT_ACTION, open, OPEN_ACTION, open],
-        About::Shutdown => vec![DEFAULT_ACTION, open, STOP_ACTION, t("shutdown.stop")],
-    };
+    let actions = actions(note.about, &launch::desktop());
     let mut hints: HashMap<&str, Value> = HashMap::new();
     hints.insert("urgency", Value::U8(if note.critical { 2 } else { 1 }));
     // The desktop entry: the desktop files the notification under the application.
@@ -335,9 +331,41 @@ fn notify(conn: &Connection, note: &Note) -> zbus::Result<u32> {
     reply.body().deserialize()
 }
 
+/// The desktops, as XDG_CURRENT_DESKTOP names them, that make a button of what a click does, too.
+const CLICK_IS_A_BUTTON: [&str; 2] = ["XFCE", "LXQt"];
+
+/// What a click does, and the button, each with its words. Where the click would be a button too there would be
+/// two alike, and it is the button alone.
+fn actions(about: About, desktop: &str) -> Vec<&'static str> {
+    let open = t("notify.open");
+    let button = match about {
+        About::Program => return Vec::new(),
+        About::Power | About::Device => [OPEN_ACTION, open],
+        About::Shutdown => [STOP_ACTION, t("shutdown.stop")],
+    };
+    let is_button = |name: &str| CLICK_IS_A_BUTTON.iter().any(|button| name.eq_ignore_ascii_case(button));
+    if desktop.split(':').any(is_button) {
+        button.to_vec()
+    } else {
+        [[DEFAULT_ACTION, open], button].concat()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_notification_has_one_button() {
+        assert_eq!(actions(About::Power, "ubuntu:GNOME"), ["default", "Open", "open", "Open"]);
+        assert_eq!(
+            actions(About::Shutdown, "KDE"),
+            ["default", "Open", "stop", "Do not shut down"]
+        );
+        assert_eq!(actions(About::Device, "XFCE"), ["open", "Open"]);
+        assert_eq!(actions(About::Shutdown, "LXQt"), ["stop", "Do not shut down"]);
+        assert_eq!(actions(About::Program, "KDE"), Vec::<&str>::new());
+    }
 
     #[test]
     fn the_next_one_about_the_power_closes_what_it_would_wait_for() {
