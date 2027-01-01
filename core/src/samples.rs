@@ -138,6 +138,11 @@ pub(crate) fn path() -> PathBuf {
     config::state_dir().join(FILE)
 }
 
+/// Whether there is any on file: a UPS was seen here.
+pub fn any() -> bool {
+    path().exists()
+}
+
 /// A line of the file: the time, then each value or a dash.
 fn line(sample: &Sample) -> String {
     let value = |v: Option<f64>| v.map_or_else(|| "-".to_string(), |v| format!("{v:.1}"));
