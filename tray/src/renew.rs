@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::i18n::{t, tf};
+use crate::notify;
 use crate::nut::UpsData;
 
 // ---------------------------
@@ -101,6 +102,7 @@ fn start_again(path: &Path) -> Result<Infallible, String> {
         return Err(works.to_string());
     }
     eprintln!("ups-gui: {}", t("app.renewed"));
+    notify::finish();
     Err(Command::new(path).arg("--hidden").exec().to_string())
 }
 

@@ -135,6 +135,7 @@ fn upsmon_setup() -> ExitCode {
 fn run_window(page: &str) -> ExitCode {
     let Some(mut command) = launch::window_command(page) else {
         tray::tell_no_window();
+        notify::finish();
         return ExitCode::FAILURE;
     };
     match command.status() {

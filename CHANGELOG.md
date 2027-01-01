@@ -19,6 +19,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - On GNOME the icon went away at each update of ups-gui, until the next login, with ups-gui still at work. It stays in its place.
 - The notice that the computer is about to shut down, with the button that stops it, could stay out of sight: on KDE Plasma where the notice of the blackout had been put aside with its arrow, on GNOME with the window of ups-gui in front. The computer then turned off without a word, where ups-gui was the one to do it. Every notification about the power now comes up on screen.
 - GNOME shows one notification at a time. With the power gone again, the one on screen could still say that it was back, and one about a battery to be replaced could hide that of a blackout until it was closed. Each one about the power now closes the ones before.
+- A desktop slow to show its first notification, as at login, made ups-gui lose track of it: on GNOME it stayed there and hid all the others. The readings of the UPS, and the shutdown, no longer wait for the desktop either.
 
 ## [0.6.0] - 2026-12-31
 
