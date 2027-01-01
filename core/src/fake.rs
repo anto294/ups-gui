@@ -258,10 +258,7 @@ mod tests {
         fake.set("trial", "battery.charge", "90");
         fake.set("trial", "battery.runtime", "900");
         let lost = alerts.observe(&read(&fake, "trial"), 5).unwrap();
-        assert_eq!(
-            lost.text,
-            "Mains power lost, the UPS is on battery: On battery · 90% · 15 min"
-        );
+        assert_eq!(lost.text, "The power is out\nOn battery · 90% · 15 min");
         assert!(lost.critical && lost.lasting);
 
         // The battery runs down: little runtime first, then almost empty.
@@ -269,18 +266,21 @@ mod tests {
         fake.set("trial", "battery.runtime", "240");
         assert_eq!(
             alerts.observe(&read(&fake, "trial"), 5).unwrap().text,
-            "About 4 min of battery left"
+            "About 4 min of battery left\nThe power is still out: save your work."
         );
         fake.set("trial", "ups.status", "OB DISCHRG LB");
         fake.set("trial", "battery.charge", "12");
         let low = read(&fake, "trial").unwrap();
         assert_eq!(low.level(), Level::LowBattery);
-        assert!(alerts.observe(&Ok(low), 5).unwrap().text.contains("almost empty"));
+        assert_eq!(
+            alerts.observe(&Ok(low), 5).unwrap().text,
+            "The battery is almost empty\nOn battery, battery almost empty · 12% · 4 min. Save your work and shut down now."
+        );
 
         // The power is back.
         fake.set("trial", "ups.status", "OL CHRG");
         let back = alerts.observe(&read(&fake, "trial"), 5).unwrap();
-        assert_eq!((back.text.as_str(), back.lasting), ("Mains power restored", false));
+        assert_eq!((back.text.as_str(), back.lasting), ("The power is back", false));
         assert!(alerts.observe(&read(&fake, "trial"), 5).is_none());
     }
 
@@ -328,7 +328,7 @@ mod tests {
         let lost = alerts.observe(&read(&fake, ""), 5).unwrap();
         assert_eq!(
             lost.text,
-            "Communication with the UPS lost: Stale data: the driver of the UPS does not answer"
+            "Communication with the UPS lost\nStale data: the driver of the UPS does not answer"
         );
         fake.fail(Some("DRIVER-NOT-CONNECTED"));
         assert_eq!(cause(&fake, ""), Cause::Driver);

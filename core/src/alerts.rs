@@ -12,7 +12,8 @@ const FAILURES_BEFORE_ALERT: u32 = 3;
 /// A notification to send.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Alert {
-    /// What to say, in the language of the session.
+    /// What to say, in the language of the session: the first line is the title, what happened; the rest,
+    /// where there is any, says more.
     pub text: String,
     /// Whether it cannot wait: the power is out, or the battery is almost empty.
     pub critical: bool,
@@ -129,21 +130,23 @@ impl Alerts {
                 };
                 let was_on_battery = matches!(self.last_level, Level::OnBattery | Level::LowBattery);
                 // Heard again: with the power still out, the notice of the blackout is back on screen.
+                let on_battery = || blackout(format!("{}\n{}", t("easy.battery"), d.summary()));
+                let low = || blackout(format!("{}\n{}. {}", t("easy.low"), d.summary(), t("easy.low_note")));
                 let back = || match level {
-                    Level::OnBattery => blackout(tf("notify.on_battery", &[&d.summary()])),
-                    Level::LowBattery => blackout(tf("notify.low", &[&d.summary()])),
+                    Level::OnBattery => on_battery(),
+                    Level::LowBattery => low(),
                     _ => alert(t("notify.back").to_string(), false),
                 };
                 let out = if level == self.last_level {
                     self.lost_notified.then(back)
                 } else if level == Level::LowBattery {
-                    Some(blackout(tf("notify.low", &[&d.summary()])))
+                    Some(low())
                 } else if level == Level::OnBattery && self.last_level != Level::LowBattery {
-                    Some(blackout(tf("notify.on_battery", &[&d.summary()])))
+                    Some(on_battery())
                 } else if level == Level::Online && was_on_battery {
                     Some(alert(t("notify.restored").to_string(), false))
                 } else if level == Level::Unprotected {
-                    Some(alert(tf("notify.unprotected", &[&d.status_text()]), true))
+                    Some(alert(format!("{}\n{}", t("easy.unprotected"), d.status_text()), true))
                 } else if level == Level::Online && self.last_level == Level::Unprotected {
                     Some(alert(t("notify.protected").to_string(), false))
                 } else {
@@ -244,16 +247,17 @@ mod tests {
         assert!(n.observe(&data("OL"), 5).is_none());
         assert!(n.observe(&data("OL CHRG"), 5).is_none());
         let lost = n.observe(&data("OB DISCHRG"), 5).unwrap();
-        assert!(lost.text.contains("Mains power lost") && lost.critical && lost.lasting);
+        assert_eq!(lost.text, "The power is out\nOn battery");
+        assert!(lost.critical && lost.lasting);
         assert!(n.observe(&data("OB DISCHRG"), 5).is_none());
         let low = n.observe(&data("OB LB"), 5).unwrap();
         assert!(low.text.contains("almost empty") && low.critical && low.lasting);
         let restored = n.observe(&data("OL"), 5).unwrap();
-        assert!(restored.text.contains("Mains power restored") && !restored.critical && !restored.lasting);
+        assert!(restored.text == "The power is back" && !restored.critical && !restored.lasting);
 
         // Bypass is told when it starts and when it ends, not while it lasts.
         let bypass = n.observe(&data("OL BYPASS"), 5).unwrap();
-        assert!(bypass.text.contains("not protecting your devices: On line, bypass") && bypass.critical);
+        assert!(bypass.text == "Your devices are not protected\nOn line, bypass" && bypass.critical);
         assert!(n.observe(&data("OL BYPASS"), 5).is_none());
         assert!(n
             .observe(&data("OL"), 5)
@@ -264,7 +268,7 @@ mod tests {
         let err = Err("x".to_string());
         assert!(n.observe(&err, 5).is_none());
         assert!(n.observe(&err, 5).is_none());
-        assert!(n.observe(&err, 5).unwrap().text.contains("lost: x"));
+        assert!(n.observe(&err, 5).unwrap().text.ends_with("lost\nx"));
         assert!(n.observe(&err, 5).is_none());
         assert!(n
             .observe(&data("OL"), 5)
@@ -282,13 +286,13 @@ mod tests {
         assert!(n.observe(&data("OB DISCHRG"), 5).is_some());
         assert!(n.observe(&gone, 5).is_none() && n.observe(&gone, 5).is_none());
         let lost = n.observe(&gone, 5).unwrap();
-        assert!(lost.text.contains("no answer. Save your work"), "{}", lost.text);
+        assert!(lost.text.contains("no answer. The power is out"), "{}", lost.text);
         assert!(lost.critical && lost.lasting);
         assert!(n.observe(&gone, 5).is_none());
         // Heard again with the power still out, then with the power back.
         let still = n.observe(&data("OB DISCHRG"), 5).unwrap();
-        assert!(still.text.contains("on battery") && still.lasting, "{}", still.text);
-        assert_eq!(n.observe(&data("OL"), 5).unwrap().text, "Mains power restored");
+        assert!(still.text.starts_with("The power is out") && still.lasting, "{}", still.text);
+        assert_eq!(n.observe(&data("OL"), 5).unwrap().text, "The power is back");
     }
 
     #[test]
@@ -300,9 +304,9 @@ mod tests {
         }
         // The power goes in the middle of one: that is told, and so is its end.
         assert!(n.observe(&data("OB CAL"), 5).is_none());
-        assert!(n.observe(&data("OB DISCHRG"), 5).unwrap().text.contains("Mains power lost"));
+        assert!(n.observe(&data("OB DISCHRG"), 5).unwrap().text.contains("The power is out"));
         assert!(n.observe(&data("OB CAL"), 5).is_none());
-        assert!(n.observe(&data("OL"), 5).unwrap().text.contains("Mains power restored"));
+        assert!(n.observe(&data("OL"), 5).unwrap().text.contains("The power is back"));
     }
 
     #[test]
@@ -329,16 +333,16 @@ mod tests {
     fn little_runtime_is_said_once_in_a_blackout() {
         let mut n = Alerts::new();
         assert!(n.observe(&data("OL"), 5).is_none());
-        assert!(n.observe(&on_battery(900), 5).unwrap().text.contains("Mains power lost"));
+        assert!(n.observe(&on_battery(900), 5).unwrap().text.starts_with("The power is out"));
         assert!(n.observe(&on_battery(400), 5).is_none());
         let little = n.observe(&on_battery(290), 5).unwrap();
-        assert_eq!(little.text, "About 4 min of battery left");
+        assert!(little.text.starts_with("About 4 min of battery left\n"));
         assert!(little.critical && little.lasting);
         assert!(n.observe(&on_battery(200), 5).is_none());
         assert!(n.observe(&data("OL"), 5).is_some());
 
         // The next blackout is warned of again; one that starts with little left says so itself.
-        assert!(n.observe(&on_battery(120), 5).unwrap().text.contains("Mains power lost"));
+        assert!(n.observe(&on_battery(120), 5).unwrap().text.starts_with("The power is out"));
         assert!(n.observe(&on_battery(100), 5).is_none());
         assert!(n.observe(&data("OL"), 5).is_some());
 

@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use crate::config::{self, Config};
-use crate::i18n::tf;
+use crate::i18n::{one_line, tf};
 use crate::launch;
 use zbus::blocking::{connection, Connection};
 use zbus::names::BusName;
@@ -155,7 +155,7 @@ pub fn switch(option: &str, on: bool) -> ExitCode {
     let mut cfg = match Config::read() {
         Ok(cfg) => cfg,
         Err(e) => {
-            eprintln!("ups-gui: {}", tf("settings.unreadable", &[&e]));
+            eprintln!("ups-gui: {}", one_line(&tf("settings.unreadable", &[&e])));
             return ExitCode::FAILURE;
         }
     };

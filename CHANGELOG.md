@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- The notifications say in their title what happened, such as "The power is out", and the rest below. The title was the name of ups-gui, which the desktop shows already, and in its list GNOME cut the text after a few words.
+
 ### Fixed
 
 - On openSUSE and Arch Linux the guided setup failed at once where something else was installing, as the updates of the desktop in the background often are. It waits for up to two minutes, as it did on Debian and Ubuntu already.

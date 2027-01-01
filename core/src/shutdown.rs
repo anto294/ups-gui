@@ -65,17 +65,13 @@ impl Reason {
         }
     }
 
-    /// The notice of the shutdown, that many seconds before it.
+    /// The notice of the shutdown, that many seconds before it: what is about to happen, then why.
     fn notice(self, cfg: &Config, seconds: u64) -> String {
-        format!("{} {}", self.text(cfg), countdown_text(cfg.shutdown_action, seconds))
-    }
-}
-
-/// What is about to happen, and in how many seconds.
-pub fn countdown_text(action: ShutdownAction, seconds: u64) -> String {
-    match action {
-        ShutdownAction::PowerOff => tf("shutdown.off_in", &[&seconds]),
-        ShutdownAction::Hibernate => tf("shutdown.hibernates_in", &[&seconds]),
+        let text = match cfg.shutdown_action {
+            ShutdownAction::PowerOff => "shutdown.off_in",
+            ShutdownAction::Hibernate => "shutdown.hibernates_in",
+        };
+        tf(text, &[&seconds, &self.text(cfg)])
     }
 }
 
