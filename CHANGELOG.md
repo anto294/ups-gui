@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed
 
 - The notifications say in their title what happened, such as "The power is out", and the rest below. The title was the name of ups-gui, which the desktop shows already, and in its list GNOME cut the text after a few words.
+- A click on the notification of a blackout closes it as it opens the window. On GNOME it stayed in front of the window.
 
 ### Fixed
 
@@ -16,6 +17,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A settings file with nothing in it was taken for the default settings, which never shut the computer down, and nothing said so. ups-gui now says that the settings cannot be read.
 - A computer that went off in a blackout, and was on again within ten minutes, was taken for one that had stayed on. The history gave the blackout more time than the battery had held, and the next one could then say that the battery was to be replaced.
 - On GNOME the icon went away at each update of ups-gui, until the next login, with ups-gui still at work. It stays in its place.
+- The notice that the computer is about to shut down, with the button that stops it, could stay out of sight: on KDE Plasma where the notice of the blackout had been put aside with its arrow, on GNOME with the window of ups-gui in front. The computer then turned off without a word, where ups-gui was the one to do it. Every notification about the power now comes up on screen.
+- GNOME shows one notification at a time. With the power gone again, the one on screen could still say that it was back, and one about a battery to be replaced could hide that of a blackout until it was closed. Each one about the power now closes the ones before.
 
 ## [0.6.0] - 2026-12-31
 
