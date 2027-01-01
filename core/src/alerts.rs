@@ -33,7 +33,8 @@ const READINGS_BEFORE_AGAIN: u32 = 20;
 /// much load. Apart from `Alerts`, so that neither hides the notice of a blackout.
 #[derive(Default)]
 pub struct Conditions {
-    /// Whether the battery to replace was told; once each time the program runs.
+    /// Whether the battery to replace was told: once each time the program runs, and again after a
+    /// blackout.
     replace_told: bool,
     /// Good readings left before an overload is told again; 0 when the next one is.
     overload_wait: u32,
@@ -54,7 +55,11 @@ impl Conditions {
                 lasting: false,
             });
         };
-        if data.has_flag("RB") && !self.replace_told {
+        if matches!(data.level(), Level::OnBattery | Level::LowBattery) {
+            // The notice of the blackout says it too, and closes the one of before: once the power is back
+            // it is for who had not read it.
+            self.replace_told = false;
+        } else if data.has_flag("RB") && !self.replace_told {
             self.replace_told = true;
             tell("notify.replace_battery");
         }
@@ -341,7 +346,6 @@ mod tests {
             both[0].text.contains("battery") && both[1].text.contains("too much load"),
             "{both:?}"
         );
-        assert_eq!(c.observe(&data("OB RB OVER")), []);
         // The load swings around the limit: it is the same overload.
         assert_eq!(c.observe(&data("OL RB")), []);
         assert_eq!(c.observe(&data("OL RB OVER")), []);
@@ -350,6 +354,18 @@ mod tests {
             assert_eq!(c.observe(&data("OL RB")), []);
         }
         assert_eq!(c.observe(&data("OL OVER")).len(), 1);
+    }
+
+    #[test]
+    fn a_battery_to_replace_is_told_again_once_a_blackout_is_over() {
+        let mut c = Conditions::default();
+        // The UPS finds it out in the blackout: its notice is there, and this waits.
+        assert_eq!(c.observe(&data("OB DISCHRG RB")), []);
+        assert_eq!(c.observe(&data("OB LB RB")), []);
+        assert_eq!(c.observe(&data("OL CHRG RB")).len(), 1);
+        assert_eq!(c.observe(&data("OL RB")), []);
+        assert_eq!(c.observe(&data("OB RB")), []);
+        assert_eq!(c.observe(&data("OL RB")).len(), 1);
     }
 
     #[test]
