@@ -125,8 +125,18 @@ pub fn run(words: &[String]) -> ExitCode {
         eprintln!("ups-gui: {}", t("setup.usage"));
         return ExitCode::from(2);
     };
-    match carry_out(&plan) {
-        Ok(()) => ExitCode::SUCCESS,
+    finish(carry_out(&plan))
+}
+
+/// Ends a setup or a repair, and tells how it went. What is said to work is to be there also when the power
+/// goes away in this very minute, as for who pulls the plug to try it with a battery that is old: it is
+/// said once the disk has it all.
+fn finish(done: Result<(), String>) -> ExitCode {
+    match done {
+        Ok(()) => {
+            attempt("sync", &["--file-system", "/etc", "/var/lib"]);
+            ExitCode::SUCCESS
+        }
         Err(problem) => {
             eprintln!("{problem}");
             ExitCode::FAILURE
@@ -222,13 +232,7 @@ pub fn repair(words: &[String]) -> ExitCode {
         eprintln!("ups-gui: {}", t("repair.usage"));
         return ExitCode::from(2);
     }
-    match put_back() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(problem) => {
-            eprintln!("{problem}");
-            ExitCode::FAILURE
-        }
-    }
+    finish(put_back())
 }
 
 /// Every step of a repair, in order; the error is for the user.
