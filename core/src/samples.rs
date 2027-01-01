@@ -98,7 +98,7 @@ impl Measure {
     /// A value of it in words: "87 %", "229.4 V".
     pub fn label(self, value: f64) -> String {
         match self {
-            Self::Charge | Self::Load => format!("{value:.0} %"),
+            Self::Charge | Self::Load => format!("{value:.0}\u{a0}%"),
             Self::Voltage => format!("{value:.1} V"),
         }
     }
@@ -106,7 +106,7 @@ impl Measure {
     /// An end of its axis in words, which is a round number: "100 %", "240 V".
     pub fn end_label(self, value: f64) -> String {
         match self {
-            Self::Charge | Self::Load => format!("{value:.0} %"),
+            Self::Charge | Self::Load => format!("{value:.0}\u{a0}%"),
             Self::Voltage => format!("{value:.0} V"),
         }
     }
@@ -566,13 +566,13 @@ mod tests {
 
     #[test]
     fn values_and_times_are_labelled() {
-        assert_eq!(Measure::Charge.label(86.6), "87 %");
+        assert_eq!(Measure::Charge.label(86.6), "87\u{a0}%");
         assert_eq!(Measure::Voltage.label(229.44), "229.4 V");
         assert_eq!(Measure::Voltage.end_label(240.0), "240 V");
         assert_eq!(Measure::from_name("load"), Some(Measure::Load));
         assert_eq!(
             Measure::Charge.summary(99.0, 80.4, 100.0),
-            "Last reading 99 %, lowest 80 %, highest 100 %"
+            "Last reading 99\u{a0}%, lowest 80\u{a0}%, highest 100\u{a0}%"
         );
         assert_eq!(time_labels(60), ["−60 min", "−45 min", "−30 min", "−15 min", "now"]);
         assert_eq!(time_labels(360), ["−6 h", "−4 h", "−2 h", "now"]);

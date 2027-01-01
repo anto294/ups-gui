@@ -302,7 +302,7 @@ mod tests {
             (view.level, view.charging, view.charge, view.load),
             (Level::Online, true, Some(87), None)
         );
-        assert_eq!(view.charge_text, "87 %");
+        assert_eq!(view.charge_text, "87\u{a0}%");
         assert_eq!(view.source, "u@nas");
         // The upsmon of this computer, for a UPS of another one: not to be changed from here.
         assert_eq!(

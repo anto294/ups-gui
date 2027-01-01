@@ -258,7 +258,7 @@ mod tests {
         fake.set("trial", "battery.charge", "90");
         fake.set("trial", "battery.runtime", "900");
         let lost = alerts.observe(&read(&fake, "trial"), 5).unwrap();
-        assert_eq!(lost.text, "The power is out\nOn battery · 90% · 15 min");
+        assert_eq!(lost.text, "The power is out\nOn battery · 90\u{a0}% · 15 min");
         assert!(lost.critical && lost.lasting);
 
         // The battery runs down: little runtime first, then almost empty.
@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(low.level(), Level::LowBattery);
         assert_eq!(
             alerts.observe(&Ok(low), 5).unwrap().text,
-            "The battery is almost empty\nOn battery, battery almost empty · 12% · 4 min. Save your work and shut down now."
+            "The battery is almost empty\nOn battery, battery almost empty · 12\u{a0}% · 4 min. Save your work and shut down now."
         );
 
         // The power is back.

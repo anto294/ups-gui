@@ -228,7 +228,7 @@ mod tests {
         let weaker = Health::of(&seen);
         assert_eq!(weaker, Health::Weaker(Share::Time(69)));
         assert!(weaker.is_worse_than(Health::Good) && !weaker.is_worse_than(Health::Weaker(Share::Time(74))));
-        assert!(weaker.text().contains("69 %"), "{}", weaker.text());
+        assert!(weaker.text().contains("69\u{a0}%"), "{}", weaker.text());
         seen.extend([measured(7, 10, 60), measured(8, 10, 58)]);
         assert!(Health::of(&seen).is_worn());
         // A new battery: as good as the first.
