@@ -6,7 +6,6 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::io;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -210,17 +209,6 @@ fn format(blackouts: &[Blackout]) -> String {
     text
 }
 
-/// Writes the file, beside itself first and then renamed.
-fn save(blackouts: &[Blackout]) -> io::Result<()> {
-    let path = path();
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let partial = path.with_extension("tsv.partial");
-    fs::write(&partial, format(blackouts))?;
-    fs::rename(partial, path)
-}
-
 // ---------------------------
 //   Recorder
 // ---------------------------
@@ -230,6 +218,8 @@ pub struct Recorder {
     blackouts: Vec<Blackout>,
     /// Whether the computer slept since the last good reading.
     slept: bool,
+    /// Whether the list changed since it was last written.
+    unsaved: bool,
 }
 
 // ---------------------------
@@ -241,6 +231,7 @@ impl Recorder {
         Self {
             blackouts: fs::read_to_string(path()).map(|text| parse(&text)).unwrap_or_default(),
             slept: false,
+            unsaved: false,
         }
     }
 
@@ -251,18 +242,25 @@ impl Recorder {
         self.slept = true;
     }
 
-    /// Takes a reading, at a time in seconds since 1970, and writes the file when the reading
-    /// changes the history. A failure to write is only logged: the next change tries again. The
-    /// answer is how the battery holds, when a blackout just over shows it worse than before.
+    /// Takes a reading, at a time in seconds since 1970. The answer is how the battery holds, when a
+    /// blackout just over shows it worse than before.
     pub fn observe(&mut self, result: &Result<UpsData, String>, now: u64) -> Option<Health> {
         let over = self.over();
-        if self.note(result, now) {
-            if let Err(e) = save(&self.blackouts) {
-                eprintln!("ups-gui: {}", tf("history.not_saved", &[&e]));
-            }
-        }
+        self.unsaved |= self.note(result, now);
         let (before, after) = (self.health(over), self.health(self.over()));
         (self.over() != over && after.is_worse_than(before)).then_some(after)
+    }
+
+    /// Writes the file when a reading changed the history. It waits for the disk, which may have a lot to
+    /// do: whatever a blackout calls for comes before. A failure is only logged: the next change tries
+    /// again.
+    pub fn save(&mut self) {
+        if !std::mem::take(&mut self.unsaved) {
+            return;
+        }
+        if let Err(e) = config::replace(&path(), &format(&self.blackouts)) {
+            eprintln!("ups-gui: {}", tf("history.not_saved", &[&e]));
+        }
     }
 
     /// How many blackouts are over: all, or all but the last.
@@ -371,6 +369,7 @@ mod tests {
         Recorder {
             blackouts: Vec::new(),
             slept: false,
+            unsaved: false,
         }
     }
 

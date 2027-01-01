@@ -297,8 +297,7 @@ impl Recorder {
             .write_all(lines.as_bytes())
     }
 
-    /// Writes the file again without the samples that are too old, beside itself first and then
-    /// renamed: a window never reads half of it.
+    /// Writes the file again without the samples that are too old.
     fn trim(&self, now: u64) -> io::Result<()> {
         let Ok(text) = fs::read_to_string(&self.path) else {
             return Ok(());
@@ -311,9 +310,7 @@ impl Recorder {
         if kept.len() == all.len() {
             return Ok(());
         }
-        let partial = self.path.with_extension("tsv.partial");
-        fs::write(&partial, kept.into_iter().map(line).collect::<String>())?;
-        fs::rename(partial, &self.path)
+        config::replace(&self.path, &kept.into_iter().map(line).collect::<String>())
     }
 }
 

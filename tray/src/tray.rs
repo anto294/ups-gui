@@ -494,7 +494,6 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 notify::device(&worse.text(), worse.is_worn());
             }
         }
-        readings.observe(&result, now);
         if let Some(alert) = alerts.observe(&result, cfg.warn_runtime) {
             if cfg.notify {
                 notify::alert(&alert.text, alert.critical, alert.lasting);
@@ -540,6 +539,10 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                 Err(text) => notify::alert(&text, true, false),
             }
         }
+        // They wait for the disk: whatever a blackout calls for is done by now. A new version, which
+        // takes the place of this one, finds all on file.
+        blackouts.save();
+        readings.observe(&result, now);
         renewal.observe(&result, keeper.counting() || trial.is_some());
         // The desktop reads the icon, the tooltip and the menu again at each update: only a
         // reading or a style that differs from the one shown is worth one.
