@@ -4,7 +4,7 @@
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use ksni::blocking::TrayMethods;
+use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::StandardItem;
 use serde_json::json;
 
@@ -197,11 +197,21 @@ impl UpsTray {
 }
 
 // ---------------------------
-//   ksni::Tray for UpsTray
+//   Item
 // ---------------------------
-impl ksni::Tray for UpsTray {
-    /// The left click opens the panel (the menu), as the right one does.
-    const MENU_ON_ACTIVATE: bool = true;
+/// The icon in the bar of a desktop where a click opens its panel (the menu), as the right button does; or,
+/// without `MENU`, where a click is for the program, and opens the window.
+struct Item<const MENU: bool>(UpsTray);
+
+// ---------------------------
+//   ksni::Tray for Item
+// ---------------------------
+impl<const MENU: bool> ksni::Tray for Item<MENU> {
+    const MENU_ON_ACTIVATE: bool = MENU;
+
+    fn activate(&mut self, _x: i32, _y: i32) {
+        open_window("", ksni::current_xdg_activation_token().as_deref());
+    }
 
     fn id(&self) -> String {
         "ups-gui".into()
@@ -217,30 +227,30 @@ impl ksni::Tray for UpsTray {
 
     fn icon_name(&self) -> String {
         // The desktop takes the name before the picture, when there is one.
-        match self.named {
-            Some(icons) if self.look.minimal => {
-                let reading = self.state.as_ref().map(|state| state.as_ref().ok());
+        match self.0.named {
+            Some(icons) if self.0.look.minimal => {
+                let reading = self.0.state.as_ref().map(|state| state.as_ref().ok());
                 // Before the first reading nothing is known: the picture, drawn barred, is enough.
-                reading.map_or_else(String::new, |data| icons.name(data, self.saving))
+                reading.map_or_else(String::new, |data| icons.name(data, self.0.saving))
             }
             _ => String::new(),
         }
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let (level, charge, charging) = self.drawn();
+        let (level, charge, charging) = self.0.drawn();
         ICON_SIZES
             .into_iter()
             .map(|size| ksni::Icon {
                 width: size,
                 height: size,
-                data: icon::rgba_to_argb(icon::render(size.unsigned_abs(), level, charge, charging, self.look)),
+                data: icon::rgba_to_argb(icon::render(size.unsigned_abs(), level, charge, charging, self.0.look)),
             })
             .collect()
     }
 
     fn tool_tip(&self) -> ksni::ToolTip {
-        let (title, description) = self.tip();
+        let (title, description) = self.0.tip();
         ksni::ToolTip {
             title: untagged(&title),
             description: plain(&description),
@@ -258,26 +268,26 @@ impl ksni::Tray for UpsTray {
             }
             .into()
         };
-        let mut items = match &self.state {
+        let mut items = match &self.0.state {
             Some(Ok(d)) => {
-                let mut items = if self.advanced {
+                let mut items = if self.0.advanced {
                     vec![line(d.model()), line(d.status_text()), ksni::MenuItem::Separator]
                 } else {
                     vec![line(d.plain_state().0), ksni::MenuItem::Separator]
                 };
-                items.extend(d.detail_lines(self.advanced).into_iter().map(line));
-                if self.saving {
+                items.extend(d.detail_lines(self.0.advanced).into_iter().map(line));
+                if self.0.saving {
                     items.push(line(t("saver.on").into()));
                 }
-                if !self.shutdown {
+                if !self.0.shutdown {
                     // Said only when it is news: nothing will shut this computer down.
                     items.push(line(format!("{}: {}", t("shutdown.label"), t("shutdown.off"))));
                 }
                 items
             }
-            _ => vec![line(self.summary())],
+            _ => vec![line(self.0.summary())],
         };
-        if self.counting {
+        if self.0.counting {
             items.extend([
                 ksni::MenuItem::Separator,
                 StandardItem {
@@ -310,6 +320,59 @@ impl ksni::Tray for UpsTray {
         ]);
         items
     }
+}
+
+// ---------------------------
+//   TrayIcon
+// ---------------------------
+/// The icon that runs, of the kind that its desktop wants.
+enum TrayIcon {
+    /// A click opens the menu.
+    Menu(Handle<Item<true>>),
+    /// A click opens the window.
+    Window(Handle<Item<false>>),
+}
+
+// ---------------------------
+//   TrayIcon impl
+// ---------------------------
+impl TrayIcon {
+    /// Registers the icon on that desktop, as XDG_CURRENT_DESKTOP names it.
+    fn start(first: UpsTray, desktop: &str) -> Result<Self, ksni::Error> {
+        Ok(if menu_on_click(desktop) {
+            Self::Menu(register(Item(first))?)
+        } else {
+            Self::Window(register(Item(first))?)
+        })
+    }
+
+    /// Has the icon show that; false when its service ended.
+    fn show(&self, next: &UpsTray) -> bool {
+        match self {
+            Self::Menu(handle) => handle.update(|item| item.0 = next.clone()),
+            Self::Window(handle) => handle.update(|item| item.0 = next.clone()),
+        }
+        .is_some()
+    }
+}
+
+/// Registers an icon. A missing system tray is no failure: the icon appears as soon as there is one, at login
+/// for example, or on GNOME once the AppIndicator extension is turned on.
+fn register<const MENU: bool>(item: Item<MENU>) -> Result<Handle<Item<MENU>>, ksni::Error> {
+    item.assume_sni_available(true)
+        // A name made of the number of the process would be the same after an update, which starts the icon
+        // again in its place: the extension of GNOME then takes the new icon for the old one, and away
+        // with it.
+        .disable_dbus_name(true)
+        .spawn()
+}
+
+/// Whether a click on an icon opens its menu there. KDE Plasma and GNOME do so for an icon that asks for it.
+/// The bar of Cinnamon, and with it that of every Linux Mint, tells the program all the same, and nothing
+/// would happen: elsewhere a click opens the window, which every bar knows how to ask for.
+fn menu_on_click(desktop: &str) -> bool {
+    let named = |wanted: &str| desktop.split(':').any(|name| name.eq_ignore_ascii_case(wanted));
+    (named("KDE") || named("GNOME")) && !named("Budgie")
 }
 
 // ---------------------------
@@ -380,9 +443,7 @@ fn no_window(desktop: &str) -> String {
 pub fn run(show_window: Option<&str>) -> Result<(), String> {
     // On Plasma its own panel takes the place of the icon, where it is installed.
     let mut applet = Applet::start();
-    // A missing system tray is no failure: the icon appears as soon as there is one, at login
-    // for example, or on GNOME once the AppIndicator extension is turned on.
-    let handle = if applet.is_some() {
+    let tray = if applet.is_some() {
         None
     } else {
         let first = UpsTray {
@@ -399,16 +460,8 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             notify: true,
             save_power: true,
         };
-        Some(
-            first
-                .assume_sni_available(true)
-                // A name made of the number of the process would be the same after an update, which starts
-                // the icon again in its place: the extension of GNOME then takes the new icon for the old
-                // one, and away with it.
-                .disable_dbus_name(true)
-                .spawn()
-                .map_err(|e| format!("the tray icon did not start: {e}"))?,
-        )
+        let started = TrayIcon::start(first, &launch::desktop());
+        Some(started.map_err(|e| format!("the tray icon did not start: {e}"))?)
     };
     if let Some(page) = show_window {
         open_window(page, launch::token().as_deref());
@@ -566,10 +619,8 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
             save_power: cfg.save_power,
         };
         if shown.as_ref() != Some(&next) {
-            if let Some(handle) = &handle {
-                if handle.update(|tray| *tray = next.clone()).is_none() {
-                    return Err("the tray icon's service ended".into());
-                }
+            if tray.as_ref().is_some_and(|tray| !tray.show(&next)) {
+                return Err("the tray icon's service ended".into());
             }
             if let Some(applet) = &mut applet {
                 let picture = if next.look.minimal {
@@ -646,6 +697,16 @@ mod tests {
         );
         assert_eq!(untagged("<img src=\"x\"> R&D"), "‹img src=\"x\"› R&D");
         assert_eq!(menu_label("my_ups"), "my__ups");
+    }
+
+    #[test]
+    fn a_click_opens_the_menu_only_where_the_bar_knows_how() {
+        for desktop in ["KDE", "GNOME", "ubuntu:GNOME", "GNOME-Classic:GNOME"] {
+            assert!(menu_on_click(desktop), "{desktop}");
+        }
+        for desktop in ["X-Cinnamon", "XFCE", "MATE", "LXQt", "Budgie:GNOME", ""] {
+            assert!(!menu_on_click(desktop), "{desktop}");
+        }
     }
 
     #[test]

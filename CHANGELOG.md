@@ -24,6 +24,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - During the first guided setup a notification said that the communication with the UPS was lost, and another that it was restored, of a UPS not yet set up.
 - On Wayland the window of ups-gui, open behind others, did not come forward when it was asked for from the menu of the icon, the panel of KDE Plasma or a notification: GNOME said that it was ready, and KDE Plasma coloured it among the open windows. It comes forward.
 - On Cinnamon, the desktop of Linux Mint, and on others whose panel is dark with a light theme, the icon had a dark outline: only the fill of the battery was to be seen.
+- On Cinnamon, and in the bar of every Linux Mint, a click on the icon did nothing. It opens the window, and the right button the menu; so it is on Xfce and the other desktops beside KDE Plasma and GNOME, where a click opens the menu as before.
 - A percent sign could end up on the line after its number.
 
 ### Security
