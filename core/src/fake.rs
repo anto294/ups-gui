@@ -248,7 +248,7 @@ mod tests {
     #[test]
     fn a_blackout_is_followed_from_the_wire_to_the_notifications() {
         let fake = FakeUpsd::with_ups("trial");
-        let mut alerts = Alerts::new();
+        let mut alerts = Alerts::new(true);
         let first = read(&fake, "").unwrap();
         assert_eq!((first.name.as_str(), first.level()), ("trial", Level::Online));
         assert!(alerts.observe(&Ok(first), 5).is_none());
@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn a_ups_that_goes_silent_is_told_and_so_is_its_return() {
         let fake = FakeUpsd::with_ups("trial");
-        let mut alerts = Alerts::new();
+        let mut alerts = Alerts::new(true);
         assert!(alerts.observe(&read(&fake, ""), 5).is_none());
 
         // The driver loses the UPS: upsd answers that its data are stale.

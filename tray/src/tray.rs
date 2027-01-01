@@ -413,7 +413,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         open_window(page);
     }
 
-    let mut alerts = Alerts::new();
+    let mut alerts = Alerts::new(samples::any());
     let mut conditions = Conditions::default();
     let mut blackouts = history::Recorder::new();
     let mut readings = samples::Recorder::new();

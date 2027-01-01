@@ -71,16 +71,30 @@ impl Conditions {
 }
 
 // ---------------------------
+//   Contact
+// ---------------------------
+/// How things stand with the UPS, and with what reads it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Contact {
+    /// None was ever seen here: there is none to lose.
+    Never,
+    /// It answers.
+    Heard,
+    /// That many readings in a row have failed.
+    Failing(u32),
+    /// It was said to be lost; so its return is said too.
+    Lost,
+}
+
+// ---------------------------
 //   Alerts
 // ---------------------------
 /// Decides when to notify, from one reading to the next.
 pub struct Alerts {
     /// The level of the last good reading.
     last_level: Level,
-    /// Failed readings in a row.
-    failures: u32,
-    /// Whether the loss of communication was notified, so that its end is too.
-    lost_notified: bool,
+    /// How things stand with the UPS.
+    contact: Contact,
     /// Whether this blackout was already said to leave little runtime.
     runtime_warned: bool,
     /// Whether the computer has just woken up: see [`Self::woken`].
@@ -91,12 +105,12 @@ pub struct Alerts {
 //   Alerts impl
 // ---------------------------
 impl Alerts {
-    /// With nothing seen yet.
-    pub fn new() -> Self {
+    /// With nothing seen yet in this run; `known` is whether a UPS was ever seen here before. One that
+    /// was not cannot be lost: its guided setup may well be under way.
+    pub fn new(known: bool) -> Self {
         Self {
             last_level: Level::Unknown,
-            failures: 0,
-            lost_notified: false,
+            contact: if known { Contact::Heard } else { Contact::Never },
             runtime_warned: false,
             just_woken: false,
         }
@@ -128,6 +142,7 @@ impl Alerts {
                     Level::Testing => self.last_level,
                     level => level,
                 };
+                let was_lost = self.contact == Contact::Lost;
                 let was_on_battery = matches!(self.last_level, Level::OnBattery | Level::LowBattery);
                 // Heard again: with the power still out, the notice of the blackout is back on screen.
                 let on_battery = || blackout(format!("{}\n{}", t("easy.battery"), d.summary()));
@@ -138,7 +153,7 @@ impl Alerts {
                     _ => alert(t("notify.back").to_string(), false),
                 };
                 let out = if level == self.last_level {
-                    self.lost_notified.then(back)
+                    was_lost.then(back)
                 } else if level == Level::LowBattery {
                     Some(low())
                 } else if level == Level::OnBattery && self.last_level != Level::LowBattery {
@@ -150,7 +165,7 @@ impl Alerts {
                 } else if level == Level::Online && self.last_level == Level::Unprotected {
                     Some(alert(t("notify.protected").to_string(), false))
                 } else {
-                    self.lost_notified.then(back)
+                    was_lost.then(back)
                 };
                 // Little runtime left is said once in a blackout, and not after a notification
                 // of this turn, which says the runtime too.
@@ -169,17 +184,21 @@ impl Alerts {
                     _ => false,
                 };
                 self.last_level = level;
-                self.failures = 0;
-                self.lost_notified = false;
+                self.contact = Contact::Heard;
                 out
             }
             Err(_) if self.just_woken => None,
             Err(e) => {
-                self.failures += 1;
-                if self.failures != FAILURES_BEFORE_ALERT || self.lost_notified {
+                let failures = match self.contact {
+                    Contact::Never | Contact::Lost => return None,
+                    Contact::Heard => 1,
+                    Contact::Failing(before) => before + 1,
+                };
+                if failures < FAILURES_BEFORE_ALERT {
+                    self.contact = Contact::Failing(failures);
                     return None;
                 }
-                self.lost_notified = true;
+                self.contact = Contact::Lost;
                 Some(if matches!(self.last_level, Level::OnBattery | Level::LowBattery) {
                     // It takes the place of the notice of the blackout, which may well go on.
                     blackout(tf("notify.lost_on_battery", &[e]))
@@ -188,15 +207,6 @@ impl Alerts {
                 })
             }
         }
-    }
-}
-
-// ---------------------------
-//   Default for Alerts
-// ---------------------------
-impl Default for Alerts {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -225,7 +235,7 @@ mod tests {
 
     #[test]
     fn a_ups_that_comes_back_after_a_sleep_was_not_lost() {
-        let mut alerts = Alerts::new();
+        let mut alerts = Alerts::new(true);
         let lost: Result<UpsData, String> = Err("no answer".into());
         assert_eq!(alerts.observe(&data("OL"), 0), None);
         alerts.woken(true);
@@ -242,8 +252,21 @@ mod tests {
     }
 
     #[test]
+    fn a_ups_never_seen_is_not_lost() {
+        let gone: Result<UpsData, String> = Err("no answer".into());
+        let lost = |n: &mut Alerts| (0..5).filter(|_| n.observe(&gone, 5).is_some()).count();
+        // The icon starts, and the guided setup with it: no UPS, then one.
+        let mut first = Alerts::new(false);
+        assert_eq!(lost(&mut first), 0);
+        assert_eq!(first.observe(&data("OL"), 5), None);
+        assert_eq!(lost(&mut first), 1);
+        // At another login NUT does not start: that is to be told.
+        assert_eq!(lost(&mut Alerts::new(true)), 1);
+    }
+
+    #[test]
     fn notifies_on_transitions_only() {
-        let mut n = Alerts::new();
+        let mut n = Alerts::new(true);
         assert!(n.observe(&data("OL"), 5).is_none());
         assert!(n.observe(&data("OL CHRG"), 5).is_none());
         let lost = n.observe(&data("OB DISCHRG"), 5).unwrap();
@@ -280,7 +303,7 @@ mod tests {
 
     #[test]
     fn a_ups_lost_in_a_blackout_is_told_for_as_long_as_it_lasts() {
-        let mut n = Alerts::new();
+        let mut n = Alerts::new(true);
         let gone: Result<UpsData, String> = Err("no answer".into());
         assert!(n.observe(&data("OL"), 5).is_none());
         assert!(n.observe(&data("OB DISCHRG"), 5).is_some());
@@ -297,7 +320,7 @@ mod tests {
 
     #[test]
     fn a_calibration_is_no_loss_of_power() {
-        let mut n = Alerts::new();
+        let mut n = Alerts::new(true);
         // As the first thing seen, and between two readings on line.
         for status in ["OB CAL DISCHRG", "OL", "OB CAL DISCHRG", "OB CAL LB", "OL CHRG"] {
             assert_eq!(n.observe(&data(status), 5), None, "{status}");
@@ -331,7 +354,7 @@ mod tests {
 
     #[test]
     fn little_runtime_is_said_once_in_a_blackout() {
-        let mut n = Alerts::new();
+        let mut n = Alerts::new(true);
         assert!(n.observe(&data("OL"), 5).is_none());
         assert!(n.observe(&on_battery(900), 5).unwrap().text.starts_with("The power is out"));
         assert!(n.observe(&on_battery(400), 5).is_none());
