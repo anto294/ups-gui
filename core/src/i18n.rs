@@ -91,6 +91,22 @@ pub fn tf(key: &'static str, values: &[&dyn Display]) -> String {
 }
 
 // ---------------------------
+//   capitalized, one_line
+// ---------------------------
+/// A text with its first letter big: what follows a colon starts small, and may have to stand by itself.
+pub fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
+}
+
+/// The text of a notification, which has its title on the first line, on one line: for a terminal.
+pub fn one_line(text: &str) -> String {
+    text.replacen('\n', ": ", 1)
+}
+
+// ---------------------------
 //   spoken
 // ---------------------------
 /// Texts shown one under the other as one that is read aloud: the end of a line is a pause for
@@ -258,6 +274,8 @@ mod tests {
             for (key, text) in &english {
                 let other = translated.get(key).unwrap_or_else(|| panic!("{code}: {key} is missing"));
                 assert_eq!(placeholders(text), placeholders(other), "{code}: {key}");
+                // The title of a notification.
+                assert_eq!(text.lines().count(), other.lines().count(), "{code}: {key}");
             }
             for key in translated.keys() {
                 assert!(english.contains_key(key), "{code}: {key} is not in English");

@@ -6,7 +6,7 @@ use std::net::{IpAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
 
 use crate::config::is_this_computer;
-use crate::i18n::{t, tf};
+use crate::i18n::{capitalized, t, tf};
 
 /// How long a connection to upsd may take.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
@@ -196,12 +196,7 @@ impl UpsData {
                 _ => t("status.unknown").to_string(),
             };
         }
-        let joined = parts.join(", ");
-        let mut chars = joined.chars();
-        match chars.next() {
-            Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-            None => joined,
-        }
+        capitalized(&parts.join(", "))
     }
 
     /// The runtime left, in seconds; None when there is none to give.

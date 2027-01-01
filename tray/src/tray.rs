@@ -13,7 +13,7 @@ use crate::applet::Applet;
 use crate::config::{Config, ShutdownAction, ShutdownWhen};
 use crate::db;
 use crate::history;
-use crate::i18n::{t, tf};
+use crate::i18n::{one_line, t, tf};
 use crate::icon;
 use crate::launch;
 use crate::named::Icons;
@@ -360,7 +360,7 @@ pub fn open_window(page: &str) {
 /// ups-gui from the applications of the desktop sees no terminal.
 pub fn tell_no_window() {
     let text = no_window(&launch::desktop());
-    eprintln!("ups-gui: {text}");
+    eprintln!("ups-gui: {}", one_line(&text));
     notify::message(&text);
 }
 
@@ -459,7 +459,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                     } else {
                         tf("settings.unreadable", &[&error])
                     };
-                    eprintln!("ups-gui: {text}");
+                    eprintln!("ups-gui: {}", one_line(&text));
                     notify::message(&text);
                     unreadable = Some(error);
                 }
@@ -495,7 +495,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         alerts.woken(woken.is_some_and(|since| since.elapsed() < BACK_AFTER_SLEEP));
         if let Some(worse) = blackouts.observe(&result, now) {
             if cfg.notify {
-                notify::device(&worse.text(), worse.is_worn());
+                notify::device(&tf("notify.battery_worse", &[&worse.text()]), worse.is_worn());
             }
         }
         if let Some(alert) = alerts.observe(&result, cfg.warn_runtime) {
@@ -531,8 +531,9 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
                     cfg.shutdown_action
                 };
                 if let Err(e) = power::turn_off(action) {
-                    eprintln!("ups-gui: {}", tf("shutdown.failed", &[&e]));
-                    notify::shutdown(&tf("shutdown.failed", &[&e]));
+                    let text = tf("shutdown.failed", &[&e]);
+                    eprintln!("ups-gui: {}", one_line(&text));
+                    notify::shutdown(&text);
                 }
             }
         }

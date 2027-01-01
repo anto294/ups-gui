@@ -11,7 +11,7 @@ use zbus::blocking::{connection, Connection, Proxy};
 use zbus::zvariant::Value;
 
 use crate::config::APP_ID;
-use crate::i18n::t;
+use crate::i18n::{capitalized, t};
 use crate::power::{self, Word};
 use crate::tray;
 
@@ -95,7 +95,7 @@ impl About {
 // ---------------------------
 /// A notification to send.
 struct Note<'a> {
-    /// What it says.
+    /// What it says: the title on the first line, and what there is to add on the next.
     text: &'a str,
     /// Whether it cannot wait.
     critical: bool,
@@ -228,8 +228,9 @@ fn connect() -> zbus::Result<Connection> {
 /// Asks the service to show a notification, in the place of another when `replaces` is not 0;
 /// the answer is the number the service gave it.
 fn notify(conn: &Connection, note: &Note, replaces: u32) -> zbus::Result<u32> {
-    let name = t("app.name");
-    let body = tray::plain(note.text);
+    // Its name is said by the desktop: the title is for what happened, and only the body is markup.
+    let (title, rest) = note.text.split_once('\n').unwrap_or((note.text, ""));
+    let body = tray::plain(&capitalized(rest));
     let open = t("notify.open");
     let actions: Vec<&str> = match note.about {
         About::Program => Vec::new(),
@@ -251,7 +252,7 @@ fn notify(conn: &Connection, note: &Note, replaces: u32) -> zbus::Result<u32> {
         SERVICE.1,
         Some(SERVICE.2),
         "Notify",
-        &(name, replaces, APP_ID, name, body.as_str(), actions, hints, timeout),
+        &(t("app.name"), replaces, APP_ID, title, body.as_str(), actions, hints, timeout),
     )?;
     reply.body().deserialize()
 }
