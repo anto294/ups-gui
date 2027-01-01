@@ -8,6 +8,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - The notifications say in their title what happened, such as "The power is out", and the rest below. The title was the name of ups-gui, which the desktop shows already, and in its list GNOME cut the text after a few words.
 - A click on the notification of a blackout closes it as it opens the window. On GNOME it stayed in front of the window.
+- That the battery of the UPS is to be replaced is told again once a blackout is over, and not only when ups-gui starts.
 
 ### Fixed
 
