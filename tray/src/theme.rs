@@ -10,8 +10,10 @@ use std::time::Duration;
 use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::{OwnedValue, Value};
 
+use crate::applet::is_plasma;
 use crate::config::IconStyle;
 use crate::icon::{Look, Style};
+use crate::launch;
 
 /// The portal: its name on the bus, its object and the interface of the settings.
 const PORTAL: (&str, &str, &str) = (
@@ -35,6 +37,8 @@ const FIRST_TRIES: (u32, Duration) = (12, Duration::from_secs(5));
 pub struct Scheme {
     /// The portal's number: 1 prefers dark, 2 prefers light, 0 no preference or not known yet.
     number: Arc<AtomicU32>,
+    /// Whether the desktop is KDE Plasma.
+    plasma: bool,
 }
 
 // ---------------------------
@@ -46,7 +50,10 @@ impl Scheme {
         let number = Arc::new(AtomicU32::new(0));
         let shared = Arc::clone(&number);
         thread::spawn(move || watch(&shared));
-        Self { number }
+        Self {
+            number,
+            plasma: is_plasma(&launch::desktop()),
+        }
     }
 
     /// The look to draw: the one chosen, with an outline that suits the theme of the moment when it
@@ -56,7 +63,7 @@ impl Scheme {
             IconStyle::Light => Style::Light,
             IconStyle::Dark => Style::Dark,
             IconStyle::Contrast => Style::Contrast,
-            IconStyle::Auto | IconStyle::Minimal => auto_style(dark_from(self.number.load(Ordering::Relaxed))),
+            IconStyle::Auto | IconStyle::Minimal => auto_style(dark_from(self.number.load(Ordering::Relaxed)), self.plasma),
         };
         Look {
             style,
@@ -110,12 +117,14 @@ fn read(conn: &Connection) -> Option<u32> {
 // ---------------------------
 //   Helpers
 // ---------------------------
-/// A dark theme has a dark panel and wants a light icon; with no answer, the icon readable anywhere.
-fn auto_style(dark: Option<bool>) -> Style {
+/// A dark theme has a dark panel and wants a light icon. With a light one the panel is light for sure on
+/// KDE Plasma alone: on Cinnamon and on others it is dark all the same. There, and with no answer, the icon
+/// is the one readable anywhere.
+fn auto_style(dark: Option<bool>, plasma: bool) -> Style {
     match dark {
         Some(true) => Style::Light,
-        Some(false) => Style::Dark,
-        None => Style::Contrast,
+        Some(false) if plasma => Style::Dark,
+        _ => Style::Contrast,
     }
 }
 
@@ -143,9 +152,14 @@ mod tests {
 
     #[test]
     fn auto_follows_the_theme_and_falls_back_to_contrast() {
-        assert_eq!(auto_style(dark_from(1)), Style::Light);
-        assert_eq!(auto_style(dark_from(2)), Style::Dark);
-        assert_eq!(auto_style(dark_from(0)), Style::Contrast);
+        for (number, on_plasma, elsewhere) in [
+            (1, Style::Light, Style::Light),
+            (2, Style::Dark, Style::Contrast),
+            (0, Style::Contrast, Style::Contrast),
+        ] {
+            assert_eq!(auto_style(dark_from(number), true), on_plasma);
+            assert_eq!(auto_style(dark_from(number), false), elsewhere);
+        }
         assert_eq!(scheme_number(&Value::Value(Box::new(Value::U32(1)))), Some(1));
         assert_eq!(scheme_number(&Value::Str("x".into())), None);
     }

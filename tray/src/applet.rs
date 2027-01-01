@@ -220,7 +220,7 @@ fn write(path: &Path, data: &[u8]) -> io::Result<()> {
 }
 
 /// Whether a desktop, as XDG_CURRENT_DESKTOP names it, is KDE Plasma.
-fn is_plasma(desktop: &str) -> bool {
+pub fn is_plasma(desktop: &str) -> bool {
     desktop.split(':').any(|name| name.eq_ignore_ascii_case("KDE"))
 }
 
