@@ -401,6 +401,10 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         Some(
             first
                 .assume_sni_available(true)
+                // A name made of the number of the process would be the same after an update, which starts
+                // the icon again in its place: the extension of GNOME then takes the new icon for the old
+                // one, and away with it.
+                .disable_dbus_name(true)
                 .spawn()
                 .map_err(|e| format!("the tray icon did not start: {e}"))?,
         )
