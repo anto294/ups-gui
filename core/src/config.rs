@@ -1,10 +1,10 @@
 //! The settings file, the start at login and the single-instance locks.
 
 use std::fs::{self, File, OpenOptions};
-use std::io;
+use std::io::{self, Write as _};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::MetadataExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -333,22 +333,14 @@ impl Config {
         Self::read().unwrap_or_else(|_| remembered.clone())
     }
 
-    /// Writes the settings, creating their folder when needed. The file is written beside
-    /// itself and renamed: the tray icon, another process, reads it at every turn and must never
-    /// find half of it, which would send it back to the defaults.
+    /// Writes the settings. The tray icon, another process, reads them at every turn.
     pub fn save(&self) -> io::Result<()> {
         let path = config_path();
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
         if Self::read().is_err() {
             // The file holds what the user had chosen, unreadable as it is: it is kept aside.
             let _ = fs::rename(&path, path.with_extension("toml.unreadable"));
         }
-        let text = toml::to_string_pretty(self).map_err(io::Error::other)?;
-        let partial = path.with_extension("toml.partial");
-        fs::write(&partial, text)?;
-        fs::rename(partial, path)
+        replace(&path, &toml::to_string_pretty(self).map_err(io::Error::other)?)
     }
 }
 
@@ -385,9 +377,6 @@ pub fn set_autostart(enabled: bool) -> io::Result<()> {
             _ => Ok(()),
         };
     }
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
     // The program of the icon, not this one: a window saves the settings. By its path when it
     // is found, so that the entry works with a program that is not on PATH at login.
     let exec = match launch::tray_program() {
@@ -395,12 +384,40 @@ pub fn set_autostart(enabled: bool) -> io::Result<()> {
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the path of the program has a control character"))?,
         None => launch::TRAY_PROGRAM.to_string(),
     };
-    fs::write(
-        path,
-        format!(
+    replace(
+        &path,
+        &format!(
             "[Desktop Entry]\nType=Application\nName=UPS Monitor\nExec={exec} --hidden\nIcon={APP_ID}\nX-GNOME-Autostart-enabled=true\n"
         ),
     )
+}
+
+// ---------------------------
+//   replace
+// ---------------------------
+/// Writes a file whole, creating its folder when needed: beside itself first and then in its place, so
+/// that a reader finds what it held before or what it holds now.
+///
+/// So does the next start of a computer whose power went away meanwhile, which is what ups-gui is about:
+/// the disk is asked to have the text before the name, and then the name. Left to itself it may put
+/// the name down first, as XFS does, and the file is empty.
+pub(crate) fn replace(path: &Path, text: &str) -> io::Result<()> {
+    let dir = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    fs::create_dir_all(dir)?;
+    // Two programs may save at once, such as the window and the panel of Plasma: each has its own.
+    let mut beside = path.as_os_str().to_owned();
+    beside.push(format!(".{}.partial", std::process::id()));
+    let written = File::create(&beside).and_then(|mut file| {
+        file.write_all(text.as_bytes())?;
+        file.sync_all()
+    });
+    if let Err(e) = written.and_then(|()| fs::rename(&beside, path)) {
+        let _ = fs::remove_file(&beside);
+        return Err(e);
+    }
+    // Where a folder cannot be asked, as on some network disks, the name is there within seconds.
+    let _ = File::open(dir).and_then(|dir| dir.sync_all());
+    Ok(())
 }
 
 // ---------------------------
@@ -524,6 +541,23 @@ mod tests {
         let broken = Config::parsed(Ok("shutdown = \"charge\"\nport = \"a\"".into())).unwrap_err();
         assert!(broken.contains("line 2"), "{broken}");
         assert!(!broken.contains('\n'));
+    }
+
+    #[test]
+    fn a_file_is_replaced_whole_or_not_at_all() {
+        let base = std::env::temp_dir().join(format!("ups-gui-replace-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let file = base.join("new/config.toml");
+        for text in ["one", "two"] {
+            replace(&file, text).unwrap();
+            assert_eq!(fs::read_to_string(&file).unwrap(), text);
+        }
+        // What cannot take its place leaves what is there, and nothing beside it.
+        assert!(replace(&base.join("new"), "three").is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "two");
+        let names = |dir: &Path| fs::read_dir(dir).unwrap().count();
+        assert_eq!((names(&base), names(&base.join("new"))), (1, 1));
+        fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
