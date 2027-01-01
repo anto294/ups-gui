@@ -38,30 +38,55 @@ const ANSWER: Duration = Duration::from_secs(2);
 /// How many notifications of ours are remembered, to tell their clicks from those of the others.
 const REMEMBERED: usize = 32;
 
+/// How many of those that the next one about the power closes.
+const REMEMBERED_OUTDATED: usize = 4;
+
 // ---------------------------
 //   Center
 // ---------------------------
 /// What is kept from one notification to the next.
+#[derive(Default)]
 struct Center {
     /// The session bus; None until the first notification, and after a failure.
     conn: Option<Connection>,
     /// The numbers the service gave to the last notifications sent.
     ours: VecDeque<u32>,
-    /// The number of the lasting notification on screen, which the next one about the power
-    /// takes the place of; 0 for none.
-    lasting: u32,
+    /// The numbers of those that the next one about the power closes: the one before about the power, and
+    /// those about the UPS itself that wait for the user to close them. GNOME shows one at a time, and the
+    /// next would wait in line behind them.
+    outdated: VecDeque<u32>,
+    /// The number of the one that stays on screen until then; None when the last one does not.
+    lasting: Option<u32>,
+}
+
+// ---------------------------
+//   Center impl
+// ---------------------------
+impl Center {
+    /// Takes note of a notification sent, which the service gave that number.
+    fn sent(&mut self, note: &Note, id: u32) {
+        remember(&mut self.ours, id, REMEMBERED);
+        if note.about.is_power() {
+            self.lasting = note.lasting.then_some(id);
+        }
+        if note.about.is_power() || note.about == About::Device && note.critical {
+            remember(&mut self.outdated, id, REMEMBERED_OUTDATED);
+        }
+    }
+}
+
+/// Adds a number to the last ones, of which there are at most so many.
+fn remember(numbers: &mut VecDeque<u32>, id: u32, most: usize) {
+    if numbers.len() == most {
+        numbers.pop_front();
+    }
+    numbers.push_back(id);
 }
 
 /// The one centre of the process.
 fn center() -> &'static Mutex<Center> {
     static CENTER: OnceLock<Mutex<Center>> = OnceLock::new();
-    CENTER.get_or_init(|| {
-        Mutex::new(Center {
-            conn: None,
-            ours: VecDeque::new(),
-            lasting: 0,
-        })
-    })
+    CENTER.get_or_init(Mutex::default)
 }
 
 // ---------------------------
@@ -74,7 +99,7 @@ enum About {
     Program,
     /// The UPS itself, not the power: it opens the window, and takes the place of no other.
     Device,
-    /// The power: it takes the place of the lasting one, and opens the window.
+    /// The power: it comes in place of the one before, and opens the window.
     Power,
     /// The computer, about to turn off: as `Power`, with the button that leaves it on.
     Shutdown,
@@ -84,7 +109,7 @@ enum About {
 //   About impl
 // ---------------------------
 impl About {
-    /// Whether it is of the series about the power, each of which takes the place of the one before.
+    /// Whether it is of the series about the power, each of which comes in place of the one before.
     fn is_power(self) -> bool {
         matches!(self, Self::Power | Self::Shutdown)
     }
@@ -109,7 +134,7 @@ struct Note<'a> {
 //   alert, device, shutdown, message
 // ---------------------------
 /// Notifies what the UPS did. A lasting notification stays on screen until the next one about
-/// the power takes its place: the end of a blackout replaces its beginning.
+/// the power: the end of a blackout comes in place of its beginning.
 pub fn alert(text: &str, critical: bool, lasting: bool) {
     send(&Note {
         text,
@@ -150,16 +175,12 @@ pub fn message(text: &str) {
     });
 }
 
-/// Takes the lasting notification off the screen, as the icon ends: no other would take its place.
+/// Takes the lasting notification off the screen, as the icon ends: no other would come in its place.
 pub fn close_lasting() {
     let Ok(mut center) = center().lock() else { return };
-    let (Some(conn), id) = (center.conn.clone(), center.lasting) else {
+    let (Some(conn), Some(id)) = (center.conn.clone(), center.lasting.take()) else {
         return;
     };
-    if id == 0 {
-        return;
-    }
-    center.lasting = 0;
     if let Err(e) = conn.call_method(Some(SERVICE.0), SERVICE.1, Some(SERVICE.2), "CloseNotification", &(id,)) {
         eprintln!("ups-gui: notification not closed: {e}");
     }
@@ -184,17 +205,16 @@ fn send(note: &Note) {
             }
         },
     };
-    let replaces = if note.about.is_power() { center.lasting } else { 0 };
-    match notify(&conn, note, replaces) {
-        Ok(id) => {
-            if center.ours.len() == REMEMBERED {
-                center.ours.pop_front();
-            }
-            center.ours.push_back(id);
-            if note.about.is_power() {
-                center.lasting = if note.lasting { id } else { 0 };
-            }
+    if note.about.is_power() {
+        // Closed, and not replaced: one that takes the place of another is not to be noticed, by the rules.
+        // KDE Plasma does not bring it back on screen once the user has put the other aside, and with the
+        // notice of a blackout put aside the computer would shut down without a word.
+        for id in center.outdated.drain(..) {
+            close(&conn, id);
         }
+    }
+    match notify(&conn, note) {
+        Ok(id) => center.sent(note, id),
         Err(e) => {
             eprintln!("ups-gui: notification not sent: {e}");
             center.conn = None;
@@ -225,9 +245,17 @@ fn connect() -> zbus::Result<Connection> {
     Ok(conn)
 }
 
-/// Asks the service to show a notification, in the place of another when `replaces` is not 0;
-/// the answer is the number the service gave it.
-fn notify(conn: &Connection, note: &Note, replaces: u32) -> zbus::Result<u32> {
+/// Asks the service to close a notification, without waiting for it.
+fn close(conn: &Connection, id: u32) {
+    let asked = Proxy::new(conn, SERVICE.0, SERVICE.1, SERVICE.2)
+        .and_then(|service| service.call_noreply("CloseNotification", &(id,)));
+    if let Err(e) = asked {
+        eprintln!("ups-gui: notification not closed: {e}");
+    }
+}
+
+/// Asks the service to show a notification; the answer is the number the service gave it.
+fn notify(conn: &Connection, note: &Note) -> zbus::Result<u32> {
     // Its name is said by the desktop: the title is for what happened, and only the body is markup.
     let (title, rest) = note.text.split_once('\n').unwrap_or((note.text, ""));
     let body = tray::plain(&capitalized(rest));
@@ -241,10 +269,8 @@ fn notify(conn: &Connection, note: &Note, replaces: u32) -> zbus::Result<u32> {
     hints.insert("urgency", Value::U8(if note.critical { 2 } else { 1 }));
     // The desktop entry: the desktop files the notification under the application.
     hints.insert("desktop-entry", Value::from(APP_ID));
-    if note.lasting {
-        // A click on its button does not close it: the blackout is not over.
-        hints.insert("resident", Value::Bool(true));
-    }
+    // No "resident" hint, with which a click would leave a lasting one on screen: GNOME does not show one
+    // like that while the window of ups-gui is in front, and the notice of the shutdown was not seen.
     // Never to expire, or for as long as the desktop shows a notification.
     let timeout: i32 = if note.lasting { 0 } else { -1 };
     let reply = conn.call_method(
@@ -252,7 +278,34 @@ fn notify(conn: &Connection, note: &Note, replaces: u32) -> zbus::Result<u32> {
         SERVICE.1,
         Some(SERVICE.2),
         "Notify",
-        &(t("app.name"), replaces, APP_ID, title, body.as_str(), actions, hints, timeout),
+        &(t("app.name"), 0_u32, APP_ID, title, body.as_str(), actions, hints, timeout),
     )?;
     reply.body().deserialize()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_next_one_about_the_power_closes_what_it_would_wait_for() {
+        let note = |about, critical, lasting| Note {
+            text: "",
+            critical,
+            lasting,
+            about,
+        };
+        let mut center = Center::default();
+        center.sent(&note(About::Power, true, true), 7);
+        assert_eq!((center.lasting, &center.outdated), (Some(7), &[7].into()));
+        // A battery to replace waits to be closed; one that is weaker goes by itself.
+        center.sent(&note(About::Device, true, false), 8);
+        center.sent(&note(About::Device, false, false), 9);
+        center.sent(&note(About::Program, false, false), 10);
+        assert_eq!((center.lasting, &center.outdated), (Some(7), &[7, 8].into()));
+        center.sent(&note(About::Power, false, false), 11);
+        assert_eq!((center.lasting, &center.outdated), (None, &[7, 8, 11].into()));
+        // A click is told from those of other programs.
+        assert_eq!(center.ours, [7, 8, 9, 10, 11]);
+    }
 }
