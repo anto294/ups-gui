@@ -294,7 +294,7 @@ impl ksni::Tray for UpsTray {
             StandardItem {
                 label: t("tray.open").into(),
                 icon_name: "window".into(),
-                activate: Box::new(|_| open_window("")),
+                activate: Box::new(|_| open_window("", ksni::current_xdg_activation_token().as_deref())),
                 ..Default::default()
             }
             .into(),
@@ -303,7 +303,7 @@ impl ksni::Tray for UpsTray {
             StandardItem {
                 label: t("window.settings").into(),
                 icon_name: "preferences-system".into(),
-                activate: Box::new(|_| open_window("settings")),
+                activate: Box::new(|_| open_window("settings", ksni::current_xdg_activation_token().as_deref())),
                 ..Default::default()
             }
             .into(),
@@ -336,10 +336,11 @@ fn menu_label(text: &str) -> String {
 // ---------------------------
 //   open_window
 // ---------------------------
-/// Opens the window of this desktop as a separate process, on a page when one is named; when a
-/// window is open already the new process ends by itself. With no window installed, says so.
-pub fn open_window(page: &str) {
-    let Some(mut command) = launch::window_command(page) else {
+/// Opens the window of this desktop as a separate process, on a page when one is named, with the token of
+/// the click that asks for it; when a window is open already the new process has it come forward, and ends
+/// by itself. With no window installed, says so.
+pub fn open_window(page: &str, token: Option<&str>) {
+    let Some(mut command) = launch::window_command(page, token) else {
         tell_no_window();
         return;
     };
@@ -410,7 +411,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
         )
     };
     if let Some(page) = show_window {
-        open_window(page);
+        open_window(page, launch::token().as_deref());
     }
 
     let mut alerts = Alerts::new(samples::any());
@@ -423,7 +424,7 @@ pub fn run(show_window: Option<&str>) -> Result<(), String> {
     let mut trial: Option<Trial> = None;
     let words = Words::new();
     if let Some(requests) = launch::trials() {
-        requests.serve(|request| {
+        requests.serve(|request, _| {
             if request == launch::QUIT {
                 power::tell(Word::Quit);
             } else if request == launch::STOP {

@@ -16,6 +16,7 @@ Comment[pt_BR]=Monitore um nobreak gerenciado pelo NUT pela área de notificaç�
 Exec=ups-gui
 Icon=io.github.anto294.ups-gui
 Terminal=false
+StartupNotify=true
 Categories=System;Monitor;
 Keywords=ups;nut;battery;power;blackout;
 Keywords[it]=ups;nut;batteria;corrente;gruppo di continuità;blackout;

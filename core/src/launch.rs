@@ -54,8 +54,13 @@ pub const STOP: &str = "stop";
 /// The request to read the settings again at once, changed by the panel of Plasma.
 pub const RELOAD: &str = "reload";
 
-/// The longest request read: the name of a page, or of a trial.
-const MAX_REQUEST: u64 = 64;
+/// The longest request read: the name of a page, or of a trial, and a token.
+const MAX_REQUEST: u64 = 1024;
+
+/// Where the desktop leaves the token of a click for the program it starts, in its environment: the name on
+/// Wayland, and that of before, on X11. With the token a window may come forward: on Wayland none does by
+/// itself, and the desktop only says that it is ready.
+const TOKENS: [&str; 2] = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"];
 
 /// How long a request is waited for once a connection is made.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
@@ -112,16 +117,50 @@ pub fn tray_program() -> Option<PathBuf> {
 // ---------------------------
 //   window_command
 // ---------------------------
-/// The command that opens the window of this desktop on a page (empty for the overview); None
-/// when no window is installed.
-pub fn window_command(page: &str) -> Option<Command> {
+/// The command that opens the window of this desktop on a page (empty for the overview), with the token
+/// of the click that asks for it; None when no window is installed.
+pub fn window_command(page: &str, token: Option<&str>) -> Option<Command> {
     let dirs = program_dirs();
     let program = windows_for(&desktop()).iter().find_map(|name| find(name, &dirs))?;
     let mut command = Command::new(program);
     if !page.is_empty() {
         command.arg(format!("{PAGE_OPTION}{page}"));
     }
+    give_token(&mut command, token);
     Some(command)
+}
+
+/// Gives a program the token of the click that asks for it. The one that this program was started with is
+/// of another click: the icon runs for days.
+fn give_token(command: &mut Command, token: Option<&str>) {
+    for name in TOKENS {
+        match token {
+            Some(token) => command.env(name, token),
+            None => command.env_remove(name),
+        };
+    }
+}
+
+// ---------------------------
+//   token
+// ---------------------------
+/// The token of the click that started this program; None when there is none. It is read from what the
+/// program was started with: GTK takes it out of the environment before the program begins.
+pub fn token() -> Option<String> {
+    token_in(&fs::read("/proc/self/environ").ok()?)
+}
+
+/// The token in an environment as /proc gives it, with a zero after each variable.
+fn token_in(environment: &[u8]) -> Option<String> {
+    let variables = || {
+        environment
+            .split(|byte| *byte == 0)
+            .filter_map(|variable| std::str::from_utf8(variable).ok()?.split_once('='))
+    };
+    TOKENS
+        .iter()
+        .find_map(|wanted| variables().find(|(name, value)| name == wanted && !value.is_empty()))
+        .map(|(_, token)| token.to_string())
 }
 
 // ---------------------------
@@ -135,9 +174,9 @@ pub fn page_of(arg: &str) -> Option<&str> {
 // ---------------------------
 //   Requests
 // ---------------------------
-/// What one program of ups-gui is asked by another of the session, a line at a time. The window
-/// that holds the lock is asked by later starts to come forward, on a page; the tray icon is asked
-/// by the window to try the shutdown.
+/// What one program of ups-gui is asked by another of the session: a line, and for a window to come
+/// forward the token of the click below it. The window that holds the lock is asked by later starts to
+/// come forward, on a page; the tray icon is asked by the window to try the shutdown.
 pub struct Requests {
     /// The socket, in the folder of the session.
     listener: UnixListener,
@@ -183,25 +222,27 @@ impl Requests {
         })
     }
 
-    /// Hands each request to `take`, from a thread of its own, for as long as the program runs. To
-    /// the window it is the name of a page, or nothing only to come forward.
-    pub fn serve(self, take: impl Fn(String) + Send + 'static) {
+    /// Hands each request to `take`, with the token of the click when there is one, from a thread of its
+    /// own, for as long as the program runs. To the window it is the name of a page, or nothing only to
+    /// come forward.
+    pub fn serve(self, take: impl Fn(String, Option<String>) + Send + 'static) {
         thread::spawn(move || {
             for stream in self.listener.incoming().flatten() {
-                if let Some(request) = read_request(&stream).filter(|line| (self.known)(line)) {
-                    take(request);
+                if let Some((request, token)) = read_request(&stream).filter(|(line, _)| (self.known)(line)) {
+                    take(request, token);
                 }
             }
         });
     }
 }
 
-/// The line one connection sends; None when none comes.
-fn read_request(stream: &UnixStream) -> Option<String> {
+/// The line one connection sends, and the token below it; None when nothing comes.
+fn read_request(stream: &UnixStream) -> Option<(String, Option<String>)> {
     stream.set_read_timeout(Some(REQUEST_TIMEOUT)).ok()?;
-    let mut line = String::new();
-    BufReader::new(stream.take(MAX_REQUEST)).read_line(&mut line).ok()?;
-    Some(line.trim().to_string())
+    let mut lines = BufReader::new(stream.take(MAX_REQUEST)).lines();
+    let request = lines.next()?.ok()?.trim().to_string();
+    let token = lines.next().and_then(Result::ok).map(|token| token.trim().to_string());
+    Some((request, token.filter(|token| !token.is_empty())))
 }
 
 /// Whether a line asks for a page, or with nothing in it only for the window to come forward.
@@ -293,7 +334,8 @@ pub fn window_main(program: &str, run: impl FnOnce(&str, Option<Requests>) -> Re
 
     let socket = config::runtime_dir().join(WINDOW_SOCKET);
     let Some(_lock) = config::lock(WINDOW_LOCK) else {
-        if !ask(&socket, page) {
+        // The token goes with the request: this program ends, and it is the other that has a window.
+        if !ask(&socket, &format!("{page}\n{}", token().unwrap_or_default())) {
             eprintln!("{program}: {}", t("app.window_open"));
         }
         return ExitCode::SUCCESS;
@@ -319,6 +361,32 @@ mod tests {
         assert_eq!(windows_for("ubuntu:GNOME"), [GNOME_WINDOW, KDE_WINDOW]);
         assert_eq!(windows_for("X-Cinnamon"), [GNOME_WINDOW, KDE_WINDOW]);
         assert_eq!(windows_for(""), [GNOME_WINDOW, KDE_WINDOW]);
+    }
+
+    #[test]
+    fn a_window_has_the_token_of_its_own_click_alone() {
+        let given = |token| {
+            let mut command = Command::new("window");
+            give_token(&mut command, token);
+            let mut names: Vec<_> = command
+                .get_envs()
+                .map(|(name, value)| (name.to_owned(), value.map(ToOwned::to_owned)))
+                .collect();
+            names.sort();
+            names
+        };
+        // Taken away is not the same as left as it is.
+        let [old, new] = ["DESKTOP_STARTUP_ID".into(), "XDG_ACTIVATION_TOKEN".into()];
+        assert_eq!(given(None), [(old, None), (new, None)]);
+        assert!(given(Some("abc")).iter().all(|(_, value)| *value == Some("abc".into())));
+        // GNOME makes them with the name of the program, spaces and all.
+        let wayland = b"A=\xff\0DESKTOP_STARTUP_ID=old\0XDG_ACTIVATION_TOKEN=gnome-shell/UPS Monitor/1_TIME42\0LANG=it\0";
+        assert_eq!(token_in(wayland).as_deref(), Some("gnome-shell/UPS Monitor/1_TIME42"));
+        assert_eq!(
+            token_in(b"XDG_ACTIVATION_TOKEN=\0DESKTOP_STARTUP_ID=x11\0").as_deref(),
+            Some("x11")
+        );
+        assert_eq!(token_in(b"HOME=/home/a\0"), None);
     }
 
     #[test]
@@ -348,14 +416,21 @@ mod tests {
         let (seen, pages) = std::sync::mpsc::channel();
         Requests::bind(&socket, is_page)
             .unwrap()
-            .serve(move |page| seen.send(page).unwrap());
+            .serve(move |page, token| seen.send((page, token)).unwrap());
         assert!(ask(&socket, "settings"));
         assert!(ask(&socket, "nowhere"));
         assert!(ask(&socket, ""));
-        let wait = Duration::from_secs(5);
-        assert_eq!(pages.recv_timeout(wait).as_deref(), Ok("settings"));
+        assert!(ask(&socket, "\ngnome-shell-1882-ups-gui_TIME42"));
+        assert!(ask(&socket, "history\n"));
+        let next = || {
+            let (page, token) = pages.recv_timeout(Duration::from_secs(5)).unwrap();
+            (page, token.unwrap_or_default())
+        };
+        assert_eq!(next(), ("settings".into(), String::new()));
         // What is not a page is dropped: the next one is the empty request, to come forward.
-        assert_eq!(pages.recv_timeout(wait).as_deref(), Ok(""));
+        assert_eq!(next(), (String::new(), String::new()));
+        assert_eq!(next(), (String::new(), "gnome-shell-1882-ups-gui_TIME42".into()));
+        assert_eq!(next(), ("history".into(), String::new()));
         // The user's own, and nothing else is left beside it.
         assert_eq!(std::fs::metadata(&socket).unwrap().permissions().mode() & 0o777, 0o600);
         assert_eq!(std::fs::read_dir(&base).unwrap().count(), 1);

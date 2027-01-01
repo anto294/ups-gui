@@ -55,6 +55,9 @@ pub mod qobject {
         /// Shows the window and runs until it is closed (cpp/app.cpp).
         #[cxx_name = "runWindow"]
         fn run_window(app_id: &QString, display_name: &QString, version: &QString, page: &QString) -> i32;
+        /// Has Qt use the token of a click the next time the window asks to come forward (cpp/app.cpp).
+        #[cxx_name = "useActivationToken"]
+        fn use_activation_token(token: &QString);
     }
 
     extern "RustQt" {
@@ -269,10 +272,11 @@ pub mod qobject {
     }
 
     unsafe extern "RustQt" {
-        /// A later start of ups-gui asks the window to come forward, on a page when it names one.
+        /// A later start of ups-gui asks the window to come forward, on a page when it names one;
+        /// `allowed` is whether the desktop lets it, with the token of a click.
         #[qsignal]
         #[cxx_name = "showRequested"]
-        fn show_requested(self: Pin<&mut Monitor>, page: QString);
+        fn show_requested(self: Pin<&mut Monitor>, page: QString, allowed: bool);
     }
 
     impl cxx_qt::Threading for Monitor {}
@@ -399,8 +403,13 @@ impl cxx_qt::Initialize for qobject::Monitor {
         let requests = REQUESTS.lock().ok().and_then(|mut waiting| waiting.take());
         if let Some(requests) = requests {
             let qt_thread = self.qt_thread();
-            requests.serve(move |page| {
-                let _ = qt_thread.queue(move |monitor| monitor.show_requested(QString::from(&page)));
+            requests.serve(move |page, token| {
+                let _ = qt_thread.queue(move |monitor| {
+                    if let Some(token) = &token {
+                        qobject::use_activation_token(&QString::from(token));
+                    }
+                    monitor.show_requested(QString::from(&page), token.is_some());
+                });
             });
         }
 
