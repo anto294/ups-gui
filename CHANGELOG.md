@@ -23,6 +23,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - During the first guided setup a notification said that the communication with the UPS was lost, and another that it was restored, of a UPS not yet set up.
 - On Wayland the window of ups-gui, open behind others, did not come forward when it was asked for from the menu of the icon, the panel of KDE Plasma or a notification: GNOME said that it was ready, and KDE Plasma coloured it among the open windows. It comes forward.
 
+### Security
+
+- The library ups-gui talks to the desktop with (zbus) is the one without a flaw that could lock up the icon, until it was started again, when the desktop asked about it at the wrong moment (RUSTSEC-2026-0752).
+
 ## [0.6.0] - 2026-12-31
 
 ups-gui comes to Fedora and openSUSE, and no longer takes a computer for protected where NUT runs but does not watch the UPS: look at the overview after this update, and if it warns, run the guided setup again or press "Repair NUT". The way from the guided setup to a computer that turns itself off in a blackout was gone through in virtual machines of nine systems.
