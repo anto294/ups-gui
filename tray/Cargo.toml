@@ -16,8 +16,8 @@ ksni = { version = "0.3", default-features = false, features = ["blocking", "asy
 serde_json = "1"
 # Already in the tree (ksni uses it): here to send the notifications, and to ask the desktop
 # whether its theme is light or dark. Before 5.19.1 one odd message cut the icon off the bus
-# (RUSTSEC-2026-0724).
-zbus = { version = "5.19.1", default-features = false, features = ["async-io", "blocking-api"] }
+# (RUSTSEC-2026-0724), and before 5.19.3 a question at the wrong moment locked it up (RUSTSEC-2026-0752).
+zbus = { version = "5.19.3", default-features = false, features = ["async-io", "blocking-api"] }
 
 [lints]
 workspace = true
