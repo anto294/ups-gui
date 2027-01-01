@@ -139,7 +139,7 @@ fn section(report: &mut String, title: &str, text: &str) {
 // ---------------------------
 /// What ups-gui is made of here.
 fn program() -> String {
-    let window = launch::window_command("").map_or_else(
+    let window = launch::window_command("", None).map_or_else(
         || "none installed".to_string(),
         |command| command.get_program().to_string_lossy().into_owned(),
     );

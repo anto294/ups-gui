@@ -21,6 +21,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - GNOME shows one notification at a time. With the power gone again, the one on screen could still say that it was back, and one about a battery to be replaced could hide that of a blackout until it was closed. Each one about the power now closes the ones before.
 - A desktop slow to show its first notification, as at login, made ups-gui lose track of it: on GNOME it stayed there and hid all the others. The readings of the UPS, and the shutdown, no longer wait for the desktop either.
 - During the first guided setup a notification said that the communication with the UPS was lost, and another that it was restored, of a UPS not yet set up.
+- On Wayland the window of ups-gui, open behind others, did not come forward when it was asked for from the menu of the icon, the panel of KDE Plasma or a notification: GNOME said that it was ready, and KDE Plasma coloured it among the open windows. It comes forward.
 
 ## [0.6.0] - 2026-12-31
 

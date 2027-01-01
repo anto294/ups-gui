@@ -51,3 +51,8 @@ int runWindow(const QString &appId, const QString &displayName, const QString &v
     }
     return QApplication::exec();
 }
+
+void useActivationToken(const QString &token)
+{
+    qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+}

@@ -214,15 +214,27 @@ Kirigami.ApplicationWindow {
         });
     }
 
-    // A later start of ups-gui: the window comes forward, where the desktop lets a window do
-    // so by itself, or asks for attention, and opens the page asked for.
+    // A later start of ups-gui: the window comes forward, with the token of the click where the
+    // desktop wants one, and opens the page asked for. The panel of Plasma has no token to give, and
+    // then Wayland lets only a window that opens be in front: this one opens again.
     Connections {
         target: monitor
 
-        function onShowRequested(page) {
-            root.show();
-            root.raise();
-            root.requestActivate();
+        function onShowRequested(page, allowed) {
+            const again = !allowed && !root.active && Qt.platform.pluginName.startsWith("wayland");
+            const maximized = root.visibility === Window.Maximized;
+            if (again) {
+                root.hide();
+            }
+            if (maximized) {
+                root.showMaximized();
+            } else {
+                root.show();
+            }
+            if (!again && !root.active) {
+                root.raise();
+                root.requestActivate();
+            }
             root.openPage(page);
         }
 

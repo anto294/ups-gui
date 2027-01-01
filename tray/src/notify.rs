@@ -266,22 +266,35 @@ pub fn finish() {
 /// services tell a click only to the connection that sent the notification: this one.
 fn connect() -> zbus::Result<Connection> {
     let conn = connection::Builder::session()?.method_timeout(ANSWER).build()?;
-    let clicks = Proxy::new(&conn, SERVICE.0, SERVICE.1, SERVICE.2)?.receive_signal("ActionInvoked")?;
+    let signals = Proxy::new(&conn, SERVICE.0, SERVICE.1, SERVICE.2)?.receive_all_signals()?;
     thread::spawn(move || {
-        for message in clicks {
-            let body = message.body();
-            let Ok((id, action)) = body.deserialize::<(u32, String)>() else {
+        // The token that comes before a click, for the window to come forward, and the notification it is of.
+        let mut token: Option<(u32, String)> = None;
+        for message in signals {
+            let (header, body) = (message.header(), message.body());
+            let is = |name: &str| header.member().is_some_and(|member| member == name);
+            let Ok((id, word)) = body.deserialize::<(u32, String)>() else {
                 continue;
             };
-            let ours = OURS.lock().is_ok_and(|ours| ours.contains(&id));
-            if ours && action == STOP_ACTION {
-                power::tell(Word::Stop);
-            } else if ours && [DEFAULT_ACTION, OPEN_ACTION].contains(&action.as_str()) {
-                tray::open_window("");
+            if is("ActivationToken") {
+                token = Some((id, word));
+            } else if is("ActionInvoked") {
+                let token = token.take().filter(|(of, _)| *of == id);
+                clicked(id, &word, token.as_ref().map(|(_, token)| token.as_str()));
             }
         }
     });
     Ok(conn)
+}
+
+/// Does what a click on a notification asks for, when it is one of ours.
+fn clicked(id: u32, action: &str, token: Option<&str>) {
+    let ours = OURS.lock().is_ok_and(|ours| ours.contains(&id));
+    if ours && action == STOP_ACTION {
+        power::tell(Word::Stop);
+    } else if ours && [DEFAULT_ACTION, OPEN_ACTION].contains(&action) {
+        tray::open_window("", token);
+    }
 }
 
 /// Asks the service to close a notification, without waiting for it.

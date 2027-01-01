@@ -1974,17 +1974,26 @@ fn activate(app: &adw::Application, page: &str, requests: Option<Requests>) {
         }
     });
 
-    // A later start of ups-gui: the window comes forward, where the desktop lets a window do so
-    // by itself, or asks for attention, and opens the page asked for.
+    // A later start of ups-gui: the window comes forward, with the token of the click where the desktop
+    // wants one, and opens the page asked for. With none Wayland lets only a window that opens be in
+    // front: this one opens again.
     if let Some(requests) = requests {
-        let (asked, mut pages) = futures_channel::mpsc::unbounded::<String>();
-        requests.serve(move |page| {
-            let _ = asked.unbounded_send(page);
+        let (asked, mut pages) = futures_channel::mpsc::unbounded::<(String, Option<String>)>();
+        requests.serve(move |page, token| {
+            let _ = asked.unbounded_send((page, token));
         });
         let coming = Rc::clone(&ui);
         glib::spawn_future_local(async move {
-            while let Some(page) = pages.next().await {
-                coming.window.present();
+            while let Some((page, token)) = pages.next().await {
+                let window = &coming.window;
+                if let Some(token) = token {
+                    window.set_startup_id(&token);
+                } else if !window.is_active() && WidgetExt::display(window).backend().is_wayland() {
+                    let maximized = window.is_maximized();
+                    window.set_visible(false);
+                    window.set_maximized(maximized);
+                }
+                window.present();
                 coming.open(&page);
             }
         });
