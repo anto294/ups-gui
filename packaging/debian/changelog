@@ -1,3 +1,19 @@
+ups-gui (0.6.1-1) unstable; urgency=medium
+
+  * The notice that the computer is about to shut down comes up on screen,
+    whatever was there before.
+  * A power cut no longer empties the history of the blackouts, the settings
+    just saved and a guided setup just done.
+  * A computer that went off in a blackout is not taken for one that stayed
+    on.
+  * The icon stays in the bar of GNOME after an update, and answers a click on
+    Linux Mint.
+  * The window comes forward on Wayland when it is asked for.
+  * The notifications say in their title what happened.
+  * zbus 5.19.3, without RUSTSEC-2026-0752.
+
+ -- anto294 <10341813+anto294@users.noreply.github.com>  Fri, 01 Jan 2027 10:27:58 +0100
+
 ups-gui (0.6.0-1) unstable; urgency=medium
 
   * The windows warn of an upsmon that runs but does not watch the UPS.

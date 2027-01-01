@@ -24,7 +24,7 @@
 %endif
 
 Name:           ups-gui
-Version:        0.6.0%{?snapshot:~%{snapshot}}
+Version:        0.6.1%{?snapshot:~%{snapshot}}
 Release:        1%{?dist}
 Summary:        Monitor a UPS managed by NUT from the system tray
 
@@ -203,5 +203,14 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/%{app_id}.metainfo.xm
 %{_datadir}/plasma/plasmoids/%{app_id}
 
 %changelog
+* Fri Jan 01 2027 anto294 <10341813+anto294@users.noreply.github.com> - 0.6.1-1
+- The notice that the computer is about to shut down comes up on screen, whatever was there before.
+- A power cut no longer empties the history of the blackouts, the settings just saved and a guided setup just done.
+- A computer that went off in a blackout is not taken for one that stayed on.
+- The icon stays in the bar of GNOME after an update, and answers a click on Linux Mint.
+- The window comes forward on Wayland when it is asked for.
+- The notifications say in their title what happened.
+- zbus 5.19.3, without RUSTSEC-2026-0752.
+
 * Thu Dec 31 2026 anto294 <10341813+anto294@users.noreply.github.com> - 0.6.0-1
 - First packages for Fedora and openSUSE

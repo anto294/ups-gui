@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.6.1] - 2027-01-01
+
+Where ups-gui is the one that turns the computer off, the notice of it, with the button that stops it, could stay out of sight: it now comes up on screen. And the power that goes away all at once no longer takes the history of the blackouts with it, nor the settings just saved. There is nothing to press after this update. If ups-gui says that the settings cannot be read, such a power cut had emptied them: open its settings and choose them again, the shutdown first.
+
 ### Changed
 
 - The notifications say in their title what happened, such as "The power is out", and the rest below. The title was the name of ups-gui, which the desktop shows already, and in its list GNOME cut the text after a few words.
@@ -12,19 +16,19 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
-- On openSUSE and Arch Linux the guided setup failed at once where something else was installing, as the updates of the desktop in the background often are. It waits for up to two minutes, as it did on Debian and Ubuntu already.
+- The notice that the computer is about to shut down, with the button that stops it, could stay out of sight: on KDE Plasma where the notice of the blackout had been put aside with its arrow, on GNOME with the window of ups-gui in front. The computer then turned off without a word, where ups-gui was the one to do it. Every notification about the power now comes up on screen.
 - The power that went away all at once in a blackout, as it does with a battery at its end, could leave the history of the blackouts empty, those of before too. On a disk with the XFS file system the settings saved in the half a minute before were lost with it, the shutdown among them. What ups-gui saves is now on the disk before it takes the place of what was there.
 - The same could undo what the guided setup and "Repair NUT" had just said to be done, for who pulled the plug at once to try it. They now say so when the disk has it all.
 - A settings file with nothing in it was taken for the default settings, which never shut the computer down, and nothing said so. ups-gui now says that the settings cannot be read.
 - A computer that went off in a blackout, and was on again within ten minutes, was taken for one that had stayed on. The history gave the blackout more time than the battery had held, and the next one could then say that the battery was to be replaced.
-- On GNOME the icon went away at each update of ups-gui, until the next login, with ups-gui still at work. It stays in its place.
-- The notice that the computer is about to shut down, with the button that stops it, could stay out of sight: on KDE Plasma where the notice of the blackout had been put aside with its arrow, on GNOME with the window of ups-gui in front. The computer then turned off without a word, where ups-gui was the one to do it. Every notification about the power now comes up on screen.
 - GNOME shows one notification at a time. With the power gone again, the one on screen could still say that it was back, and one about a battery to be replaced could hide that of a blackout until it was closed. Each one about the power now closes the ones before.
 - A desktop slow to show its first notification, as at login, made ups-gui lose track of it: on GNOME it stayed there and hid all the others. The readings of the UPS, and the shutdown, no longer wait for the desktop either.
-- During the first guided setup a notification said that the communication with the UPS was lost, and another that it was restored, of a UPS not yet set up.
-- On Wayland the window of ups-gui, open behind others, did not come forward when it was asked for from the menu of the icon, the panel of KDE Plasma or a notification: GNOME said that it was ready, and KDE Plasma coloured it among the open windows. It comes forward.
+- On GNOME the icon went away at each update of ups-gui, until the next login, with ups-gui still at work. It stays in its place.
+- On Cinnamon, and in the bar of every Linux Mint, a click on the icon did nothing. It now opens the window, and the right button opens the menu. It is the same on Xfce and on every other desktop but KDE Plasma and GNOME, where a click opens the menu as before.
 - On Cinnamon, the desktop of Linux Mint, and on others whose panel is dark with a light theme, the icon had a dark outline: only the fill of the battery was to be seen.
-- On Cinnamon, and in the bar of every Linux Mint, a click on the icon did nothing. It opens the window, and the right button the menu; so it is on Xfce and the other desktops beside KDE Plasma and GNOME, where a click opens the menu as before.
+- On Wayland the window of ups-gui, open behind others, did not come forward when it was asked for from the menu of the icon, the panel of KDE Plasma or a notification: GNOME said that it was ready, and KDE Plasma coloured it among the open windows. It comes forward.
+- On openSUSE and Arch Linux the guided setup failed at once where something else was installing, as the updates of the desktop in the background often are. It waits for up to two minutes, as it did on Debian and Ubuntu already.
+- During the first guided setup a notification said that the communication with the UPS was lost, and another that it was restored, of a UPS not yet set up.
 - On Xfce and LXQt a notification of ups-gui had two buttons alike.
 - A percent sign could end up on the line after its number.
 
