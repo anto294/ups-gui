@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::i18n::tf;
+use crate::i18n::{t, tf};
 use crate::launch;
 
 /// The server of the standalone mode: upsd on this computer.
@@ -307,9 +307,11 @@ impl Config {
         Self::parsed(fs::read_to_string(config_path()))
     }
 
-    /// The settings of a file as it was read.
+    /// The settings of a file as it was read. One with nothing in it is not one that ups-gui wrote: the
+    /// power that goes away, or a full disk, may leave that of what the user chose.
     fn parsed(text: io::Result<String>) -> Result<Self, String> {
         match text {
+            Ok(text) if text.trim().is_empty() => Err(t("settings.empty").to_string()),
             Ok(text) => toml::from_str(&text).map_err(|e| {
                 // Among its lines the parser draws the place: the first says where, the last what.
                 let error = e.to_string();
@@ -541,6 +543,10 @@ mod tests {
         let broken = Config::parsed(Ok("shutdown = \"charge\"\nport = \"a\"".into())).unwrap_err();
         assert!(broken.contains("line 2"), "{broken}");
         assert!(!broken.contains('\n'));
+        // One with nothing in it does not say that the user chose no shutdown.
+        for empty in ["", "\n"] {
+            assert_eq!(Config::parsed(Ok(empty.into())), Err("the file is empty".into()));
+        }
     }
 
     #[test]

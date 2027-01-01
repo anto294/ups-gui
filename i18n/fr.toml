@@ -328,6 +328,7 @@ cancel = "Annuler"
 save_failed = "Échec de l'enregistrement : {0}"
 unreadable = "Les paramètres sont illisibles : {0}. ups-gui utilise ceux par défaut, et n'éteint pas cet ordinateur."
 unreadable_now = "Les paramètres ne sont plus lisibles : {0}. ups-gui continue avec les derniers qu'il a lus, jusqu'à son prochain démarrage."
+empty = "le fichier est vide"
 
 [details]
 database = "Modèle dans la base de données de NUT : {0}"

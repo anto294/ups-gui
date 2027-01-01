@@ -328,6 +328,7 @@ cancel = "Annulla"
 save_failed = "Salvataggio non riuscito: {0}"
 unreadable = "Le impostazioni non si leggono: {0}. ups-gui usa quelle predefinite, e non spegne questo computer."
 unreadable_now = "Le impostazioni non si leggono più: {0}. ups-gui continua con le ultime che ha letto, finché non viene riavviato."
+empty = "il file è vuoto"
 
 [details]
 database = "Modello nel database di NUT: {0}"

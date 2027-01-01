@@ -328,6 +328,7 @@ cancel = "Cancelar"
 save_failed = "No se ha podido guardar: {0}"
 unreadable = "No se pueden leer los ajustes: {0}. ups-gui usa los predeterminados y no apaga este equipo."
 unreadable_now = "Ya no se pueden leer los ajustes: {0}. ups-gui sigue con los últimos que leyó, hasta que se reinicie."
+empty = "el archivo está vacío"
 
 [details]
 database = "Modelo en la base de datos de NUT: {0}"

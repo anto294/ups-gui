@@ -329,6 +329,7 @@ cancel = "Cancel"
 save_failed = "Saving failed: {0}"
 unreadable = "The settings cannot be read: {0}. ups-gui uses the default ones, and does not shut this computer down."
 unreadable_now = "The settings cannot be read any more: {0}. ups-gui goes on with the last ones it read, until it is started again."
+empty = "the file is empty"
 
 [details]
 database = "Model in the NUT database: {0}"
