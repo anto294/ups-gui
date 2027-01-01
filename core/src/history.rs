@@ -399,7 +399,7 @@ mod tests {
         // A reading that failed says nothing of the power.
         assert!(!r.note(&Err("no answer".into()), 1150));
         assert!(r.note(&data("OB LB", "64"), 1200));
-        assert_eq!(r.blackouts[0].text(), "Ongoing, for 3 min · battery down to 64 %");
+        assert_eq!(r.blackouts[0].text(), "Ongoing, for 3 min · battery down to 64\u{a0}%");
         // Back on mains power, the battery still below its limit.
         assert!(r.note(&data("OL CHRG LB", "66"), 1730));
         assert!(!r.note(&data("OL CHRG", "67"), 1740));
@@ -417,7 +417,7 @@ mod tests {
                 ups: String::new(),
             }]
         );
-        assert_eq!(r.blackouts[0].text(), "12 min · battery down to 64 %");
+        assert_eq!(r.blackouts[0].text(), "12 min · battery down to 64\u{a0}%");
         // The file gives back what it was given.
         assert_eq!(parse(&format(&r.blackouts)), r.blackouts);
     }

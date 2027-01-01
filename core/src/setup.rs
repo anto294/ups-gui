@@ -669,16 +669,16 @@ mod tests {
         assert!(lines[0].starts_with("Install NUT"));
         assert!(lines[4].contains("Repair NUT") && lines[4].contains(GOOD_COPY));
         assert!(lines[1].contains("/etc/nut") && lines[1].contains("copy"));
-        assert!(lines[3].contains("30 %"));
+        assert!(lines[3].contains("30\u{a0}%"));
         let lines = plan(None).lines_for(true, "/etc/ups");
         assert_eq!(lines.len(), 4);
         assert!(lines[2].contains("not shut"));
         let device = plan(None).device;
         let lines = When::Time(10, 30).lines(&device);
-        assert!(lines[0].contains("10 min") && lines[1].contains("30 %"), "{lines:?}");
+        assert!(lines[0].contains("10 min") && lines[1].contains("30\u{a0}%"), "{lines:?}");
         let lines = When::Low.lines(&device);
         assert!(
-            lines[0].contains("almost empty (FSD)") && lines[1].contains("25 %"),
+            lines[0].contains("almost empty (FSD)") && lines[1].contains("25\u{a0}%"),
             "{lines:?}"
         );
     }

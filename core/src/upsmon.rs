@@ -55,7 +55,7 @@ fn build(data: &UpsData, cfg: &Config, conf: &str) -> Result<String, String> {
     };
     let done = match limit {
         Some((RUNTIME, secs)) => tf("upsmon.done", &[&nut::duration_text(u64::from(secs))]),
-        Some((_, percent)) => tf("upsmon.done", &[&format!("{percent} %")]),
+        Some((_, percent)) => tf("upsmon.done", &[&format!("{percent}\u{a0}%")]),
         None => t("upsmon.done_low").to_string(),
     };
     let (name, value) = limit.map_or_else(Default::default, |(name, value)| (name, value.to_string()));
@@ -199,7 +199,7 @@ mod tests {
             "server='localhost:3500'",
             "limit_name='override.battery.charge.low'",
             "limit_value='45'",
-            "text_done='upsmon is at work: in a blackout it shuts this computer down at 45 %, with no one logged in too.'",
+            "text_done='upsmon is at work: in a blackout it shuts this computer down at 45\u{a0}%, with no one logged in too.'",
         ] {
             assert!(script.lines().any(|l| l == line), "{line}");
         }

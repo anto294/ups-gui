@@ -220,9 +220,9 @@ impl UpsData {
     pub fn charge_text(&self) -> Option<String> {
         let charge = self.charge_percent()?;
         Some(if self.is_estimated("battery.charge") {
-            format!("≈ {charge} %")
+            format!("≈ {charge}\u{a0}%")
         } else {
-            format!("{charge} %")
+            format!("{charge}\u{a0}%")
         })
     }
 
@@ -230,8 +230,8 @@ impl UpsData {
     pub fn load_text(&self) -> Option<String> {
         let load = self.number("ups.load")?;
         Some(match self.load_power_text() {
-            Some(power) => format!("{load:.0} % · {power}"),
-            None => format!("{load:.0} %"),
+            Some(power) => format!("{load:.0}\u{a0}% · {power}"),
+            None => format!("{load:.0}\u{a0}%"),
         })
     }
 
@@ -309,8 +309,8 @@ impl UpsData {
             named(
                 "value.load",
                 self.number("ups.load").map(|v| match self.load_power_text() {
-                    Some(power) => format!("{v:.0} % ({power})"),
-                    None => format!("{v:.0} %"),
+                    Some(power) => format!("{v:.0}\u{a0}% ({power})"),
+                    None => format!("{v:.0}\u{a0}%"),
                 }),
             ),
             named("value.input", number("input.voltage", "V")),
@@ -342,10 +342,7 @@ impl UpsData {
     /// One line for the tooltip and the notifications: state, charge, runtime.
     pub fn summary(&self) -> String {
         let mut parts = vec![self.status_text()];
-        if let Some(c) = self.charge_percent() {
-            let about = if self.is_estimated("battery.charge") { "≈ " } else { "" };
-            parts.push(format!("{about}{c}%"));
-        }
+        parts.extend(self.charge_text());
         if let Some(rt) = self.runtime_text() {
             parts.push(rt);
         }
@@ -827,7 +824,7 @@ mod tests {
         d.vars.insert("battery.charge".into(), "87".into());
         d.vars.insert("battery.runtime".into(), "3900".into());
         assert_eq!(d.level(), Level::Online);
-        assert_eq!(d.summary(), "On line, charging · 87% · 1 h 05 min");
+        assert_eq!(d.summary(), "On line, charging · 87\u{a0}% · 1 h 05 min");
         for back in ["OL CHRG LB", "FSD OL CHRG"] {
             d.vars.insert("ups.status".into(), back.into());
             assert_eq!(d.level(), Level::Online, "{back}");
@@ -882,20 +879,20 @@ mod tests {
             d.vars.insert(key.into(), value.into());
         }
         d.mark_driver_estimates();
-        assert_eq!(d.charge_text().as_deref(), Some("≈ 100 %"));
+        assert_eq!(d.charge_text().as_deref(), Some("≈ 100\u{a0}%"));
         assert_eq!(d.runtime_text().as_deref(), Some("30 min"));
         // Told two runtimes of the model, a driver counts both down by the clock.
         d.vars.insert("driver.parameter.runtimecal".into(), "210,100,600,50".into());
         d.mark_driver_estimates();
         assert_eq!(d.runtime_text().as_deref(), Some("≈ 30 min"));
         d.vars.insert("ups.status".into(), "OB".into());
-        assert_eq!(d.summary(), "On battery · ≈ 100% · ≈ 30 min");
+        assert_eq!(d.summary(), "On battery · ≈ 100\u{a0}% · ≈ 30 min");
         // A UPS that measures its charge is taken at its word.
         let mut d = UpsData::default();
         d.vars.insert("driver.name".into(), "usbhid-ups".into());
         d.vars.insert("battery.charge".into(), "87".into());
         d.mark_driver_estimates();
-        assert_eq!(d.charge_text().as_deref(), Some("87 %"));
+        assert_eq!(d.charge_text().as_deref(), Some("87\u{a0}%"));
     }
 
     #[test]
@@ -909,9 +906,9 @@ mod tests {
         d.vars.insert("ups.load".into(), "11".into());
         assert_eq!(
             d.detail_lines(true),
-            ["Battery charge: 75 %", "Full charge in: 1 h 30 min", "Load: 11 %"]
+            ["Battery charge: 75\u{a0}%", "Full charge in: 1 h 30 min", "Load: 11\u{a0}%"]
         );
-        assert_eq!(d.load_text().as_deref(), Some("11 %"));
+        assert_eq!(d.load_text().as_deref(), Some("11\u{a0}%"));
         // On battery nothing recharges, and at a full charge there is nothing to estimate.
         d.vars.insert("ups.status".into(), "OB".into());
         assert_eq!(d.charge_time_text(), None);
@@ -929,11 +926,14 @@ mod tests {
         d.add("battery.runtime", "1800".into());
         assert_eq!(d.load_power_text().as_deref(), Some("≈ 152 VA"));
         assert_eq!(d.runtime_text().as_deref(), Some("≈ 30 min"));
-        assert_eq!(d.detail_lines(true), ["Estimated runtime: ≈ 30 min", "Load: 11 % (≈ 152 VA)"]);
+        assert_eq!(
+            d.detail_lines(true),
+            ["Estimated runtime: ≈ 30 min", "Load: 11\u{a0}% (≈ 152 VA)"]
+        );
         // The easy interface: the essentials, in plain words.
         d.vars.insert("ups.status".into(), "OB DISCHRG".into());
         d.vars.insert("battery.charge".into(), "64".into());
-        assert_eq!(d.detail_lines(false), ["Battery: 64 %", "Time on battery: ≈ 30 min"]);
+        assert_eq!(d.detail_lines(false), ["Battery: 64\u{a0}%", "Time on battery: ≈ 30 min"]);
         assert_eq!(
             d.plain_state(),
             (

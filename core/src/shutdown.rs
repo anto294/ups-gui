@@ -489,7 +489,7 @@ mod tests {
         assert_eq!(keeper.pause(&cfg), 2);
         let notice = keeper.observe(&data("OB DISCHRG", 40), &cfg, 20);
         assert!(
-            announces(&notice, "Battery down to 40 %") && announces(&notice, "30 seconds"),
+            announces(&notice, "Battery down to 40\u{a0}%") && announces(&notice, "30 seconds"),
             "{notice:?}"
         );
         assert!(keeper.counting());
@@ -505,11 +505,11 @@ mod tests {
     fn the_power_back_calls_the_shutdown_off() {
         let cfg = choice(ShutdownWhen::Charge);
         let mut keeper = Keeper::default();
-        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 0), "40 %"));
+        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 0), "40\u{a0}%"));
         assert_eq!(keeper.observe(&data("OL CHRG", 30), &cfg, 5), Step::CalledOff);
         assert_eq!(keeper.observe(&data("OL CHRG", 30), &cfg, 60), Step::Idle);
         // So does a change of the settings.
-        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 70), "40 %"));
+        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 70), "40\u{a0}%"));
         assert_eq!(
             keeper.observe(&data("OB", 30), &choice(ShutdownWhen::Never), 75),
             Step::CalledOff
@@ -556,7 +556,7 @@ mod tests {
         assert_eq!(keeper.observe(&data("FSD OB LB", 8), &cfg, 120), Step::Idle);
         // In the next blackout nothing is stopped any more.
         assert_eq!(keeper.observe(&data("OL", 100), &cfg, 130), Step::Idle);
-        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 200), "40 %"));
+        assert!(announces(&keeper.observe(&data("OB", 30), &cfg, 200), "40\u{a0}%"));
     }
 
     #[test]
@@ -691,7 +691,7 @@ mod tests {
             },
         };
         let charge = choice(ShutdownWhen::Charge);
-        assert_eq!(ready.text(&charge, &UpsData::default()), "At 40 % of charge");
+        assert_eq!(ready.text(&charge, &UpsData::default()), "At 40\u{a0}% of charge");
         assert_eq!(ready.warning(&charge, &full), "");
         assert!(ready.warning(&charge, &UpsData::default()).contains("gives no charge"));
         let no_icon = Readiness { icon: false, ..ready };
@@ -745,14 +745,17 @@ mod tests {
         };
         let mut given = UpsData::default();
         let both = Readiness { upsmon: true, ..ready };
-        assert_eq!(both.text(&charge, &given), "When the battery is almost empty, or at 40 %");
+        assert_eq!(
+            both.text(&charge, &given),
+            "When the battery is almost empty, or at 40\u{a0}%"
+        );
         assert_eq!(upsmon.text(&Config::default(), &given), "When the battery is almost empty");
         given
             .vars
             .insert("driver.parameter.override.battery.charge.low".into(), "50".into());
-        assert_eq!(upsmon.text(&Config::default(), &given), "At 50 % of charge");
+        assert_eq!(upsmon.text(&Config::default(), &given), "At 50\u{a0}% of charge");
         assert_eq!(upsmon.warning(&charge, &full), "");
-        assert_eq!(both.text(&charge, &given), "At 40 % of charge");
+        assert_eq!(both.text(&charge, &given), "At 40\u{a0}% of charge");
     }
 
     #[test]
@@ -798,13 +801,13 @@ mod tests {
         assert_eq!(NutLimit::of(&UpsData::default()), NutLimit::Low);
         assert_eq!(given("charge", "20").charge(), Some(20));
         assert_eq!(given("runtime", "300").charge(), None);
-        assert_eq!(nut_does_it(Some(given("charge", "20"))), "NUT does it at 20 %");
+        assert_eq!(nut_does_it(Some(given("charge", "20"))), "NUT does it at 20\u{a0}%");
         assert_eq!(nut_does_it(Some(given("runtime", "300"))), "NUT does it with 5 min left");
         assert_eq!(
             nut_does_it(Some(NutLimit::Low)),
             "NUT does it when the battery is almost empty"
         );
         assert_eq!(nut_does_it(None), "NUT does it");
-        assert!(nut_does_it_too(Some(NutLimit::Charge(20))).starts_with("NUT does it at 20 % too"));
+        assert!(nut_does_it_too(Some(NutLimit::Charge(20))).starts_with("NUT does it at 20\u{a0}% too"));
     }
 }
