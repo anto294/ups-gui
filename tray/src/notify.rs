@@ -1,8 +1,12 @@
 //! The desktop notifications (org.freedesktop.Notifications), sent on one connection to the
 //! session bus that is also listened on: a click on a notification, or on its button, opens the
 //! window, or stops the shutdown the notification is the notice of.
+//!
+//! A thread of its own sends them, one after the other. Who asks for one does not wait for a desktop that
+//! takes its time, as it does at login, or that hangs: the loop of the readings has a shutdown to do.
 
 use std::collections::{HashMap, VecDeque};
+use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
@@ -31,15 +35,56 @@ const OPEN_ACTION: &str = "open";
 /// The button of the notice of a shutdown, which leaves the computer on.
 const STOP_ACTION: &str = "stop";
 
-/// How long the service has to answer. The loop of the readings waits for it, and with it the
-/// shutdown: a desktop that hangs must not keep the computer on until the battery is empty.
-const ANSWER: Duration = Duration::from_secs(2);
+/// How long the service has to answer. One that is still starting may show a notification and say so
+/// seconds later, and without its number no other could close it.
+const ANSWER: Duration = Duration::from_secs(30);
+
+/// How long the program waits for the last notifications as it ends.
+const GOODBYE: Duration = Duration::from_secs(2);
 
 /// How many notifications of ours are remembered, to tell their clicks from those of the others.
 const REMEMBERED: usize = 32;
 
 /// How many of those that the next one about the power closes.
 const REMEMBERED_OUTDATED: usize = 4;
+
+/// The numbers the service gave to the last notifications sent.
+static OURS: Mutex<VecDeque<u32>> = Mutex::new(VecDeque::new());
+
+// ---------------------------
+//   Errand
+// ---------------------------
+/// What the thread of the notifications is asked for.
+enum Errand {
+    /// To send one.
+    Send(Note),
+    /// To take the lasting one off the screen.
+    CloseLasting,
+    /// To say so once what was asked for before is done.
+    Done(Sender<()>),
+}
+
+/// Asks the thread of the notifications for something; the first time it starts.
+fn ask(errand: Errand) {
+    static ERRANDS: OnceLock<Sender<Errand>> = OnceLock::new();
+    let errands = ERRANDS.get_or_init(|| {
+        let (sender, errands) = mpsc::channel();
+        thread::spawn(move || {
+            let mut center = Center::default();
+            for errand in errands {
+                match errand {
+                    Errand::Send(note) => center.send(&note),
+                    Errand::CloseLasting => center.close_lasting(),
+                    // Who asked may have stopped waiting.
+                    Errand::Done(done) => drop(done.send(())),
+                }
+            }
+        });
+        sender
+    });
+    // The thread runs as long as the program.
+    let _ = errands.send(errand);
+}
 
 // ---------------------------
 //   Center
@@ -49,8 +94,6 @@ const REMEMBERED_OUTDATED: usize = 4;
 struct Center {
     /// The session bus; None until the first notification, and after a failure.
     conn: Option<Connection>,
-    /// The numbers the service gave to the last notifications sent.
-    ours: VecDeque<u32>,
     /// The numbers of those that the next one about the power closes: the one before about the power, and
     /// those about the UPS itself that wait for the user to close them. GNOME shows one at a time, and the
     /// next would wait in line behind them.
@@ -63,9 +106,44 @@ struct Center {
 //   Center impl
 // ---------------------------
 impl Center {
+    /// Sends a notification; a failure is only logged, and the next one connects again.
+    fn send(&mut self, note: &Note) {
+        let conn = match self.conn.take().map_or_else(connect, Ok) {
+            Ok(conn) => conn,
+            Err(e) => {
+                eprintln!("ups-gui: notification not sent: {e}");
+                return;
+            }
+        };
+        if note.about.is_power() {
+            // Closed, and not replaced: one that takes the place of another is not to be noticed, by the
+            // rules. KDE Plasma does not bring it back on screen once the user has put the other aside, and
+            // with the notice of a blackout put aside the computer would shut down without a word.
+            for id in self.outdated.drain(..) {
+                close(&conn, id);
+            }
+        }
+        match notify(&conn, note) {
+            Ok(id) => {
+                if let Ok(mut ours) = OURS.lock() {
+                    remember(&mut ours, id, REMEMBERED);
+                }
+                self.sent(note, id);
+                self.conn = Some(conn);
+            }
+            Err(e) => eprintln!("ups-gui: notification not sent: {e}"),
+        }
+    }
+
+    /// Takes the lasting notification off the screen.
+    fn close_lasting(&mut self) {
+        if let (Some(conn), Some(id)) = (&self.conn, self.lasting.take()) {
+            close(conn, id);
+        }
+    }
+
     /// Takes note of a notification sent, which the service gave that number.
     fn sent(&mut self, note: &Note, id: u32) {
-        remember(&mut self.ours, id, REMEMBERED);
         if note.about.is_power() {
             self.lasting = note.lasting.then_some(id);
         }
@@ -81,12 +159,6 @@ fn remember(numbers: &mut VecDeque<u32>, id: u32, most: usize) {
         numbers.pop_front();
     }
     numbers.push_back(id);
-}
-
-/// The one centre of the process.
-fn center() -> &'static Mutex<Center> {
-    static CENTER: OnceLock<Mutex<Center>> = OnceLock::new();
-    CENTER.get_or_init(Mutex::default)
 }
 
 // ---------------------------
@@ -119,9 +191,9 @@ impl About {
 //   Note
 // ---------------------------
 /// A notification to send.
-struct Note<'a> {
+struct Note {
     /// What it says: the title on the first line, and what there is to add on the next.
-    text: &'a str,
+    text: String,
     /// Whether it cannot wait.
     critical: bool,
     /// Whether it stays on screen until another takes its place.
@@ -136,92 +208,60 @@ struct Note<'a> {
 /// Notifies what the UPS did. A lasting notification stays on screen until the next one about
 /// the power: the end of a blackout comes in place of its beginning.
 pub fn alert(text: &str, critical: bool, lasting: bool) {
-    send(&Note {
-        text,
+    ask(Errand::Send(Note {
+        text: text.to_string(),
         critical,
         lasting,
         about: About::Power,
-    });
+    }));
 }
 
 /// Notifies what is wrong with the UPS itself. It stands beside the notice of a blackout.
 pub fn device(text: &str, critical: bool) {
-    send(&Note {
-        text,
+    ask(Errand::Send(Note {
+        text: text.to_string(),
         critical,
         lasting: false,
         about: About::Device,
-    });
+    }));
 }
 
 /// Notifies that the computer is about to turn off, with a button to leave it on. It is sent
 /// whatever the settings say of the notifications: no computer turns off without a word.
 pub fn shutdown(text: &str) {
-    send(&Note {
-        text,
+    ask(Errand::Send(Note {
+        text: text.to_string(),
         critical: true,
         lasting: true,
         about: About::Shutdown,
-    });
+    }));
 }
 
 /// Notifies a message of the program itself.
 pub fn message(text: &str) {
-    send(&Note {
-        text,
+    ask(Errand::Send(Note {
+        text: text.to_string(),
         critical: false,
         lasting: false,
         about: About::Program,
-    });
+    }));
 }
 
 /// Takes the lasting notification off the screen, as the icon ends: no other would come in its place.
 pub fn close_lasting() {
-    let Ok(mut center) = center().lock() else { return };
-    let (Some(conn), Some(id)) = (center.conn.clone(), center.lasting.take()) else {
-        return;
-    };
-    if let Err(e) = conn.call_method(Some(SERVICE.0), SERVICE.1, Some(SERVICE.2), "CloseNotification", &(id,)) {
-        eprintln!("ups-gui: notification not closed: {e}");
-    }
+    ask(Errand::CloseLasting);
+}
+
+/// Waits for what was asked for to be done, as the program is about to end; for a moment, and no more.
+pub fn finish() {
+    let (done, is_done) = mpsc::channel();
+    ask(Errand::Done(done));
+    let _ = is_done.recv_timeout(GOODBYE);
 }
 
 // ---------------------------
-//   send
+//   connect, close, notify
 // ---------------------------
-/// Sends a notification; a failure is only logged, and the next one connects again.
-fn send(note: &Note) {
-    let Ok(mut center) = center().lock() else { return };
-    let conn = match &center.conn {
-        Some(conn) => conn.clone(),
-        None => match connect() {
-            Ok(conn) => {
-                center.conn = Some(conn.clone());
-                conn
-            }
-            Err(e) => {
-                eprintln!("ups-gui: notification not sent: {e}");
-                return;
-            }
-        },
-    };
-    if note.about.is_power() {
-        // Closed, and not replaced: one that takes the place of another is not to be noticed, by the rules.
-        // KDE Plasma does not bring it back on screen once the user has put the other aside, and with the
-        // notice of a blackout put aside the computer would shut down without a word.
-        for id in center.outdated.drain(..) {
-            close(&conn, id);
-        }
-    }
-    match notify(&conn, note) {
-        Ok(id) => center.sent(note, id),
-        Err(e) => {
-            eprintln!("ups-gui: notification not sent: {e}");
-            center.conn = None;
-        }
-    }
-}
-
 /// Connects to the session bus and starts listening for the clicks on the notifications. Most
 /// services tell a click only to the connection that sent the notification: this one.
 fn connect() -> zbus::Result<Connection> {
@@ -233,8 +273,7 @@ fn connect() -> zbus::Result<Connection> {
             let Ok((id, action)) = body.deserialize::<(u32, String)>() else {
                 continue;
             };
-            // The lock is let go before the window is opened: opening may notify in turn.
-            let ours = center().lock().is_ok_and(|center| center.ours.contains(&id));
+            let ours = OURS.lock().is_ok_and(|ours| ours.contains(&id));
             if ours && action == STOP_ACTION {
                 power::tell(Word::Stop);
             } else if ours && [DEFAULT_ACTION, OPEN_ACTION].contains(&action.as_str()) {
@@ -257,7 +296,7 @@ fn close(conn: &Connection, id: u32) {
 /// Asks the service to show a notification; the answer is the number the service gave it.
 fn notify(conn: &Connection, note: &Note) -> zbus::Result<u32> {
     // Its name is said by the desktop: the title is for what happened, and only the body is markup.
-    let (title, rest) = note.text.split_once('\n').unwrap_or((note.text, ""));
+    let (title, rest) = note.text.split_once('\n').unwrap_or((&note.text, ""));
     let body = tray::plain(&capitalized(rest));
     let open = t("notify.open");
     let actions: Vec<&str> = match note.about {
@@ -290,7 +329,7 @@ mod tests {
     #[test]
     fn the_next_one_about_the_power_closes_what_it_would_wait_for() {
         let note = |about, critical, lasting| Note {
-            text: "",
+            text: String::new(),
             critical,
             lasting,
             about,
@@ -305,7 +344,5 @@ mod tests {
         assert_eq!((center.lasting, &center.outdated), (Some(7), &[7, 8].into()));
         center.sent(&note(About::Power, false, false), 11);
         assert_eq!((center.lasting, &center.outdated), (None, &[7, 8, 11].into()));
-        // A click is told from those of other programs.
-        assert_eq!(center.ours, [7, 8, 9, 10, 11]);
     }
 }

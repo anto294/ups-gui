@@ -611,6 +611,7 @@ fn heed(word: Word, keeper: &mut Keeper, trial: &mut Option<Trial>, notify: bool
             } else {
                 notify::close_lasting();
             }
+            notify::finish();
             return true;
         }
         Word::Stop if trial.take().is_some() => notify::alert(t("trial.stopped"), false, false),
