@@ -10,6 +10,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The power that went away all at once in a blackout, as it does with a battery at its end, could leave the history of the blackouts empty, those of before too. On a disk with the XFS file system the settings saved in the half a minute before were lost with it, the shutdown among them. What ups-gui saves is now on the disk before it takes the place of what was there.
 - The same could undo what the guided setup and "Repair NUT" had just said to be done, for who pulled the plug at once to try it. They now say so when the disk has it all.
 - A settings file with nothing in it was taken for the default settings, which never shut the computer down, and nothing said so. ups-gui now says that the settings cannot be read.
+- A computer that went off in a blackout, and was on again within ten minutes, was taken for one that had stayed on. The history gave the blackout more time than the battery had held, and the next one could then say that the battery was to be replaced.
 
 ## [0.6.0] - 2026-12-31
 
