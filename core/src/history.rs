@@ -6,8 +6,9 @@
 
 use std::fmt::Write as _;
 use std::fs;
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::config;
 use crate::health::Health;
@@ -20,13 +21,13 @@ const FILE: &str = "blackouts.tsv";
 /// How many blackouts are kept: the oldest go.
 const MAX_BLACKOUTS: usize = 200;
 
-/// How long, in seconds, a blackout may go unseen and still be the same one. Past that the
-/// computer was off, or ups-gui was: what happened meanwhile is not known.
+/// How long, in seconds, a blackout may go unseen and still be the same one, with the computer on all the
+/// while. Past that what happened meanwhile is not known.
 const STALE: u64 = 600;
 
 /// When, in seconds from the start of a blackout, the voltage of the battery is noted: past the
 /// first dip, and before a small battery is far down. A reading later than that is not used.
-const SETTLED: std::ops::RangeInclusive<u64> = 60..=180;
+const SETTLED: RangeInclusive<u64> = 60..=180;
 
 // ---------------------------
 //   Blackout
@@ -209,6 +210,13 @@ fn format(blackouts: &[Blackout]) -> String {
     text
 }
 
+/// When this computer was started, in seconds since 1970, as /proc/stat tells it: "btime 1798713171".
+fn started(stat: &str) -> Option<u64> {
+    stat.lines()
+        .find_map(|line| line.strip_prefix("btime "))
+        .and_then(|time| time.trim().parse().ok())
+}
+
 // ---------------------------
 //   Recorder
 // ---------------------------
@@ -216,8 +224,8 @@ fn format(blackouts: &[Blackout]) -> String {
 pub struct Recorder {
     /// The blackouts on file, oldest first.
     blackouts: Vec<Blackout>,
-    /// Whether the computer slept since the last good reading.
-    slept: bool,
+    /// Whether the computer slept, or was off, since the last good reading.
+    away: bool,
     /// Whether the list changed since it was last written.
     unsaved: bool,
 }
@@ -228,9 +236,22 @@ pub struct Recorder {
 impl Recorder {
     /// A recorder that goes on from the file.
     pub fn new() -> Self {
+        let blackouts = fs::read_to_string(path()).map(|text| parse(&text)).unwrap_or_default();
+        let started = started(&fs::read_to_string("/proc/stat").unwrap_or_default());
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        Self::on(blackouts, started.unwrap_or_default()..=now)
+    }
+
+    /// A recorder that goes on from those blackouts, on a computer that has been on for that time by its
+    /// clock, which is wrong now and then until the network is there. One that went off in a blackout, and
+    /// is on again within minutes, was away as one that slept.
+    fn on(blackouts: Vec<Blackout>, up: RangeInclusive<u64>) -> Self {
+        let away = blackouts.last().is_some_and(|last| !up.contains(&last.end));
         Self {
-            blackouts: fs::read_to_string(path()).map(|text| parse(&text)).unwrap_or_default(),
-            slept: false,
+            blackouts,
+            away,
             unsaved: false,
         }
     }
@@ -239,7 +260,7 @@ impl Recorder {
     /// where it was last seen. Counted as time on battery, the sleep would make the battery look
     /// better than it is, and the next blackout look worse.
     pub fn sleep(&mut self) {
-        self.slept = true;
+        self.away = true;
     }
 
     /// Takes a reading, at a time in seconds since 1970. The answer is how the battery holds, when a
@@ -281,10 +302,10 @@ impl Recorder {
         let on_battery = matches!(data.level(), Level::OnBattery | Level::LowBattery);
 
         // A blackout left open and not seen for long is one ups-gui lost sight of.
-        let slept = std::mem::take(&mut self.slept);
+        let away = std::mem::take(&mut self.away);
         let mut changed = false;
         if let Some(open) = self.blackouts.last_mut().filter(|b| b.state == State::Open) {
-            if slept || now.saturating_sub(open.end) > STALE {
+            if away || now.saturating_sub(open.end) > STALE {
                 open.state = State::Cut;
             } else if on_battery {
                 open.go_on(data, now);
@@ -366,11 +387,7 @@ mod tests {
 
     /// A recorder with nothing on file, that writes none.
     fn recorder() -> Recorder {
-        Recorder {
-            blackouts: Vec::new(),
-            slept: false,
-            unsaved: false,
-        }
+        Recorder::on(Vec::new(), 0..=0)
     }
 
     #[test]
@@ -493,6 +510,31 @@ mod tests {
         r.note(&data("OB", "90"), 5010);
         r.note(&data("OL", "80"), 5100);
         assert_eq!((r.blackouts[1].end, r.blackouts[1].state), (5100, State::Closed));
+    }
+
+    #[test]
+    fn a_computer_that_was_off_was_not_on_battery() {
+        let mut before = recorder();
+        before.note(&data("OB", "100"), 1000);
+        before.note(&data("OB", "30"), 1300);
+        let go_on = |up, status| {
+            let mut r = Recorder::on(before.blackouts.clone(), up);
+            assert!(!r.note(&Err("no answer".into()), 1600));
+            assert!(r.note(&data(status, "28"), 1605));
+            r.blackouts.iter().map(|b| (b.start, b.end, b.state)).collect::<Vec<_>>()
+        };
+        // Turned off at the limit, and on again five minutes later: with the power back, or still away.
+        assert_eq!(go_on(1550..=1600, "OL CHRG"), [(1000, 1300, State::Cut)]);
+        assert_eq!(
+            go_on(1550..=1600, "OB"),
+            [(1000, 1300, State::Cut), (1605, 1605, State::Open)]
+        );
+        // With a clock that is behind.
+        assert_eq!(go_on(700..=750, "OL CHRG"), [(1000, 1300, State::Cut)]);
+        // Only ups-gui was started again: the computer was on all the while.
+        assert_eq!(go_on(200..=1600, "OL CHRG"), [(1000, 1605, State::Closed)]);
+        assert_eq!(started("cpu  1 2 3\nbtime 1550\nprocesses 9\n"), Some(1550));
+        assert_eq!(started("cpu  1 2 3\n"), None);
     }
 
     #[test]
